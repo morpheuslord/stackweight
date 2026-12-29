@@ -1,0 +1,13 @@
+# azurerm_load_test: a monthly fee for the first resource with 50 virtual user hours, and each hour
+# beyond.
+type: azurerm_load_test
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/load-testing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      load testing bills the hours of virtual users beyond those included in a monthly fee; add both
+      from the Azure Load Testing page as an outside service

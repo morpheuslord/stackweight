@@ -834,3 +834,86 @@
   stack:
     azurerm_log_analytics_workspace.w: {sku: CapacityReservation, reservation_capacity_in_gb_per_day: 200, retention_in_days: 30}
   expect: {total: '11193.33'}
+- id: dedicated-hsm
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-dedicated-hsm/
+  read: '2026-12-29'
+  says: "One module at 4.85 dollars an hour. By hand from the price list."
+  stack:
+    azurerm_dedicated_hardware_security_module.h: {sku_name: SafeNet Luna Network HSM A790}
+  expect: {total: '3540.50'}
+- id: relay-hybrid-connection
+  source: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+  read: '2026-12-29'
+  says: "Two listeners at 0.0134 dollars an hour and 25 GB, 5 GB of them free, at 1 dollar. By hand from the price list."
+  stack:
+    azurerm_relay_hybrid_connection.r: {}
+  usage:
+    azurerm_relay_hybrid_connection.r: {active_connections: 2, bytes_processed_per_month: 26843545600}
+  expect: {total: '39.56'}
+- id: managed-instance-long-term-backups
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-sql-managed-instance/single/
+  read: '2026-12-29'
+  says: "200 GB kept by a yearly policy at 0.05 dollars in geo-redundant storage, and 100 GB of another database at 0.025 in local storage. A database without a policy costs nothing by itself. By hand from the price list."
+  stack:
+    azurerm_mssql_managed_database.g: {long_term_retention_policy: [{yearly_retention: P5Y, weekly_retention: PT0S}], backup_redundancy: GRS}
+    azurerm_mssql_managed_database.l: {long_term_retention_policy: [{weekly_retention: P4W}], backup_redundancy: LRS}
+    azurerm_mssql_managed_database.n: {backup_redundancy: LRS}
+  usage:
+    azurerm_mssql_managed_database.g: {backup_stored_bytes: 214748364800}
+    azurerm_mssql_managed_database.l: {backup_stored_bytes: 107374182400}
+  expect: {total: '12.50'}
+- id: devtest-lab-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/devtest-lab/
+  read: '2026-12-29'
+  says: "A Linux D2s v5 for 200 hours at 0.096 dollars with a P4 disk and a public address; a Windows one all month at 0.188 with an S10 disk and no address. By hand from the price list."
+  stack:
+    azurerm_dev_test_linux_virtual_machine.l: {size: Standard_D2s_v5, storage_type: Premium}
+    azurerm_dev_test_windows_virtual_machine.w: {size: Standard_D2s_v5, storage_type: Standard, disallow_public_ip_address: true}
+  usage:
+    azurerm_dev_test_linux_virtual_machine.l: {running_hours_per_month: 200}
+  expect: {total: '171.26'}
+- id: service-fabric-managed-cluster
+  source: https://azure.microsoft.com/en-us/pricing/details/service-fabric/
+  read: '2026-12-29'
+  says: "Five D2s v5 with 100 GB Premium disks (P10) and three D4s v5 with 256 GB hard disks (S15 at 11.328 dollars), Windows; a P10 system disk for each of the eight, one Standard address and the load balancer of the Standard SKU. By hand from the price list."
+  stack:
+    azurerm_service_fabric_managed_cluster.c: {sku: Standard, node_type: [{vm_size: Standard_D2s_v5, vm_instance_count: 5, data_disk_size_gb: 100, data_disk_type: Premium_LRS}, {vm_size: Standard_D4s_v5, vm_instance_count: 3, data_disk_size_gb: 256}]}
+  expect: {total: '1821.75'}
+- id: deployment-script
+  source: https://azure.microsoft.com/en-us/pricing/details/container-instances/
+  read: '2026-12-29'
+  says: "A hundred runs of six minutes on one vCPU at 0.0405 dollars an hour and 1.5 GB at 0.00445. By hand from the price list."
+  stack:
+    azurerm_resource_deployment_script_azure_cli.s: {}
+  usage:
+    azurerm_resource_deployment_script_azure_cli.s: {runs_per_month: 100, avg_duration_ms: 360000}
+  expect: {total: '0.47'}
+- id: managed-devops-pools
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  read: '2026-12-29'
+  says: "500 hours of Linux agents on a D2s v5 at 0.096 dollars and 100 hours of Windows ones on a D4s v5 at 0.376. By hand from the price list."
+  stack:
+    azurerm_managed_devops_pool.l: {virtual_machine_scale_set_fabric: [{sku_name: Standard_D2s_v5, image: [{well_known_image_name: ubuntu-22.04}]}]}
+    azurerm_managed_devops_pool.w: {virtual_machine_scale_set_fabric: [{sku_name: Standard_D4s_v5, image: [{well_known_image_name: windows-2022}]}]}
+  usage:
+    azurerm_managed_devops_pool.l: {running_hours_per_month: 500}
+    azurerm_managed_devops_pool.w: {running_hours_per_month: 100}
+  expect: {total: '85.60'}
+- id: api-management-more-workspaces
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "Seven workspaces of a Premium service need one pack of five beyond the five that are included, 100 dollars a month. By hand from the price list."
+  stack:
+    azurerm_api_management_workspace.w: {service_sku: Premium_1}
+  usage:
+    azurerm_api_management_workspace.w: {workspace_packs: 1}
+  expect: {total: '100.00'}
+- id: openshift-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/openshift/
+  read: '2026-12-29'
+  says: "Three main nodes D8s v5 with P30 disks and four workers D4s v5 with 128 GB (P10). The OpenShift fee is not in the price list and is left as a gap. By hand from the price list."
+  stack:
+    azurerm_redhat_openshift_cluster.c: {main_profile: [{vm_size: Standard_D8s_v5}], worker_profile: [{disk_size_gb: 128, node_count: 4, vm_size: Standard_D4s_v5}]}
+  expect:
+    total: 1885.95
+    only: [main_vm_hours, worker_vm_hours, main_disks, worker_disks]

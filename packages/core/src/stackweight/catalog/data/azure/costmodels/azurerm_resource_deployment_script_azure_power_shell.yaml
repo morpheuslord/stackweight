@@ -1,0 +1,29 @@
+# azurerm_resource_deployment_script_azure_power_shell: a container group of one vCPU and 1.5 GB
+# runs the script and is removed after it. It runs with each deployment that changes it. The storage
+# it uses for minutes is not worth a line.
+type: azurerm_resource_deployment_script_azure_power_shell
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-instances/
+  - https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-script-template
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.runs_per_month * usage.avg_duration_ms / 3600000.0"
+    usage_keys: [runs_per_month, avg_duration_ms]
+    filters_checked: 2026-12-29
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard vCPU Duration
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "usage.runs_per_month * usage.avg_duration_ms / 3600000.0 * 1.5"
+    usage_keys: [runs_per_month, avg_duration_ms]
+    filters_checked: 2026-12-29
+    price:
+      service: Container Instances
+      filters:
+        productName: Container Instances
+        meterName: Standard Memory Duration

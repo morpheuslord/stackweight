@@ -236,6 +236,18 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicefabric/clusters
     type: azurerm_service_fabric_cluster
     attributes: {reliability_level: properties.reliabilityLevel}
+  Microsoft.HybridContainerService/provisionedClusterInstances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.hybridcontainerservice/provisionedclusterinstances
+    type: azurerm_arc_kubernetes_provisioned_cluster
+  Microsoft.DevOpsInfrastructure/pools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.devopsinfrastructure/pools
+    type: azurerm_managed_devops_pool
+    attributes:
+      maximum_concurrency: properties.maximumConcurrency
+      virtual_machine_scale_set_fabric:
+        object:
+          sku_name: properties.fabricProfile.sku.name
+          image: {each: properties.fabricProfile.images, object: {well_known_image_name: wellKnownImageName, id: resourceId}}
 free:
   - Microsoft.ContainerRegistry/registries/replications  # read as part of the registry
   - Microsoft.ContainerService/managedClusters/maintenanceConfigurations

@@ -139,6 +139,28 @@ OTHER_NAME: Final = {
     "azurerm_cosmosdb_sql_dedicated_gateway",
     # A template writes its pool, with the machines, as a resource of its own.
     "azurerm_horizondb_cluster",
+    "azurerm_service_fabric_managed_cluster",
+    # A property of another resource in a template.
+    "azurerm_active_directory_domain_service_replica_set",
+    "azurerm_virtual_machine_implicit_data_disk_from_source",
+    # Several Terraform types for one Azure type, which is mapped to the most common of them.
+    *("azurerm_bot_channels_registration", "azurerm_bot_web_app"),
+    *("azurerm_arc_kubernetes_cluster_extension", "azurerm_arc_kubernetes_flux_configuration"),
+    "azurerm_site_recovery_vmware_replicated_vm",
+    *(
+        f"azurerm_oracle_autonomous_database_{name}"
+        for name in (
+            *("clone_from_backup", "clone_from_database"),
+            "cross_region_disaster_recovery",
+        )
+    ),
+    *(
+        f"azurerm_palo_alto_next_generation_firewall_virtual_{name}"
+        for name in (
+            *("hub_local_rulestack", "hub_panorama", "hub_strata_cloud_manager"),
+            *("network_panorama", "network_strata_cloud_manager"),
+        )
+    ),
 }
 """Types a cost model exists for that no template gives under that name."""
 

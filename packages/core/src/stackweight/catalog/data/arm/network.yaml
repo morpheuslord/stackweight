@@ -741,6 +741,16 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkmanagers/ipampools
     type: azurerm_network_manager_ipam_pool
     attributes: {network_manager_id: _.parent, address_prefixes: properties.addressPrefixes}
+  Microsoft.Cdn/edgeActions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/edgeactions
+    type: azurerm_cdn_frontdoor_edge_action
+  PaloAltoNetworks.Cloudngfw/firewalls:
+    docs: https://learn.microsoft.com/en-us/azure/templates/paloaltonetworks.cloudngfw/firewalls
+    type: azurerm_palo_alto_next_generation_firewall_virtual_network_local_rulestack
+  Microsoft.Network/networkVirtualAppliances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkvirtualappliances
+    type: azurerm_palo_alto_virtual_network_appliance
+    attributes: {virtual_hub_id: properties.virtualHub.id}
 free:
   - Microsoft.Network/privateEndpoints/privateDnsZoneGroups
   - Microsoft.Network/privateDnsZones/TXT

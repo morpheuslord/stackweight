@@ -1,0 +1,56 @@
+# azurerm_redhat_openshift_cluster: the machines of three main nodes and of the workers with their
+# disks, at Linux rates. The fee for OpenShift on the workers comes on top.
+type: azurerm_redhat_openshift_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/openshift/
+components:
+  - id: main_vm_hours
+    unit: hour
+    quantity: "month_hours * 3.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.main_profile[0].vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: worker_vm_hours
+    unit: hour
+    quantity: "month_hours * attrs.worker_profile[0].node_count"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.worker_profile[0].vm_size}"
+        productName_not_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: main_disks
+    unit: disk-month
+    quantity: "3"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: Premium SSD Managed Disks
+        meterName: P30 LRS Disk
+  - id: worker_disks
+    unit: disk-month
+    quantity: "attrs.worker_profile[0].node_count"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${'Premium_LRS'.startsWith('Premium') ? 'Premium SSD Managed Disks' : 'Premium_LRS'.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${'Premium_LRS'.startsWith('Premium') ? 'P' : 'Premium_LRS'.startsWith('StandardSSD') ? 'E' : 'S'}${attrs.worker_profile[0].disk_size_gb <= 4 ? ('Premium_LRS'.startsWith('Standard_') ? '4' : '1') : attrs.worker_profile[0].disk_size_gb <= 8 ? ('Premium_LRS'.startsWith('Standard_') ? '4' : '2') : attrs.worker_profile[0].disk_size_gb <= 16 ? ('Premium_LRS'.startsWith('Standard_') ? '4' : '3') : attrs.worker_profile[0].disk_size_gb <= 32 ? '4' : attrs.worker_profile[0].disk_size_gb <= 64 ? '6' : attrs.worker_profile[0].disk_size_gb <= 128 ? '10' : attrs.worker_profile[0].disk_size_gb <= 256 ? '15' : attrs.worker_profile[0].disk_size_gb <= 512 ? '20' : attrs.worker_profile[0].disk_size_gb <= 1024 ? '30' : attrs.worker_profile[0].disk_size_gb <= 2048 ? '40' : attrs.worker_profile[0].disk_size_gb <= 4096 ? '50' : attrs.worker_profile[0].disk_size_gb <= 8192 ? '60' : attrs.worker_profile[0].disk_size_gb <= 16384 ? '70' : '80'} ${'Premium_LRS'.endsWith('ZRS') ? 'ZRS' : 'LRS'} Disk"
+gaps:
+  - id: openshift_fee
+    when: "true"
+    reason: >-
+      OpenShift has a fee for each vCPU of the worker nodes that is on the Azure Red Hat OpenShift
+      page; add node_count times the vCPUs of a worker as an outside service. The machines and disks
+      are priced

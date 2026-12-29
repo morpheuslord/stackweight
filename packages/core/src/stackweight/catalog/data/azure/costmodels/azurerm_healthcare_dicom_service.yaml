@@ -1,0 +1,12 @@
+# azurerm_healthcare_dicom_service: storage and requests of medical images.
+type: azurerm_healthcare_dicom_service
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the DICOM service bills its storage and each request; add your figures with the rates of the
+      Azure Health Data Services page as an outside service

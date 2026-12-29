@@ -1,0 +1,12 @@
+# azurerm_digital_twins_instance: operations, messages and query units.
+type: azurerm_digital_twins_instance
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/digital-twins/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the instance bills operations, messages and query units; add your monthly numbers with the
+      rates of the Digital Twins page as an outside service

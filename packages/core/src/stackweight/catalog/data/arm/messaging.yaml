@@ -170,6 +170,24 @@ types:
     type: azurerm_iothub_device_update_instance
     references: [{path: _.parent, type: azurerm_iothub_device_update_account, attribute: device_update_account_id}]
     attributes: {device_update_account_id: _.parent}
+  Microsoft.EventGrid/partnerNamespaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.eventgrid/partnernamespaces
+    type: azurerm_eventgrid_partner_namespace
+  Microsoft.FluidRelay/fluidRelayServers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.fluidrelay/fluidrelayservers
+    type: azurerm_fluid_relay_server
+  Microsoft.IoTCentral/iotApps:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.iotcentral/iotapps
+    type: azurerm_iotcentral_application
+    attributes: {sku: sku.name}
+  Microsoft.HealthcareApis/workspaces/dicomservices:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces/dicomservices
+    type: azurerm_healthcare_dicom_service
+    attributes: {workspace_id: _.parent}
+  Microsoft.HealthcareApis/workspaces/iotconnectors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthcareapis/workspaces/iotconnectors
+    type: azurerm_healthcare_medtech_service
+    attributes: {workspace_id: _.parent}
 free:
   - Microsoft.ServiceBus/namespaces/authorizationRules
   - Microsoft.ServiceBus/namespaces/queues/authorizationRules

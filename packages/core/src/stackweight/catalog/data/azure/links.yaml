@@ -357,3 +357,18 @@
   via: [target_resource_id]
   target: azurerm_network_security_group
   value: "true"
+- type: azurerm_active_directory_domain_service_replica_set
+  attribute: domain_sku
+  via: [domain_service_id]
+  target: azurerm_active_directory_domain_service
+  value: "attrs.sku"
+- type: azurerm_api_management_workspace
+  attribute: service_sku
+  via: [api_management_id]
+  target: azurerm_api_management
+  value: "attrs.sku_name"
+- type: azurerm_mssql_managed_database
+  attribute: backup_redundancy
+  via: [managed_instance_id]
+  target: azurerm_mssql_managed_instance
+  value: "attrs.storage_account_type"

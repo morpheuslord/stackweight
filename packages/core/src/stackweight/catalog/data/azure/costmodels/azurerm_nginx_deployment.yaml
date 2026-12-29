@@ -1,0 +1,12 @@
+# azurerm_nginx_deployment: a service of F5, billed through the Azure marketplace by its plan.
+type: azurerm_nginx_deployment
+provider: azure
+references:
+  - https://azuremarketplace.microsoft.com/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      F5 sets the price and bills it through the Azure marketplace; add the price of your plan as an
+      outside service

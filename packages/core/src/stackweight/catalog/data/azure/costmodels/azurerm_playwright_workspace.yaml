@@ -1,0 +1,12 @@
+# azurerm_playwright_workspace: minutes of test browsers by operating system.
+type: azurerm_playwright_workspace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/playwright-testing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a workspace bills the minutes of its browsers by operating system; add your monthly minutes
+      with the rates of its page as an outside service

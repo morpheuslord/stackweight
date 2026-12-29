@@ -363,3 +363,5 @@
   description: Container images scanned each month above the 20 for each vCPU that the Defender plan includes.
 - key: malware_scanned_bytes_per_month
   description: Bytes of uploaded blobs that malware scanning reads each month.
+- key: workspace_packs
+  description: Packs of five API Management workspaces beyond the five that a gateway includes.

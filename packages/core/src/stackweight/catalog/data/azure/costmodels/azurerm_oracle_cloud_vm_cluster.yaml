@@ -1,0 +1,13 @@
+# azurerm_oracle_cloud_vm_cluster: Oracle Database@Azure, billed by Oracle through the Azure
+# marketplace.
+type: azurerm_oracle_cloud_vm_cluster
+provider: azure
+references:
+  - https://www.oracle.com/cloud/azure/oracle-database-at-azure/pricing/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Oracle sets the price of its databases on Azure and bills it through the marketplace; add your
+      monthly price as an outside service

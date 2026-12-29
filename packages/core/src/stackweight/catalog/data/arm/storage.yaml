@@ -143,6 +143,13 @@ types:
       data_protection_backup_vault_id: _.parent
       storage_account_container_names: properties.policyInfo.policyParameters.backupDatasourceParametersList.0.containersList
       backup_datasource_parameters: {object: {included_namespaces: properties.policyInfo.policyParameters.backupDatasourceParametersList.0.includedNamespaces}}
+  Qumulo.Storage/fileSystems:
+    docs: https://learn.microsoft.com/en-us/azure/templates/qumulo.storage/filesystems
+    type: azurerm_qumulo_file_system
+  Microsoft.StorageDiscovery/storageDiscoveryWorkspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.storagediscovery/storagediscoveryworkspaces
+    type: azurerm_storage_discovery_workspace
+    attributes: {sku: properties.sku}
 free:
   - Microsoft.Storage/storageAccounts/blobServices
   - Microsoft.Storage/storageAccounts/fileServices

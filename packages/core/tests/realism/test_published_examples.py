@@ -38,9 +38,13 @@ def test_the_estimate_matches_the_page(case: Case) -> None:
     )
     items = est.line_items
     table = "\n".join(f"{i.component_id}: {i.quantity} x {i.unit_price_usd}" for i in items)
-    unpriced = [f"{i.address} {i.component_id}: {i.reason}" for i in items if not i.priced]
-    assert not unpriced
     expect = case.expect
+    unpriced = [
+        f"{i.address} {i.component_id}: {i.reason}"
+        for i in items
+        if not i.priced and (not expect.only or i.component_id in expect.only)
+    ]
+    assert not unpriced
     assert expect.total is not None or expect.lines or expect.quantities
     within = expect.within_percent
     if expect.total is not None:

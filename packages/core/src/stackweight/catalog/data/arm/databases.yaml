@@ -312,6 +312,32 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/managedinstances/securityalertpolicies
     type: azurerm_mssql_managed_instance_security_alert_policy
     attributes: {managed_instance_name: _.parentName, state: properties.state}
+  Microsoft.DocumentDB/cassandraClusters/dataCenters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/cassandraclusters/datacenters
+    type: azurerm_cosmosdb_cassandra_datacenter
+    attributes: {cassandra_cluster_id: _.parent, node_count: properties.nodeCount, sku_name: properties.sku}
+  Microsoft.DataMigration/services:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datamigration/services
+    type: azurerm_database_migration_service
+    attributes: {sku_name: sku.name}
+  Oracle.Database/autonomousDatabases:
+    docs: https://learn.microsoft.com/en-us/azure/templates/oracle.database/autonomousdatabases
+    type: azurerm_oracle_autonomous_database
+  Oracle.Database/autonomousDatabases/autonomousDatabaseBackups:
+    docs: https://learn.microsoft.com/en-us/azure/templates/oracle.database/autonomousdatabases/autonomousdatabasebackups
+    type: azurerm_oracle_autonomous_database_backup
+    attributes: {autonomous_database_id: _.parent}
+  Oracle.Database/cloudVmClusters:
+    docs: https://learn.microsoft.com/en-us/azure/templates/oracle.database/cloudvmclusters
+    type: azurerm_oracle_cloud_vm_cluster
+    attributes: {cpu_core_count: properties.cpuCoreCount}
+  Oracle.Database/cloudExadataInfrastructures:
+    docs: https://learn.microsoft.com/en-us/azure/templates/oracle.database/cloudexadatainfrastructures
+    type: azurerm_oracle_exadata_infrastructure
+    attributes: {compute_count: properties.computeCount, storage_count: properties.storageCount, shape: properties.shape}
+  Oracle.Database/exascaleDbStorageVaults:
+    docs: https://learn.microsoft.com/en-us/azure/templates/oracle.database/exascaledbstoragevaults
+    type: azurerm_oracle_exascale_database_storage_vault
 free:
   - Microsoft.Sql/servers/administrators
   - Microsoft.Sql/servers/azureADOnlyAuthentications

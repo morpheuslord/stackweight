@@ -1,0 +1,13 @@
+# azurerm_machine_learning_registry: the registry is free; it makes a container registry and a
+# storage account in each of its regions.
+type: azurerm_machine_learning_registry
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/machine-learning/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the registry makes a Premium container registry and a storage account in every region it is
+      in; add an azurerm_container_registry and an azurerm_storage_account for each

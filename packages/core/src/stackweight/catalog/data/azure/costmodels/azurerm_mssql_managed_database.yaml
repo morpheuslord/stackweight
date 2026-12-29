@@ -1,0 +1,23 @@
+# azurerm_mssql_managed_database: the instance pays for compute, storage and short backups. Backups
+# kept longer by a retention policy are billed by the GB, with the redundancy of the backups of the
+# instance.
+type: azurerm_mssql_managed_database
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-sql-managed-instance/single/
+  - https://learn.microsoft.com/en-us/azure/azure-sql/database/long-term-retention-overview
+components:
+  - id: long_term_backups
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    when: "has(attrs.long_term_retention_policy) && ['weekly_retention', 'monthly_retention', 'yearly_retention'].exists(k, k in attrs.long_term_retention_policy[0] && attrs.long_term_retention_policy[0][k] != 'PT0S')"
+    filters_checked: 2026-12-29
+    price:
+      service: SQL Managed Instance
+      filters:
+        productName: SQL Managed Instance - LTR Backup Storage
+        meterName: "LTR Backup ${tables.redundancy[has(attrs.backup_redundancy) ? attrs.backup_redundancy : 'GRS']} Data Stored"
+tables:
+  redundancy: {LRS: LRS, ZRS: ZRS, GRS: RA-GRS, GZRS: RA-GZRS}

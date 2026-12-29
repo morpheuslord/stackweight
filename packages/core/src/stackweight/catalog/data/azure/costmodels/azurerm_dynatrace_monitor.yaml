@@ -1,0 +1,13 @@
+# azurerm_dynatrace_monitor: a service of Dynatrace, billed through the Azure marketplace by its
+# plan.
+type: azurerm_dynatrace_monitor
+provider: azure
+references:
+  - https://azuremarketplace.microsoft.com/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Dynatrace sets the price and bills it through the Azure marketplace; add the price of your
+      plan as an outside service

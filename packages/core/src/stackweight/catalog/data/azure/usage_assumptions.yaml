@@ -107,3 +107,38 @@
   when: "!has(stack.requests_per_month)"
   reason: "Assumed: 1 GB of flow records a month for each machine, shared by the flow logs of the stack; a load gives a better figure"
   reference: https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-overview
+
+- types: [azurerm_resource_deployment_script_azure_cli, azurerm_resource_deployment_script_azure_power_shell]
+  usage_key: runs_per_month
+  value: "10.0"
+  range: [0.1, 6]
+  reason: "Assumed: ten deployments a month run the script again"
+  reference: https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-script-template
+
+- types: [azurerm_resource_deployment_script_azure_cli, azurerm_resource_deployment_script_azure_power_shell]
+  usage_key: avg_duration_ms
+  value: "300000.0"
+  range: [0.2, 6]
+  reason: "Assumed: five minutes for a run, with the time to make its container"
+  reference: https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-script-template
+
+- types: [azurerm_managed_devops_pool]
+  usage_key: running_hours_per_month
+  value: "160.0"
+  range: [0.1, 10]
+  reason: "Assumed: 160 hours of builds a month, all agents together"
+  reference: https://learn.microsoft.com/en-us/azure/devops/managed-devops-pools/pricing
+
+- types: [azurerm_relay_hybrid_connection]
+  usage_key: bytes_processed_per_month
+  value: "5368709120.0"
+  range: [0, 20]
+  reason: "Assumed: the 5 GB that are free; give your own traffic when it is more"
+  reference: https://azure.microsoft.com/en-us/pricing/details/service-bus/
+
+- types: [azurerm_mssql_managed_database]
+  usage_key: backup_stored_bytes
+  value: "107374182400.0"
+  range: [0.05, 20]
+  reason: "Assumed: 100 GB of long-term backups; the size of the database times the backups kept gives a better figure"
+  reference: https://learn.microsoft.com/en-us/azure/azure-sql/database/long-term-retention-overview

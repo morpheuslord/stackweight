@@ -1,0 +1,12 @@
+# azurerm_fluid_relay_server: operations, minutes of clients and storage.
+type: azurerm_fluid_relay_server
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/fluid-relay/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the service bills operations, connection minutes and storage; add your figures with the rates
+      of the Fluid Relay page as an outside service

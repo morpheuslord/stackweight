@@ -168,6 +168,22 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/gateways
     type: azurerm_api_management_standalone_gateway
     attributes: {sku: {object: {name: sku.name, capacity: sku.capacity}}, virtual_network_type: properties.virtualNetworkType}
+  Microsoft.ApiManagement/service/workspaces:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/service/workspaces
+    type: azurerm_api_management_workspace
+    references: [{path: _.parent, type: azurerm_api_management, attribute: api_management_id}]
+    attributes: {api_management_id: _.parent}
+  Microsoft.AzurePlaywrightService/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.azureplaywrightservice/accounts
+    type: azurerm_playwright_workspace
+  Microsoft.HealthBot/healthBots:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.healthbot/healthbots
+    type: azurerm_healthbot
+    attributes: {sku_name: sku.name}
+  Nginx.NginxPlus/nginxDeployments:
+    docs: https://learn.microsoft.com/en-us/azure/templates/nginx.nginxplus/nginxdeployments
+    type: azurerm_nginx_deployment
+    attributes: {sku: sku.name}
 free:
   - Microsoft.AppConfiguration/configurationStores/replicas  # read as part of the store
   - Microsoft.Web/sites/config
