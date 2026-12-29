@@ -119,7 +119,20 @@ Azure and Google Cloud work the same way, with their own rules:
 
 A service that asks for a sign-in after that still counts as open: the question is who can knock.
 
-[Benchmarks](../benchmarks/security-map.md) has 70 cases with known answers, and how often the map was right about them.
+### Does an attacker's way hold?
+
+cloudg lists ways that an attacker could take, from the internet over a machine or a role to your data. On AWS the map checks
+each of them step by step, and one step that is closed closes the whole way:
+
+- **The way in**: whether the internet reaches the first resource, as above. When cloudg names only the firewalls, the map looks
+  at what runs behind the first one.
+- **From one resource to the next**: whether a security group lets the first one in, by its group or its address, and whether
+  the network rules of both subnets let the request and the reply through.
+- **A right that has a condition**, or that a permission boundary may take away: the way stays "not settled".
+
+What was not read never closes a way. That a role may do something is what cloudg says; the map does not work it out again.
+
+[Benchmarks](../benchmarks/security-map.md) has 90 cases with known answers, and how often the map was right about them.
 
 Other parts of the result:
 
@@ -169,4 +182,6 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
 - Settings that the code tells Terraform to ignore (`ignore_changes`) are still compared, and there is no way yet to accept a
   difference for good.
+- On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
+  joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
 - It sends nothing to your machines to try a port. It says what the settings let through.

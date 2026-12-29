@@ -8,7 +8,6 @@ the rule out has to know that first.
 from __future__ import annotations
 
 import functools
-import ipaddress
 import operator
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
@@ -16,10 +15,9 @@ from typing import Final
 
 from stackweight.access.permissions import COMPUTE_TYPES
 from stackweight.models.graph import EdgeKind
-from stackweight.security.addresses import network
 from stackweight.security.code_rules import code_rules
 from stackweight.security.drift import Sides
-from stackweight.security.gates import ranges_of
+from stackweight.security.inside import Inside
 from stackweight.security.model import Difference, LiveResource, LiveRule
 from stackweight.security.ports import NO_PORT, Ports
 
@@ -76,8 +74,8 @@ class After:
         """Index the rules of both."""
         self.sides = sides
         self.known = sides.matches.by_id
-        self.firewalls = {r.id: r.rules for r in sides.live.resources if r.rules is not None}
-        self.cidrs = {s.id: network(s.cidr or "") for s in sides.live.subnets}
+        self.inside = Inside(sides.live)
+        self.firewalls = self.inside.firewalls
         self.rules = code_rules(sides.reader)
 
     def without(self, opened: Sequence[Difference]) -> list[User]:
@@ -103,7 +101,7 @@ class After:
                 who = self.sides.matches.live(user)
                 if user == target:
                     continue
-                still = self._still(left, who) if who is not None else NO_PORT
+                still = self.inside.let_in(left, who) if who is not None else NO_PORT
                 lost = (gone if need is None else gone & need) - still
                 sure = read and need is not None and who is not None and who.groups is not None
                 out.append(User(user, target, lost, sure=sure, ruled=user in ruled))
@@ -113,22 +111,6 @@ class After:
         ports = rule.ports if rule.protocol != "udp" else f"udp {rule.ports}"
         source = self.known.get(rule.source, rule.source)
         return any(d.source == source and d.ports == ports for d in opened)
-
-    def _still(self, left: Iterable[LiveRule], who: LiveResource) -> Ports:
-        """Return the ports on which the rules that stay let a resource in."""
-        out = NO_PORT
-        for rule in left:
-            if self._fits(rule, who):
-                out |= Ports.of(rule.protocol, rule.ports)
-        return out
-
-    def _fits(self, rule: LiveRule, who: LiveResource) -> bool:
-        """Whether a rule lets a resource in by its private address or by its firewall."""
-        if rule.source in (who.groups or ()):
-            return True
-        inside = [n for s in who.subnets if (n := self.cidrs.get(s)) is not None]
-        wide = [n for r in ranges_of(rule) if (n := network(r)) is not None]
-        return bool(inside) and all(any(_holds(w, i) for w in wide) for i in inside)
 
     def _serves(self, address: str) -> Ports | None:
         """Return the port that a store answers on; nobody knows it for anything else."""
@@ -187,10 +169,3 @@ class After:
         for edge in reader.graph.edges:
             if edge.kind is EdgeKind.DATA_FLOW and edge.target == target:
                 yield edge.source
-
-
-def _holds(
-    wide: ipaddress.IPv4Network | ipaddress.IPv6Network,
-    narrow: ipaddress.IPv4Network | ipaddress.IPv6Network,
-) -> bool:
-    return isinstance(narrow, type(wide)) and narrow.subnet_of(wide)  # type: ignore[arg-type]

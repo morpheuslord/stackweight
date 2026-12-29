@@ -32,7 +32,7 @@ from stackweight.security.model import (
     LiveSubnet,
     LiveWall,
 )
-from stackweight.security.ports import EPHEMERAL, EVERY_PORT, NO_PORT, Ports
+from stackweight.security.ports import EVERY_PORT, NO_PORT, Ports, answered
 
 __all__ = ["Answer", "Doors", "Verdict", "from_anyone", "ranges_of"]
 
@@ -107,11 +107,16 @@ class Verdict:
 
 @dataclass(frozen=True, slots=True)
 class _Way:
-    """A gate while it is worked with: the ports it lets in, and those it may let in."""
+    """A gate while it is worked with: the ports it lets in, and those it may let in.
+
+    Attributes:
+        stops: Why it stops a port that it does not let in, where there is more to say.
+    """
 
     gate: Gate
     open: Ports
     maybe: Ports = NO_PORT
+    stops: str | None = None
 
     @property
     def possible(self) -> Ports:
@@ -372,22 +377,26 @@ def _rules(subnet: LiveSubnet | None, family: Family) -> _Way:
         note = "the network rules of its subnet were not read"
         return _Way(Gate(name="network", state="unknown", note=note), NO_PORT, EVERY_PORT)
     into = _decided(subnet.inbound, family)
-    back = EPHEMERAL if subnet.outbound is None else _decided(subnet.outbound, family) & EPHEMERAL
-    if into and not back:
-        note = "the network rules of its subnet let no reply out"
-        return _Way(Gate(name="network", state="closed", note=note), NO_PORT)
+    back = EVERY_PORT if subnet.outbound is None else _decided(subnet.outbound, family)
+    sure, some = answered(into, back)
+    mute = "the network rules of its subnet let no reply out"
+    if into and not sure | some:
+        return _Way(Gate(name="network", state="closed", note=mute), NO_PORT)
+    stops = mute if into - sure - some else None
+    into = sure | some
     shown = "every port" if into == EVERY_PORT else into.text()
     note = f"the network rules of its subnet let the internet in on {shown}"
     if not into:
         note = "the network rules of its subnet let nothing in from the internet"
-    if into and back != EPHEMERAL:
+    if some:
         note = f"{note}, and may drop some replies"
-        gate = Gate(name="network", state="unknown", ports=into.text(), note=note)
-        return _Way(gate, NO_PORT, into)
     gate = Gate(
-        name="network", state="open" if into else "closed", ports=into.text() or None, note=note
+        name="network",
+        state="unknown" if some else "open" if into else "closed",
+        ports=into.text() or None,
+        note=note,
     )
-    return _Way(gate, into)
+    return _Way(gate, sure, some, stops)
 
 
 def _row(door: LiveDoor) -> list[_Way]:
@@ -469,8 +478,9 @@ def _stopped(row: Sequence[_Way]) -> str:
         others = EVERY_PORT
         for way in row:
             others &= way.possible if way.gate.name != name else EVERY_PORT
-        if others and any(way.gate.name == name for way in row):
-            return words.format(others.text())
+        told = next((way for way in row if way.gate.name == name), None)
+        if others and told is not None:
+            return told.stops or words.format(others.text())
     return "no port gets through its firewall, the network rules of its subnet and its listeners"
 
 

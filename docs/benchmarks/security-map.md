@@ -1,7 +1,7 @@
 # The security map
 
-How often the [security map](../getting-started/security-map.md) is right about its hardest question: does the internet
-reach this resource, and on which port? Measured on 29 December 2026.
+How often the [security map](../getting-started/security-map.md) is right about its two hardest questions: does the internet
+reach this resource, and does one resource reach the next, and on which port? Measured on 29 December 2026.
 
 Each case is an account with one question, and the answer follows from a documented rule of the cloud. The answer was
 written down before the program saw the case. "Not known" is the right answer where cloudg could not read what decides.
@@ -12,9 +12,11 @@ written down before the program saw the case. "Not known" is the right answer wh
 | 30 on AWS | no | 26 | 30 |
 | 20 on Azure | no | 14 | 20 |
 | 20 on Google Cloud | no | 15 | 20 |
+| 20 on AWS, from one resource to the next | no | 18 | 20 |
+| 25 ways of several steps on AWS | yes, written together with the rules | | 25 |
 
-**Read the "Before" column.** For the 70 cases that nobody had seen, it is the first and only run on them before any
-correction: 55 of 70, or 79%. Every miss was then corrected, with a test, so "now" says that these cases stay
+**Read the "Before" column.** For the 90 cases that nobody had seen, it is the first and only run on them before any
+correction: 73 of 90, or 81%. Every miss was then corrected, with a test, so "now" says that these cases stay
 right, and not how the next unknown account will do. For the first 12, "before" is an unfinished version from the
 day before.
 
@@ -44,14 +46,15 @@ This is one case as the test reads it, shortened:
 Run them all, in a few seconds:
 
 ```bash
-uv run pytest packages/core/tests/security/test_reach_cases.py
+uv run pytest packages/core/tests/security/test_reach_cases.py packages/core/tests/security/test_inside_cases.py
 ```
 
 ## What no case shows
 
 - **No real account.** Nothing here ran against a real AWS, Azure or Google Cloud account.
-- **Only whether the internet gets in.** What a role may do, and whether an attacker's way through several resources holds, is not
-  measured yet.
+- **What a role may do.** The map passes on what cloudg says about rights, and nobody measured here how often that is right.
+- **Ways of several steps that nobody had seen.** The 25 on AWS were written together with the rules.
+- **From one resource to the next on Azure and Google Cloud.** The map does not work that out yet.
 - **Facts that cloudg leaves out.** [The guide](../getting-started/security-map.md#what-it-does-not-do-yet) lists what stays "not
   known", and why.
 
@@ -144,3 +147,30 @@ uv run pytest packages/core/tests/security/test_reach_cases.py
 
 *Work on these answers goes on. New clouds, services and kinds of question get cases of their own, written before the program
 sees them.*
+
+## The 20 cases from one resource to the next on AWS
+
+Who wrote these had a description of the facts and the rules of AWS, and no look at the map either.
+
+| Case | What decides | Right answer | First time | Now |
+| --- | --- | --- | --- | --- |
+| 1 | A rule whose source is its own group admits every member of that group | open, 7946, 7946 (UDP) | right | right |
+| 2 | Rules of all groups on a resource add up and a group can only allow, so the unreadable one cannot take these ports away | open, 8080, 9090 | right | right |
+| 3 | Stateless ACLs pass the request on 5432 and the reply to 1024-65535 in both subnets | open, 5432 | right | right |
+| 4 | Network ACLs filter only traffic that crosses a subnet border, not traffic inside one subnet | open, 6379 | right | right |
+| 5 | A port works only if the group and every ACL on the way allow it, and the earlier deny wins for 8060-8065 | open, 8050-8059, 8066-8080 | right | right |
+| 6 | The two /25 rules together hold every address of the /24 on 443 only, and the ACL allow stands before the wider deny | open, 443 | **not known** | right |
+| 7 | The ACL has no entry for TCP 53, so its default deny leaves only UDP 53, with replies on UDP 1024-65535 | open, 53 (UDP) | **closed** | right |
+| 8 | From subnet-a the deny does not match, and from subnet-b the traffic stays in the subnet where the ACL is not applied | open, 5432 | right | right |
+| 9 | A self-referencing rule admits only members of that group, and the only address rule holds another subnet | closed | right | right |
+| 10 | The first matching ACL entry denies the whole source subnet, so no security group rule could help | closed | right | right |
+| 11 | ACLs are stateless and the target's outbound entries do not hold the client's ephemeral ports | closed | right | right |
+| 12 | ACLs are stateless and the reply to an ephemeral port matches no inbound entry of the source's subnet | closed | right | right |
+| 13 | Group and ACL share only ICMP, which carries no TCP or UDP connection, and the ACL drops TCP 9100 | closed | right | right |
+| 14 | The group allows only UDP and the target's ACL allows only TCP in, so no protocol passes both | closed | right | right |
+| 15 | A group without ingress rules admits nothing, whether or not the VPCs are peered | closed | right | right |
+| 16 | Only addresses in the lower /25 are admitted and the source's address in the /24 is not known | not known | right | right |
+| 17 | Private traffic between VPCs needs peering or a transit gateway with routes, which the data does not show | not known | right | right |
+| 18 | The reply must pass the target subnet's stateless outbound ACL, which could not be read | not known | right | right |
+| 19 | The addresses in the prefix list are not in the data, so it may or may not hold the source | not known | right | right |
+| 20 | It works while the database sits in subnet-b and fails in subnet-c, whose ACL denies the source | not known | right | right |

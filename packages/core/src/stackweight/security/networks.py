@@ -119,6 +119,7 @@ class Networks:
         return [
             LiveSubnet(
                 id=asset.id,
+                network=text(asset.metadata.get("vpc_id"), 100) or None,
                 cidr=text(asset.metadata.get("cidr_block"), 100) or None,
                 outside=self._outside(short, asset),
                 inbound=self._rules(short, egress=False),

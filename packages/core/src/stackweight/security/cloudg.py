@@ -12,8 +12,9 @@ The files are treated as hostile: they are read as plain JSON, with a limit on t
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -143,6 +144,7 @@ def _files(where: Path) -> dict[str, Any]:
             *_FINDINGS,
             *(_BY_PROVIDER if first is None else ()),
             "attack-paths.json",
+            "identity-graph.json",
         ]
     )
     return {n: _load(folder / n) for n in names if (folder / n).is_file()}
@@ -329,6 +331,11 @@ def _finding(
 
 def _paths(read: _Read) -> list[LivePath]:
     out = []
+    unsure = {
+        (str(e.get("source")), str(e.get("target")))
+        for e in read.objects("identity-graph.json", "edges")
+        if e.get("possibly_denied") is True or e.get("pim_eligible") is True
+    }
     for row in read.objects("attack-paths.json", "paths"):
         nodes = [str(n) for n in row.get("nodes") or [] if isinstance(n, str)]
         edges = [e for e in row.get("edges") or [] if isinstance(e, Mapping)]
@@ -337,15 +344,24 @@ def _paths(read: _Read) -> list[LivePath]:
         if not whole or not isinstance(score, int | float):
             continue
         hows = [None, *(_how(e) for e in edges)]
+        sure = [True, *(e.get("confidence") in (None, "", "definite") for e in edges)]
+        sure = [s and (n not in unsure) for s, n in zip(sure, [None, *_pairs(nodes)], strict=True)]
         out.append(
             LivePath(
                 id=text(row.get("id"), 100) or "-".join(nodes)[:100],
                 score=min(max(float(score), 0.0), 10.0),
                 target=text(row.get("target_class"), 100) or "selected_type",
-                steps=[_step(n, h, read.assets) for n, h in zip(nodes, hows, strict=True)],
+                steps=[
+                    _step(n, h, read.assets).model_copy(update={"sure": s})
+                    for n, h, s in zip(nodes, hows, sure, strict=True)
+                ],
             )
         )
     return out
+
+
+def _pairs(nodes: Sequence[str]) -> list[tuple[str, str]]:
+    return list(itertools.pairwise(nodes))
 
 
 def _step(node: str, how: str | None, assets: Mapping[str, Asset]) -> LiveStep:

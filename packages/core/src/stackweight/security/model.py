@@ -175,6 +175,7 @@ class LiveSubnet(_Model):
 
     Attributes:
         id: The subnet.
+        network: The network it is a part of.
         cidr: Its addresses.
         outside: The kinds of address with a route to an internet gateway: ``v4``, ``v6``.
             ``None`` when its route table was not read.
@@ -183,6 +184,7 @@ class LiveSubnet(_Model):
     """
 
     id: _Id
+    network: _Id | None = None
     cidr: _Name | None = None
     outside: list[Literal["v4", "v6"]] | None = None
     inbound: list[LiveNetworkRule] | None = None
@@ -256,11 +258,13 @@ class LiveStep(_Model):
         id: The resource, or a name such as ``internet``.
         name: What people call it.
         how: What the step before does to get here, in words; ``None`` at the start.
+        sure: Whether the step holds without a condition that nobody checked.
     """
 
     id: _Id
     name: _Name
     how: _Text | None = None
+    sure: bool = True
 
 
 class LivePath(_Model):
@@ -486,7 +490,8 @@ class MapPath(_Model):
     """A way that an attacker could take, over the resources of the code.
 
     Attributes:
-        verdict: Whether its start holds against what was read.
+        verdict: Whether it holds against what was read, step by step. It is as sure as its
+            weakest step.
         why: Why it was refuted or is not settled.
     """
 
