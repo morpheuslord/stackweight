@@ -5,7 +5,7 @@ items AWS Config records, how many bytes a flow log writes. The catalog's
 ``usage_assumptions.yaml`` says how to work such a figure out of the stack, with the lowest and
 highest figure to expect and the reason. :func:`work_out` runs the rules until nothing new is
 found, so a rule may use a figure another rule gave, and between the rules it follows the links
-between resources (:mod:`stackweight.estimate.log_links`). A figure that is there already always
+between resources (:mod:`stackweight.estimate.usage_links`). A figure that is there already always
 wins, and a rule that cannot be worked out leaves the figure asked for.
 
 The low and the high figure are worked out apart, from the low and high figures a rule reads,
@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from stackweight.catalog import Catalog
+from stackweight.catalog.activation import plain_value
 from stackweight.catalog.filters import cached_expression
 from stackweight.catalog.schema import UsageAssumption
 from stackweight.estimate.inputs import EstimateGraph, ResourceFacts
@@ -32,11 +33,10 @@ from stackweight.models.values import Unknown
 from stackweight.pricing.source import PriceSource
 from stackweight.units import NUMBER_TEXT
 
-__all__ = ["ENDS", "Finding", "StackFacts", "WorkedOut", "work_out"]
+__all__ = ["ENDS", "Finding", "Link", "StackFacts", "WorkedOut", "work_out"]
 
 ENDS: Final = ("mid", "low", "high")
 """The three figures worked out: the expected one, the lowest and the highest."""
-_MOST_ROUNDS: Final = 12
 _USUAL_VCPUS: Final = 2.0
 """vCPUs counted for a machine whose published size is not known."""
 _NAMED_TYPES: Final = re.compile(r"stack\.types\[\s*['\"]([a-z0-9_]+)['\"]\s*\]")
@@ -88,6 +88,12 @@ class Finding:
         )
 
 
+_PARTS: Final[dict[str, tuple[str, str, str]]] = {
+    "aws_guardduty_detector": ("aws_guardduty_detector_feature", "name", "enabled_features"),
+}
+"""Settings written as resources of their own: the type, what names one, and the attribute the
+rules read the names of the enabled ones from."""
+
 type Link = Callable[[Mapping[str, UsageMap], set[tuple[str, str]]], list[Finding]]
 """Follows links between resources: takes the usage at each end and the pairs worked out."""
 
@@ -126,9 +132,11 @@ class StackFacts:
         self.facts: dict[str, ResourceFacts] = {}
         self.provider: dict[str, str] = {}
         self.rules: list[tuple[str, UsageAssumption]] = []
-        self.waiting: list[tuple[str, UsageAssumption]] = []
+        self.waiting: list[list[tuple[str, UsageAssumption]]] = []
+        """Rules that test for a figure, in the order of the file, each with its resources."""
         self.values: dict[tuple[object, ...], float | None] = {}
         self._stacks: dict[str, dict[str, Any]] = {}
+        waiting: dict[int, list[tuple[str, UsageAssumption]]] = {}
         named: dict[str, set[str]] = {}
         for located in catalog.content.usage_assumptions:
             texts = f"{located.item.value} {located.item.when or ''}"
@@ -151,12 +159,21 @@ class StackFacts:
             if not rules and resource.type not in _MACHINES:
                 continue
             facts = ResourceFacts(resource, graph)
+            if resource.type in _PARTS:
+                part, name, attribute = _PARTS[resource.type]
+                facts.attrs[attribute] = _enabled(graph, part, name, facts.region)
             if resource.type in _MACHINES:
                 mine["vcpus"] += _vcpus(resource, facts, prices)
             self.facts[address] = facts
             self.provider[address] = resource.provider
             for rule in rules:
-                (self.waiting if _waits(rule) else self.rules).append((address, rule))
+                if _waits(rule):
+                    waiting.setdefault(id(rule), []).append((address, rule))
+                else:
+                    self.rules.append((address, rule))
+        for located in catalog.content.usage_assumptions:
+            if (applied := waiting.pop(id(located.item), None)) is not None:
+                self.waiting.append(applied)
 
     def stack(self, provider: str, load: Mapping[str, float]) -> dict[str, Any]:
         """Return ``stack`` as the rules of ``provider`` read it."""
@@ -187,12 +204,13 @@ def work_out(
     given = {"requests_per_month": requests_per_month, "bytes_out_per_month": bytes_out_per_month}
     load = {name: value for name, value in given.items() if value is not None}
     run = _Run(facts, at, load, month_hours)
-    for _ in range(_MOST_ROUNDS):
+    # Every round but the last finds a figure, and no figure is found twice.
+    while True:
         new = run.rules(facts.rules)
         for link in facts.links:
             new += run.add(link(at, set(run.found)))
         # A rule that tests for a figure waits until nothing else can still give it.
-        if not new and not run.rules(facts.waiting, first=True):
+        if not new and not any(run.rules(applied) for applied in facts.waiting):
             break
     return WorkedOut(at, run.found)
 
@@ -207,7 +225,7 @@ class _Run:
     month_hours: float
     found: dict[tuple[str, str], Finding] = field(default_factory=dict)
 
-    def rules(self, rules: Sequence[tuple[str, UsageAssumption]], *, first: bool = False) -> int:
+    def rules(self, rules: Sequence[tuple[str, UsageAssumption]]) -> int:
         """Try rules on the figures that are missing; return how many gave one."""
         new = 0
         for address, rule in rules:
@@ -230,8 +248,6 @@ class _Run:
                 reference=str(rule.reference),
             )
             new += self.add([finding])
-            if first:
-                break
         return new
 
     def add(self, findings: Sequence[Finding]) -> int:
@@ -285,6 +301,20 @@ class _Run:
         if isinstance(value, bool) or not isinstance(value, int | float):
             return None
         return float(value) if math.isfinite(value) and value >= 0 else None
+
+
+def _enabled(graph: EstimateGraph, part: str, name: str, region: str | None) -> list[str]:
+    """Return the names of the settings of a type that are switched on in a region."""
+    return sorted(
+        str(plain_value(found.attributes[name]))
+        for address, found in graph.resources.items()
+        if found.type == part
+        and found.mode != "data"
+        and graph.region_of(address) == region
+        and name in found.attributes
+        and "status" in found.attributes
+        and plain_value(found.attributes["status"]) == "ENABLED"
+    )
 
 
 def _known(usage: UsageMap, address: str, key: str) -> bool:

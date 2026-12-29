@@ -12,6 +12,7 @@ from stackweight.estimate.model import Estimate, LineItem, ResourceState
 __all__ = ["money", "not_priced_lines", "render_table", "summary_lines", "worked_out_lines"]
 
 HEADERS: Final = ("RESOURCE", "COMPONENT", "CATEGORY", "QUANTITY", "MONTHLY USD")
+_CENT: Final = Decimal("0.005")
 _RIGHT: Final = frozenset({3, 4})
 """Columns aligned to the right (quantity and cost)."""
 
@@ -142,7 +143,7 @@ def worked_out_lines(estimate: Estimate) -> list[str]:
     lines = [
         f"  {key} of {on[0] if len(on) == 1 else f'{len(on)} resources'} (${money(usd)}): {reason}"
         for (key, reason), (usd, on) in sorted(found.items())
-        if usd
+        if usd >= _CENT
     ]
     return ["Worked out, as nobody gave the figure:", *lines] if lines else []
 

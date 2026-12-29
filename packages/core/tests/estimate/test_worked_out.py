@@ -181,6 +181,18 @@ def test_the_table_says_what_was_worked_out_and_why() -> None:
     assert f"  events of {RECORDER} ($3.00): Assumed: x" in text
 
 
+def test_a_load_balancer_keeps_its_connections_open_for_the_idle_timeout() -> None:
+    model = cost_model(
+        "aws_lb", component("lcu", "usage.lcu_hours_per_month", usage_keys=["lcu_hours_per_month"])
+    )
+    balancer = item("aws_lb.b", attrs={"load_balancer_type": "application"})
+    usage = {"aws_lb.b": {"requests_per_month": 2_628_000_000.0, "bytes_processed_per_month": 0.0}}
+    # 1,000 requests a second open 100 connections, each for 60 seconds: 6,000 of 3,000 a unit,
+    # and 100 of 25 new ones a unit, which is more.
+    (line,) = _estimate([], usage, models=[model], resources=[balancer]).line_items
+    assert line.quantity == 4 * 730
+
+
 def test_one_charge_with_a_price_makes_a_resource_partly_priced() -> None:
     model = cost_model(
         "aws_vpc_endpoint",
