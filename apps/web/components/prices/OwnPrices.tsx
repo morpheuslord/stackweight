@@ -286,10 +286,10 @@ function OwnPricesTable<P extends OwnPrice>({
                     <td className={`${TD} text-ink`}>{project.name}</td>
                   </>
                 ) : null}
-                <td className={`${TD} font-mono break-all text-ink`}>{p.type}</td>
+                <td className={`${TD} min-w-[22ch] font-mono break-words text-ink`}>{p.type}</td>
                 <td className={`${TD} text-ink-2`}>{ownPriceCharge(p.component)}</td>
                 <td className={`${TD} text-ink-2`}>
-                  {p.region ? <span className="font-mono">{p.region}</span> : "Every region"}
+                  {p.region ? <span className="font-mono whitespace-nowrap">{p.region}</span> : "Every region"}
                 </td>
                 <td className={`${TD} tnum text-ink`}>
                   {ownPriceText(p)}
