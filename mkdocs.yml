@@ -99,6 +99,7 @@ nav:
   - Benchmarks:
       - How close it comes: benchmarks/index.md
       - Every combination: benchmarks/matrices.md
+      - The security map: benchmarks/security-map.md
       - Sources of the capacity figures: benchmarks/SOURCES.md
   - Concepts:
       - Architecture: architecture.md

@@ -1,0 +1,146 @@
+# The security map
+
+How often the [security map](../getting-started/security-map.md) is right about its hardest question: does the internet
+reach this resource, and on which port? Measured on 29 December 2026.
+
+Each case is an account with one question, and the answer follows from a documented rule of the cloud. The answer was
+written down before the program saw the case. "Not known" is the right answer where cloudg could not read what decides.
+
+| Cases | Seen while the rules were written? | Before | Now |
+| --- | --- | ---: | ---: |
+| 12 on AWS, from the research | yes, the rules were made with them | 6 | 12 |
+| 30 on AWS | no | 26 | 30 |
+| 20 on Azure | no | 14 | 20 |
+| 20 on Google Cloud | no | 15 | 20 |
+
+**Read the "Before" column.** For the 70 cases that nobody had seen, it is the first and only run on them before any
+correction: 55 of 70, or 79%. Every miss was then corrected, with a test, so "now" says that these cases stay
+right, and not how the next unknown account will do. For the first 12, "before" is an unfinished version from the
+day before.
+
+## How it was done
+
+- **Who wrote the cases** had cloudg's source code and the documentation of the clouds, and no look at the code, the tests
+  or the documentation of this map.
+- **On AWS** a case changes one small shop, whose list cloudg 1.0.2 wrote from a simulated account.
+- **On Azure and Google Cloud** the raw answers of the clouds were made up, and cloudg 1.0.2 itself turned them into its list.
+- **Right** means the same answer and, for what is open, exactly the same ports.
+- **The internet** means at least half of all addresses. A port is open when anybody can connect, also when a password is
+  asked for afterwards.
+
+This is one case as the test reads it, shortened:
+
+```json
+{
+  "case": "05-halves-beat-default-route",
+  "resource": "tools-box",
+  "internet": "yes",
+  "ports": "443/tcp",
+  "why": "The most specific route wins, so 0.0.0.0/1 and 128.0.0.0/1 to the internet gateway together cover every address before the 0.0.0.0/0 route to the NAT gateway applies.",
+  "assets": ["what changes in the shop"]
+}
+```
+
+Run them all, in a few seconds:
+
+```bash
+uv run pytest packages/core/tests/security/test_reach_cases.py
+```
+
+## What no case shows
+
+- **No real account.** Nothing here ran against a real AWS, Azure or Google Cloud account.
+- **Only whether the internet gets in.** What a role may do, and whether an attacker's way through several resources holds, is not
+  measured yet.
+- **Facts that cloudg leaves out.** [The guide](../getting-started/security-map.md#what-it-does-not-do-yet) lists what stays "not
+  known", and why.
+
+## The 30 cases on AWS
+
+| Case | What decides | Right answer | First time | Now |
+| --- | --- | --- | --- | --- |
+| 01 | The rules of all security groups on an interface are added together, so the second group opens 443 to everyone; 22 is open to 52.0.0.0/8 only and the ICMP rule (type 8) has no port | open, 443 | right | right |
+| 02 | A subnet with no explicit route table association uses the VPC's main table, and here that one sends 0.0.0.0/0 to the internet gateway | open, 22 | right | right |
+| 03 | Network ACL rules apply from the lowest number and stop at the first match: 90 denies 20-25 before 100 allows all, and the deny for 443 at 110 is never reached | open, 443 | right | right |
+| 04 | Traffic must pass both the security group (8000-8100) and the network ACL (8050-9000), so only the overlap is open; replies leave through the outbound rule for 1024-65535 | open, 8050-8100 | right | right |
+| 05 | The most specific route wins, so 0.0.0.0/1 and 128.0.0.0/1 to the internet gateway together cover every address before the 0.0.0.0/0 route to the NAT gateway is used | open, 443 | **closed** | right |
+| 06 | The list of internet gateways could not be read, but the route 0.0.0.0/0 to igw-... has state active, which AWS shows only while that gateway exists and is attached to the VPC (otherwise: blackhole) | open, 443 | right | right |
+| 07 | PubliclyAccessible gives the database a public address, all its subnets route to the internet gateway and its security group opens 5432 to everyone | open, 5432 | right | right |
+| 08 | A Network Load Balancer created without security groups is not filtered by any, so an internet-facing one in public subnets accepts everyone on its listener ports (TLS runs over TCP) | open, udp 53, 853 | right | right |
+| 09 | A load balancer answers only on ports that have a listener and that its security group lets in: 80 has a listener but no rule, 9000-9999 has a rule but no listener, 443 has both | open, 443 | right | right |
+| 10 | A rule that names a prefix list applies to every CIDR in the list, and 0.0.0.0/1 plus 128.0.0.0/1 is all of IPv4 | open, 8443 | **closed** | right |
+| 11 | The load balancer in front is internal, but the machine has a public address of its own in a public subnet and a rule for all protocols (-1) from 0.0.0.0/0, so it is reachable without the load balancer | open, every port | right | right |
+| 12 | An explicit route table association replaces the main table, and this subnet's own table sends 0.0.0.0/0 to a NAT gateway, which accepts no connections from the internet | closed | right | right |
+| 13 | The subnet's only default route has state blackhole (its NAT gateway was deleted), so traffic on it is dropped, and no route leads to the internet gateway that the VPC does have | closed | right | right |
+| 14 | The default route's GatewayId is a virtual private gateway (vgw-...), which leads to a VPN and not to the internet; a subnet without a route to an internet gateway is not public | closed | right | right |
+| 15 | ::/0 matches IPv6 sources only, so the public IPv4 address stays closed, and the VPC has no IPv6: its route tables hold neither an IPv6 local route nor ::/0 | closed | right | right |
+| 16 | An egress-only internet gateway blocks connections that start on the internet, and over IPv4 the machine has no public address and only a NAT route | closed | right | right |
+| 17 | A rule that names another security group admits only the private addresses of interfaces in that group; it does not take over that group's own rules, so the open 443 of shop-alb opens nothing here | closed | right | right |
+| 18 | An internal load balancer has private addresses only, so the open security group and the public subnets (and its name) do not let the internet in | closed | right | right |
+| 19 | With PubliclyAccessible false the database's name resolves to a private address and it has no public one, whatever its security group and subnets allow | closed | right | right |
+| 20 | PubliclyAccessible alone is not enough: every subnet of the database's subnet group has only a NAT route, so there is no path through an internet gateway | closed | right | right |
+| 21 | Network ACLs keep no state, so replies need an outbound rule: here only UDP may leave for the internet, the TCP answers from 443 are dropped and no connection is ever set up | closed | right | right |
+| 22 | Security groups belong to a network interface: the one with the public address admits only 10.0.0.0/8, and the one with the open group has no public address | closed | right | right |
+| 23 | The security groups could not be read, but it does not matter: the machine and its interface have no public address (and the VPC no IPv6), so nothing on the internet can address it | closed | right | right |
+| 24 | Public address and route are there, but the machine's security group is not in the file (0 groups read, although the coverage says SUCCESS), so whether any port is let in cannot be told | not known | right | right |
+| 25 | The public flag and public subnets are known, but the security groups were lost to throttling, and only they say whether 5432 is open to the internet | not known | right | right |
+| 26 | Everything else is open, but every subnet has a network ACL that can deny the traffic, and the ACLs could not be read | not known | right | right |
+| 27 | An internet-facing load balancer still needs subnets that route to an internet gateway, and the route tables could not be read | not known | right | right |
+| 28 | The only rule admits the CIDRs of a prefix list whose entries are not in the file (cloudg reads only lists that the account owns), so it may hold a few addresses or all of them | not known | **closed** | right |
+| 29 | The group that was read is closed, but rules of all groups add up and the second group on the interface (for example one shared by another account) is not in the file | not known | right | right |
+| 30 | The load balancer's group admits 443 from a prefix list only, and the prefix lists could not be read | not known | **closed** | right |
+
+## The 20 cases on Azure
+
+| Case | What decides | Right answer | First time | Now |
+| --- | --- | --- | --- | --- |
+| 01 | Inbound traffic must pass the subnet NSG and then the NIC NSG: 22 is denied on the NIC at priority 100 before the allow at 200, 8080 never passes the subnet NSG, so only 443 is allowed by both | open, 443 | right | right |
+| 02 | One rule whose source prefixes 0.0.0.0/1 and 128.0.0.0/1 add up to every IPv4 address opens 8000-8100/tcp and the Internet tag opens 53/udp; SSH is allowed from a quarter of the address space only | open, 8000-8100, udp 53 | right | right |
+| 03 | A Basic SKU public IP is open by default and no network security group exists on the NIC or on the subnet, so nothing filters any port | open, every port | right | right |
+| 04 | A Standard SKU public IP is closed to inbound traffic until a network security group allows it, and neither the NIC nor the subnet has one | closed | right | right |
+| 05 | Only the NIC nic-gate-out has a public IP and its own NSG allows 8443; the NSG that allows 22 from anywhere is on the other NIC, which has no public address | open, 8443 | right | right |
+| 06 | The public load balancer's inbound NAT rule sends 50001 to port 22 of this VM with the visitor's address kept, and the NSG, which sees the backend port, allows 22; 3389 is allowed too but no frontend leads to it | open, 22 | **closed** | right |
+| 07 | The load balancer turns port 80 into 8080 before the NSG looks at the packet, and the NSG allows only 80, so DenyAllInBound drops what arrives on 8080; the VM has no public IP of its own | closed | right | right |
+| 08 | The Internet tag is denied at priority 200, before the allow for any source at 300, and the earlier allows are for the VirtualNetwork and AzureLoadBalancer tags, which hold no internet address here | closed | right | right |
+| 09 | The subnet's route table sends 0.0.0.0/0 to next hop None, so every answer to an internet address is dropped and no connection can be made through the public IP although the NSG allows 22 | closed | right | right |
+| 10 | One allow is for members of asg-web, but this NIC is in asg-db; the other names the public IP as destination, and an NSG sees the private address after Azure has translated the public one, so neither matches and DenyAllInBound decides | closed | **not known** | right |
+| 11 | The gateway listens on its public frontend on 80 and 443, but the NSG on its subnet allows clients in on 443 only; 65200-65535 is open to the GatewayManager tag, not to the internet | open, 443 | **two ports too many** | right |
+| 12 | Public network access is on and a server firewall rule covers 0.0.0.0 to 255.255.255.255, so any address may connect to 1433 | open, 1433 | right | right |
+| 13 | The firewall has one office address and the 0.0.0.0-0.0.0.0 rule, which means Azure services only; every other address is refused | closed | right | right |
+| 14 | Public network access is on, so the server's IP firewall rules decide, and cloudg does not read those rules on its Resource Graph path (the file holds none, not even an empty list) | not known | right | right |
+| 15 | A flexible server in public access mode is open only to the addresses in its firewall rules, and cloudg never lists those rules | not known | right | right |
+| 16 | Ingress is marked external, but the app runs in an internal environment, which has no public endpoint: external there means the whole virtual network | closed | **open** | right |
+| 17 | The VM has a Standard public IP and its NIC names an NSG and a subnet, but both live in a resource group that the reader could not see, so the rules that decide are not in the file | not known | right | right |
+| 18 | There is no NSG on the NIC or the subnet, so the SKU of the public IP decides (Basic is open by default, Standard is closed), and the public IP is in a resource group that the reader could not see | not known | right | right |
+| 19 | The VM has no public IP and its NSG allows 8080 from the internet; the NIC is in the pool of a load balancer that the reader could not see, so whether its frontend is public, and which rules it has, is not in the file | not known | **closed** | right |
+| 20 | A network manager with SecurityAdmin over this subscription exists, its deny rules would be evaluated before the NSG that allows 443, and both listings of its configurations and groups failed | not known | **open** | right |
+
+## The 20 cases on Google Cloud
+
+| Case | What decides | Right answer | First time | Now |
+| --- | --- | --- | --- | --- |
+| 21 | The deny of 22 at priority 900 comes before the allow of 22 and 443 at 1000, and the deny of everything at 100 is disabled and so not enforced | open, 443 | right | right |
+| 22 | The rule for 8443 targets the service account this instance runs as; the rule for 22 targets the tag 'bastion', which the instance does not carry | open, 8443 | right | right |
+| 23 | Two rules, one for 0.0.0.0/1 and one for 128.0.0.0/1, together let every IPv4 address in on 8000-8100/tcp and 53/udp | open, 8000-8100, udp 53 | right | right |
+| 24 | The instance has no external address, but an external passthrough forwarding rule on 8080 delivers packets to its target pool with the visitor's address kept, and the firewall allows 8080 from anywhere; 22 is allowed too but not forwarded | open, 8080 | **closed** | right |
+| 25 | The PostgreSQL instance has a public address and its authorized networks hold 0.0.0.0/0, so any address may connect to 5432; TLS being required does not close it | open, 5432 | right | right |
+| 26 | Public IP is switched off (ipv4Enabled false) and the only address is private; the 0.0.0.0/0 entry left in the authorized networks applies to a public address that does not exist | closed | right | right |
+| 27 | Only the nodes are private: the control plane keeps its external endpoint and authorized networks are not enabled, so any address can open 443 on it | open, 443 | right | right |
+| 28 | The IP endpoints are off, but the control plane also has a DNS-based endpoint, which can be opened to traffic from outside (allowExternalTraffic) without regard to authorized networks, and cloudg does not write that setting | not known | **closed** | right |
+| 29 | A forwarding rule with scheme EXTERNAL_MANAGED puts a regional external Application Load Balancer on an external address, and it accepts connections from any address on its port 443; no VPC firewall rule applies to that hop | open, 443 | right | right |
+| 30 | The allow and the deny for 22 have the same priority, 1000, and at equal priority the deny wins | closed | right | right |
+| 31 | The only ingress allows are for the source tag 'app', which stands for internal addresses of tagged instances, and for 10.0.0.0/8; the 0.0.0.0/0 rule is an egress rule, so the implied deny of ingress decides | closed | right | right |
+| 32 | The allow for 25 and 443 is for ::/0, which matches IPv6 sources only; the instance has only an IPv4 address and no rule lets an outside IPv4 address in | closed | right | right |
+| 33 | A firewall rule works only in its own network: the open rule for 22 and 443 belongs to 'default', and the instance is in 'stage', whose only rule is for 10.0.0.0/8 | closed | right | right |
+| 34 | The network's only route to the internet gateway applies to instances tagged 'nat-gw', which this one is not, so it has no path back to an internet address although the firewall allows 443 | closed | right | right |
+| 35 | Ingress is 'internal', so Cloud Run refuses requests that come from the internet, whatever its URL; there is no load balancer in the project | closed | right | right |
+| 36 | The instance is in two networks, only 'edge' lets the internet in on 443, and cloudg writes the external address without saying which interface has it | not known | **open** | right |
+| 37 | The asset listing broke off after the instance, its network and its routes were read and before any firewall rule was, so the rules that decide are not in the file | not known | right | right |
+| 38 | ListAssets was denied and cloudg fell back to the search API, whose summaries hold no addresses, networks or firewall rules | not known | **closed** | right |
+| 39 | A VPC rule allows 443 from anywhere and a network firewall policy denies it; which comes first is set by networkFirewallPolicyEnforcementOrder on the network, and cloudg does not write that setting | not known | right | right |
+| 40 | The instance has no external address and the firewall allows 1935 from anywhere; an external passthrough load balancer sends 1935 to the group stream-group, and cloudg writes the group without its members, so whether this instance is one of them is not in the file | not known | **closed** | right |
+
+---
+
+*Work on these answers goes on. New clouds, services and kinds of question get cases of their own, written before the program
+sees them.*

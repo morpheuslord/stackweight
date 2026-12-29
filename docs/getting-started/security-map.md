@@ -119,6 +119,8 @@ Azure and Google Cloud work the same way, with their own rules:
 
 A service that asks for a sign-in after that still counts as open: the question is who can knock.
 
+[Benchmarks](../benchmarks/security-map.md) has 70 cases with known answers, and how often the map was right about them.
+
 Other parts of the result:
 
 - **Nobody knows whether the internet reaches it**: something in the way could not be read, for example because the role may

@@ -22,6 +22,7 @@ comparison, or where nobody wrote down a "before", the page says so.
 | Random AWS and Azure systems with a total within 2% | a separate bill | 958 of 1,143 | 1,141 of 1,143 |
 | Random groups that scale, every check right | simulators | 28 of 60 | 55 of 60 |
 | Random whole systems under load, every check right | simulators | 28 of 52 | 64 of 88 |
+| Whether the internet reaches a resource, in [cases nobody had seen](security-map.md) | the rules of the three clouds | 55 of 70 | 70 of 70 |
 
 The named combinations were used to find faults, so passing them all is what they are for. The random ones are the
 honest test: nobody had looked at them while the program was being corrected. In the last row the two columns are
