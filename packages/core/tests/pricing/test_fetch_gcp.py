@@ -196,10 +196,11 @@ def test_gcp_prices_that_hold_everywhere_are_always_read(fake_time):
             ],
         }
 
-    page = {"skus": [sku("everywhere", "global"), sku("here", "us-east1"), sku("there", "asia")]}
+    places = {"everywhere": "global", "here": "us-east1", "wide": "asia", "there": "asia-east1"}
+    page = {"skus": [sku(name, region) for name, region in places.items()]}
     respx.get(SKUS).mock(return_value=httpx.Response(200, json=page))
     with httpx.Client() as client:
         rows = list(
             fetcher(client, fake_time).resume("FIX0-0000-0001", "Compute Engine", {"us-east1"})
         )
-    assert [(r.sku, r.region) for r in rows] == [("everywhere", "global"), ("here", "us-east1")]
+    assert [r.sku for r in rows] == ["everywhere", "here", "wide"]

@@ -354,3 +354,28 @@
   via: [workstation_config_id]
   target: google_workstations_workstation_config
   value: "attrs.persistent_directories"
+# What an external address is used by decides its price.
+- type: google_compute_address
+  attribute: used_by
+  via: [nat_ips, drain_nat_ips]
+  target: google_compute_router_nat
+  value: "'nat'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [ip_address]
+  target: google_compute_forwarding_rule
+  value: "'rule'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [network_interface, access_config]
+  target: google_compute_instance
+  value: "has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'spot' : 'machine'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [network_interface, access_config]
+  target: google_compute_instance_template
+  value: "'machine'"
+  reverse: true

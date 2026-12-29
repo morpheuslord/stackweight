@@ -30,7 +30,7 @@ components:
     price:
       service: Cloud Run Functions
       filters:
-        description_prefix: "Cloud Run functions (1st Gen) CPU"
+        description_prefix: "Cloud Run functions (1st Gen) CPU${region in tables.functions_tier2 ? ' Tier 2' : ' ('}"
   - id: memory_seconds
     unit: GiB-second
     quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * double(attrs.available_memory_mb) / 1024.0"
@@ -38,4 +38,4 @@ components:
     price:
       service: Cloud Run Functions
       filters:
-        description_prefix: "Cloud Run functions (1st Gen) Memory"
+        description_prefix: "Cloud Run functions (1st Gen) Memory${region in tables.functions_tier2 ? ' Tier 2' : ' ('}"

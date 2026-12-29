@@ -19,7 +19,9 @@
     total $47.88'
   stack:
     google_compute_router_nat.n:
-      nat_ips: [address-0, address-1]
+      nat_ip_allocate_option: MANUAL_ONLY
+      nat_ips: {ref: google_compute_address.a0}
+      drain_nat_ips: {ref: google_compute_address.a1}
     google_compute_address.a0: {address_type: EXTERNAL}
     google_compute_address.a1: {address_type: EXTERNAL}
   usage:

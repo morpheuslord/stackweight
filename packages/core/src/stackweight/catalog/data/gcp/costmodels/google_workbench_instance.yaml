@@ -69,6 +69,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.gce_setup[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+        description_not_contains: Spot
   - id: boot_disk
     unit: GiB-month
     quantity: "has(attrs.gce_setup[0].boot_disk) && size(attrs.gce_setup[0].boot_disk) > 0 && has(attrs.gce_setup[0].boot_disk[0].disk_size_gb) ? double(attrs.gce_setup[0].boot_disk[0].disk_size_gb) : 150.0"

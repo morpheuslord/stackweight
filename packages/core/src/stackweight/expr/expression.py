@@ -34,6 +34,7 @@ from stackweight.expr.analysis import (
     CostModel,
     check_functions,
     presence_only,
+    presence_only_fields,
     promote_numbers,
     references,
 )
@@ -115,7 +116,9 @@ class CelExpression:
         self._references = references(root)
         cost = CostModel(root)
         self._cost = cost if cost.iterates else None
-        self._activation = ActivationBuilder(source, self._references, presence_only(root))
+        self._activation = ActivationBuilder(
+            source, self._references, presence_only(root), presence_only_fields(root)
+        )
         roots = {path.split(".", 1)[0] for path in self._references}
         self._program = CelProgram(source, promote_numbers(source, root), roots)
 

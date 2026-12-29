@@ -18,7 +18,12 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Any, Final, Literal
 
-from stackweight.catalog.filters import cached_expression, render_filters, template_sources
+from stackweight.catalog.filters import (
+    cached_expression,
+    render_filters,
+    render_value,
+    template_sources,
+)
 from stackweight.catalog.schema import Bundle, CostComponent, CostModel, HiddenRule
 from stackweight.estimate.inputs import ResourceFacts
 from stackweight.estimate.machine import INSTANCE_TYPE_ATTRIBUTES
@@ -31,6 +36,8 @@ from stackweight.pricing.lookup import find_price
 from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSelection, PriceSource
+from stackweight.pricing.units import tiers_in_unit
+from stackweight.providers import region_code
 from stackweight.units import HOURS_PER_MONTH, NUMBER_TEXT
 
 __all__ = [
@@ -137,7 +144,7 @@ def component_references(component: CostComponent) -> frozenset[str]:
         ExpressionError: When an expression does not compile.
     """
     sources = [component.quantity, *component.conditions.values()]
-    for value in component.price.filters.values():
+    for value in (*component.price.filters.values(), component.price.region or ""):
         sources.extend(template_sources(value))
     refs: set[str] = set()
     for source in sources:
@@ -477,6 +484,11 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
+        filed_under = component.price.region
+        if filed_under is not None:
+            filed_under = render_value(filed_under, request.activation)
+            if isinstance(filed_under, str) and filed_under != component.price.region:
+                filed_under = region_code(request.provider, filed_under)
         never_free = component.without_allowance
         paid = never_free is not None and (
             cached_expression(never_free).evaluate(request.activation) is True
@@ -490,10 +502,10 @@ def price_component(
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
     if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
-    region = component.price.region or request.region
+    region = filed_under or request.region
     if isinstance(region, Unknown):
         return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
-    selector = component.price.model_copy(update={"filters": filters})
+    selector = component.price.model_copy(update={"filters": filters, "region": filed_under})
     query = PriceQuery(
         provider=request.provider,
         service=service,
@@ -519,6 +531,10 @@ def price_component(
         if isinstance(tiers, str):
             return unpriced(UnpricedReason.PRICE_NOT_FOUND, tiers, quantity)
         selection = selection.model_copy(update={"tiers": tiers})
+    if request.provider == "gcp":
+        hours = Decimal(str(request.activation.get("month_hours", 730)))
+        in_unit = tiers_in_unit(selection.tiers, component.unit, hours)
+        selection = selection.model_copy(update={"tiers": in_unit})
     try:
         monthly = tiered_cost(quantity, selection.tiers)
     except TierError as exc:

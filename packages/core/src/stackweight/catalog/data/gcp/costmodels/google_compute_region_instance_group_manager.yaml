@@ -64,7 +64,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} running in"
+        description_prefix: "${tables.gpu[tables.bundled_gpu_type[attrs.machine_type]]} ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'attached to Spot Preemptible VMs ' : ''}running in"
   - id: machine_local_ssd
     unit: GiB-month
     quantity: "1.0 * (attrs.target_size) * tables.bundled_ssd_gib[attrs.machine_type]"
@@ -72,7 +72,8 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+        description_prefix: "${attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? (((has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')))) ? 'Spot Preemptible ' : '') + tables.local_ssd[attrs.machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage' + (((has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')))) ? ' attached to Spot Preemptible VMs' : '')}"
+        description_not_contains: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Sole Tenancy' : 'Spot'}"
   - id: gpu_hours
     unit: GPU-hour
     quantity: "month_hours * (attrs.target_size) * double(attrs.guest_accelerator[0].count)"
@@ -80,7 +81,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: "${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'Spot Preemptible ' : ''}${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} running in"
+        description_prefix: "${tables.gpu[attrs.guest_accelerator[0].type.capture('([^/]+)$')]} ${(has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT'))) ? 'attached to Spot Preemptible VMs ' : ''}running in"
   - id: boot_disks
     unit: GiB-month
     quantity: "double(attrs.target_size) * double(attrs.disk[0].disk_size_gb)"

@@ -176,6 +176,31 @@ def presence_only(root: Node) -> frozenset[str]:
     )
 
 
+def presence_only_fields(root: Node) -> frozenset[str]:
+    """Return the field names that ``root`` only ever asks for with ``has()``.
+
+    Unlike :func:`presence_only` this covers the fields of list items, which have no path:
+    ``items.exists(i, !has(i.address))`` gives ``address``.
+    """
+    asked: set[str] = set()
+    read: set[str] = set()
+
+    def visit(node: Node) -> None:
+        if isinstance(node, Has) and isinstance(node.arg, Select):
+            asked.add(node.arg.field)
+            visit(node.arg.operand)
+            return
+        if isinstance(node, Select):
+            read.add(node.field)
+        elif isinstance(node, Ident):
+            read.add(node.name)
+        for child in node.children():
+            visit(child)
+
+    visit(root)
+    return frozenset(asked - read)
+
+
 def promote_numbers(source: str, root: Node) -> str:
     """Rewrite ``source`` so integers meeting doubles are converted with ``double()``.
 

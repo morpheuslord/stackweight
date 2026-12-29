@@ -19,7 +19,12 @@ WITH_USAGE: Final = [
 ]
 NOT_DOUBLED: Final = {"avg_duration_ms", "memory_gib"}
 """Figures about one call: two resources that share the work have the same."""
-HAS_A_MINIMUM: Final = ("aws_lb.", "aws_elb.", "azurerm_application_gateway.")
+HAS_A_MINIMUM: Final = (
+    "aws_lb.",
+    "aws_elb.",
+    "azurerm_application_gateway.",
+    "google_dataflow_flex_template_job.",  # each job has its own share of cheaper shuffling
+)
 """Types that bill at least so much for each resource, however little it does."""
 SPLITTABLE: Final = [
     case

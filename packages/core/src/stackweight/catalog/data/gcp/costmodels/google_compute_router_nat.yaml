@@ -37,8 +37,8 @@ components:
         description_prefix: "${(has(attrs.type) && attrs.type == 'PRIVATE' ? 'Networking Private Nat Data Processing' : 'Networking Cloud Nat Data Processing')}"
   - id: address_hours
     unit: hour
-    quantity: "month_hours * (has(attrs.nat_ips) && size(attrs.nat_ips) > 0 ? 0 : 1)"
-    when: "!(has(attrs.type) && attrs.type == 'PRIVATE')"
+    quantity: "month_hours"
+    when: "!(has(attrs.type) && attrs.type == 'PRIVATE') && !(has(attrs.nat_ip_allocate_option) && attrs.nat_ip_allocate_option == 'MANUAL_ONLY')"
     price:
       service: Networking
       filters:

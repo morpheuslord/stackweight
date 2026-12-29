@@ -247,3 +247,52 @@ tables:
     "hyperdisk-extreme": "Hyperdisk Extreme Capacity in"
     "hyperdisk-throughput": "Hyperdisk Throughput Capacity in"
     "hyperdisk-ml": "Hyperdisk ML Capacity in"
+  # Regions with Cloud Run's Tier 2 prices, from the end of its pricing page.
+  cloud_run_tier2:
+    "asia-east2": true
+    "asia-northeast3": true
+    "asia-south2": true
+    "asia-southeast1": true
+    "asia-southeast2": true
+    "australia-southeast1": true
+    "australia-southeast2": true
+    "europe-central2": true
+    "europe-west10": true
+    "europe-west12": true
+    "europe-west2": true
+    "europe-west3": true
+    "europe-west6": true
+    "me-central1": true
+    "me-central2": true
+    "northamerica-northeast1": true
+    "northamerica-northeast2": true
+    "southamerica-east1": true
+    "southamerica-west1": true
+    "us-west2": true
+    "us-west3": true
+    "us-west4": true
+  # The same for functions, whose list differs in Mumbai.
+  functions_tier2:
+    "asia-east2": true
+    "asia-northeast3": true
+    "asia-south1": true
+    "asia-south2": true
+    "asia-southeast1": true
+    "asia-southeast2": true
+    "australia-southeast1": true
+    "australia-southeast2": true
+    "europe-central2": true
+    "europe-west10": true
+    "europe-west12": true
+    "europe-west2": true
+    "europe-west3": true
+    "europe-west6": true
+    "me-central1": true
+    "me-central2": true
+    "northamerica-northeast1": true
+    "northamerica-northeast2": true
+    "southamerica-east1": true
+    "southamerica-west1": true
+    "us-west2": true
+    "us-west3": true
+    "us-west4": true

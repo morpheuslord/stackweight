@@ -21,12 +21,41 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    when: "!(has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)"
     price:
       service: Cloud Storage
+      unit: GiBy.mo
       filters:
         description_prefix: "${tables.class[attrs.storage_class]} Storage"
-        description_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-region' : 'Storage')}"
-        description_not_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] || (attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Early Delete' : 'ual-region'}"
+        description_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-region' : attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] ? 'Dual-region' : 'Storage'}"
+        description_not_contains: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] || attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] ? 'Early Delete' : 'ual-region'}"
+  # A dual-region of two regions named by the owner keeps the data in both, each at its own price.
+  - id: storage_first_region
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0"
+    price:
+      service: Cloud Storage
+      unit: GiBy.mo
+      region: "${attrs.custom_placement_config[0].data_locations[0]}"
+      filters:
+        description_prefix: "${tables.class[attrs.storage_class]} Storage"
+        description_contains: Dual-region
+  - id: storage_second_region
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0"
+    price:
+      service: Cloud Storage
+      unit: GiBy.mo
+      region: "${attrs.custom_placement_config[0].data_locations[1]}"
+      filters:
+        description_prefix: "${tables.class[attrs.storage_class]} Storage"
+        description_contains: Dual-region
   - id: class_a_operations
     unit: operation
     quantity: "usage.class_a_operations_per_month"
@@ -34,7 +63,7 @@ components:
     price:
       service: Cloud Storage
       filters:
-        description: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations"
+        description: "${(has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0) || attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] ? 'Dual-Region' : (attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class A Operations"
   - id: class_b_operations
     unit: operation
     quantity: "usage.class_b_operations_per_month"
@@ -42,7 +71,7 @@ components:
     price:
       service: Cloud Storage
       filters:
-        description: "${attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : ((attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] || (has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0)) ? 'Dual-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations"
+        description: "${(has(attrs.custom_placement_config) && size(attrs.custom_placement_config) > 0) || attrs.location in ['NAM4', 'EUR4', 'ASIA1', 'EUR5', 'EUR7', 'EUR8', 'nam4', 'eur4', 'asia1'] ? 'Dual-Region' : (attrs.location in ['US', 'EU', 'ASIA', 'us', 'eu', 'asia'] ? 'Multi-Region' : 'Regional')} ${tables.class[attrs.storage_class]} Class B Operations"
   - id: retrieval
     unit: GiB
     unit_bytes: 1073741824
