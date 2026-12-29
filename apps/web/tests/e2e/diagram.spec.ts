@@ -151,6 +151,15 @@ test("Load flow draws traffic from entry to output and traces one driver", async
   await page.getByRole("radio", { name: "Network" }).click();
 });
 
+test("the Security lens frames what is open and should not be", async ({ page }) => {
+  await page.goto(`${WORKSPACE}?lens=security`);
+  const node = page.locator("[data-size]", { hasText: "api-1" });
+  await expect(node).toContainText("open, port 22");
+  const mark = node.getByLabel("Open, and should not be");
+  const red = await mark.evaluate((e) => getComputedStyle(e).color);
+  await expect(node).toHaveCSS("border-top-color", red);
+});
+
 test("the Load lens shows each resource's share of traffic when it has no capacity", async ({
   page,
 }) => {
