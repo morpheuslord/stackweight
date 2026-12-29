@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from decimal import Decimal
@@ -75,13 +76,27 @@ def users_of(definitions: CompiledDefinitions | None, inputs: LoadInputs) -> flo
 def full_at_peak(limit: LimitUse, peak: float) -> float:
     """Return the share of a limit in use at peak, with every instance scaling may add."""
     if limit.holds_until is not None and limit.holds_until > 0:
-        return peak / limit.holds_until
+        calm = limit.steady
+        return (calm + (1 - calm) * peak) / (calm + (1 - calm) * limit.holds_until)
     return limit.use_peak
 
 
+def _by_users(use: float, limit: LimitUse) -> float:
+    """Return the share of what a limit leaves for the users that they use at peak.
+
+    Work that is always there takes its part first. The limit is full when the rest has grown
+    into what is left, so a system holds the users divided by this.
+    """
+    if limit.fixed <= 0:
+        return use
+    left = 1 - limit.fixed * use
+    return use * (1 - limit.fixed) / left if left > 0 else math.inf
+
+
 def _ranked(state: State) -> list[tuple[float, LimitUse]]:
+    """Return the limits with their use at peak, the one that more users fill first on top."""
     found = [(full_at_peak(u, state.peak), u) for u in state.limits.values()]
-    return sorted(found, key=lambda f: (-f[0], f[1].address, f[1].limit))
+    return sorted(found, key=lambda f: (-_by_users(*f), -f[0], f[1].address, f[1].limit))
 
 
 def limit_of(use: float, limit: LimitUse, labels: Mapping[str, str]) -> Limit:
@@ -134,9 +149,10 @@ def holds_users(state: State, users: float | None) -> float | None:
     known would then make the system look much stronger than it may be.
     """
     ranked = _ranked(state)
-    if users is None or not ranked or ranked[0][0] <= 0 or unsized(state.load):
+    if users is None or not ranked or unsized(state.load):
         return None
-    return users / ranked[0][0]
+    use = _by_users(*ranked[0])
+    return users / use if use > 0 else None
 
 
 def capacity_of(
@@ -158,7 +174,8 @@ def capacity_of(
     first = ranked[0] if ranked and ranked[0][0] > 0 else None
     hours: float | None = None
     if profile is not None and first is not None:
-        full = state.peak / first[0]  # the multiple of average load that fills the first limit
+        # The multiple of average load that fills the first limit.
+        full = first[1].holds_until or state.peak / first[0]
         hours = float(sum(1 for hour in profile if hour > full))
     return Capacity(
         users=users or 0.0,

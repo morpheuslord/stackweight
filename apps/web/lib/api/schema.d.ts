@@ -6448,7 +6448,8 @@ export interface components {
          *         use_average: The share used at average load, with the instances its scaling has then.
          *         use_peak: The same at peak load.
          *         holds_until: The multiple of average load at which it is full, with every instance
-         *             its scaling may add. None when it is beyond 1,000 times.
+         *             its scaling may add. What is steady stays as it is. None when it is beyond 1,000
+         *             times.
          *         capacity: What it takes, in ``unit``, with the instances there are.
          *         unit: The unit.
          *         source: Where the capacity comes from.
@@ -6456,6 +6457,9 @@ export interface components {
          *         instances: The instances, or the units of a table, that its scaling has at the peak; None
          *             when these are as many as it starts with.
          *         use_at_start: The share used at peak load if it stayed at the number it starts with.
+         *         steady: The part of the average use that is no higher at the peak.
+         *         fixed: The part of the use at the peak that stays when the users grow, such as that of
+         *             containers that are always there.
          */
         LimitUse: {
             /** Address */
@@ -6490,6 +6494,16 @@ export interface components {
             instances?: number | null;
             /** Use At Start */
             use_at_start?: number | null;
+            /**
+             * Steady
+             * @default 0
+             */
+            steady: number;
+            /**
+             * Fixed
+             * @default 0
+             */
+            fixed: number;
         };
         /**
          * LineItem
@@ -8773,6 +8787,7 @@ export interface components {
          *             target)`` of the data flows; what a flow costs is divided among actions by it.
          *         diagnostics: Warnings found while routing.
          *         peak_factor: The peak factor used.
+         *         steady: Actions that are no busier at the peak.
          */
         RoutingResult: {
             demand: {
@@ -8817,6 +8832,11 @@ export interface components {
              * @default 1
              */
             peak_factor: number;
+            /**
+             * Steady
+             * @default []
+             */
+            steady: string[];
         };
         /** @enum {string} */
         SaturationMethod: "linear" | "bisection";
