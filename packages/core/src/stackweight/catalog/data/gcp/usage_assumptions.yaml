@@ -703,3 +703,15 @@
   range: [0, 50]
   reason: "Assumed, light use: ten DCU-hours a month"
   reference: https://cloud.google.com/dataplex/pricing
+- types: [google_ces_app]
+  usage_key: chat_sessions_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 chats a month"
+  reference: https://cloud.google.com/products/conversational-agents
+- types: [google_ces_app]
+  usage_key: voice_sessions_per_month
+  value: "0"
+  range: [1, 1]
+  reason: No calls, because nothing in the code shows any; set the sessions if you have them
+  reference: https://cloud.google.com/products/conversational-agents

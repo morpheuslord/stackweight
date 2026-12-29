@@ -1233,3 +1233,21 @@
   stack:
     google_clouddomains_registration.x: {"domain_name": "example.org"}
   expect: {total: '1.00'}
+
+- id: agent-studio-sessions
+  source: https://cloud.google.com/products/conversational-agents
+  read: '2026-12-29'
+  says: "by hand: 1,000 chats and 100 calls at $0.50 a session"
+  stack:
+    google_ces_app.x: {}
+  usage:
+    google_ces_app.x: {"chat_sessions_per_month": 1000, "voice_sessions_per_month": 100}
+  expect: {total: '550.00'}
+
+- id: instance-from-machine-image
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: '2026-12-29'
+  says: "by hand: an n2-standard-4 for 730 hours: four vCPUs at $0.031611 (92.30) and 16 GiB at $0.004237 (49.49), less the 20 percent of a full month of use"
+  stack:
+    google_compute_instance_from_machine_image.x: {"machine_type": "n2-standard-4"}
+  expect: {total: '113.46'}

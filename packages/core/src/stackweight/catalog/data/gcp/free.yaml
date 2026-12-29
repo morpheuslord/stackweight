@@ -33,6 +33,8 @@ references:
   - https://cloud.google.com/network-connectivity/docs/interconnect/pricing
   - https://cloud.google.com/distributed-cloud/edge/pricing
   - https://cloud.google.com/interconnect/pricing
+  - https://cloud.google.com/products/conversational-agents
+  - https://cloud.google.com/products/saas-runtime
 types:
   - google_access_context_manager_access_level
   - google_access_context_manager_access_level_condition
@@ -1075,3 +1077,20 @@ types:
   - google_edgenetwork_interconnect_attachment
   - google_edgenetwork_network
   - google_edgenetwork_subnet
+  - google_ces_agent
+  - google_ces_app_root_agent_association
+  - google_ces_app_version
+  - google_ces_deployment
+  - google_ces_evaluation
+  - google_ces_example
+  - google_ces_guardrail
+  - google_ces_security_settings
+  - google_ces_tool
+  - google_ces_toolset
+  - google_saas_runtime_release
+  - google_saas_runtime_rollout_kind
+  - google_saas_runtime_saas
+  - google_saas_runtime_tenant
+  - google_saas_runtime_unit
+  - google_saas_runtime_unit_kind
+  - google_saas_runtime_unit_operation

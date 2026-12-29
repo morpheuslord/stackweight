@@ -345,3 +345,7 @@
   description: Writes and listings of Cloud Storage objects each month.
 - key: class_b_operations_per_month
   description: Reads of Cloud Storage objects each month.
+- key: chat_sessions_per_month
+  description: Chat sessions with a virtual agent each month.
+- key: voice_sessions_per_month
+  description: Voice sessions with a virtual agent each month.
