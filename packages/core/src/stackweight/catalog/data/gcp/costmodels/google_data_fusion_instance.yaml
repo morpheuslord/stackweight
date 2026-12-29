@@ -12,3 +12,4 @@ components:
       service: Cloud Data Fusion
       filters:
         description: "Data Fusion ${attrs.type == 'ENTERPRISE' ? 'Enterprise' : (attrs.type == 'BASIC' ? 'Basic' : 'Developer')}"
+    filters_checked: 2026-12-29

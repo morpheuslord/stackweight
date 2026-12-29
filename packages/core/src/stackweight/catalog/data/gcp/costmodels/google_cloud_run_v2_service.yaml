@@ -18,6 +18,7 @@ components:
       service: Cloud Run
       filters:
         description: Requests
+    filters_checked: 2026-12-29
   - id: vcpu_seconds
     unit: vCPU-second
     quantity: "usage.instance_seconds_per_month * (string(attrs.template[0].containers[0].resources[0].limits.cpu).endsWith('m') ? double(string(attrs.template[0].containers[0].resources[0].limits.cpu).replace('m', '')) / 1000.0 : double(attrs.template[0].containers[0].resources[0].limits.cpu))"
@@ -27,6 +28,7 @@ components:
       filters:
         description_prefix: "Services CPU${!((has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false)) && region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"
         description_contains: "(${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)"
+    filters_checked: 2026-12-29
   - id: memory_seconds
     unit: GiB-second
     quantity: "usage.instance_seconds_per_month * (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Gi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Gi', '')) : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Mi') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Mi', '')) / 1024.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('Ki') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('Ki', '')) / 1048576.0 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('G') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('G', '')) / 1.073741824 : (attrs.template[0].containers[0].resources[0].limits.memory.endsWith('M') ? double(attrs.template[0].containers[0].resources[0].limits.memory.replace('M', '')) / 1073.741824 : double(attrs.template[0].containers[0].resources[0].limits.memory) / 1073741824.0)))))"
@@ -36,6 +38,7 @@ components:
       filters:
         description_prefix: "Services Memory${!((has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false)) && region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"
         description_contains: "(${(has(attrs.template[0].containers[0].resources[0].cpu_idle) && attrs.template[0].containers[0].resources[0].cpu_idle == false) ? 'Instance' : 'Request'}-based billing)"
+    filters_checked: 2026-12-29
   - id: idle_vcpu_seconds
     unit: vCPU-second
     optional_usage_keys: [idle_instance_seconds_per_month]

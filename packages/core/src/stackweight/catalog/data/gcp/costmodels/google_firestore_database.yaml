@@ -13,6 +13,7 @@ components:
       filters:
         description_prefix: Cloud Firestore Read Ops
         description_not_contains: named
+    filters_checked: 2026-12-29
   - id: writes
     unit: operation
     quantity: "usage.document_writes_per_month"
@@ -22,6 +23,7 @@ components:
       filters:
         description_prefix: Cloud Firestore Entity Writes
         description_not_contains: named
+    filters_checked: 2026-12-29
   - id: deletes
     unit: operation
     quantity: "usage.document_deletes_per_month"
@@ -31,6 +33,7 @@ components:
       filters:
         description_prefix: Cloud Firestore Entity Deletes
         description_not_contains: named
+    filters_checked: 2026-12-29
   - id: storage
     unit: GiB-month
     unit_bytes: 1073741824
@@ -41,3 +44,4 @@ components:
       filters:
         description_prefix: Cloud Firestore Storage
         description_not_contains: named
+    filters_checked: 2026-12-29

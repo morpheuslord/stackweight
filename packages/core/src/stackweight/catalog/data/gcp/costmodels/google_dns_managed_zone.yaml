@@ -12,6 +12,7 @@ components:
       service: Cloud DNS
       filters:
         description: ManagedZone
+    filters_checked: 2026-12-29
   - id: queries
     unit: query
     quantity: "usage.queries_per_month"
@@ -20,3 +21,4 @@ components:
       service: Cloud DNS
       filters:
         description: "DNS Query (port 53)"
+    filters_checked: 2026-12-29

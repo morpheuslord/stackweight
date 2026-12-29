@@ -14,6 +14,7 @@ components:
       service: Cloud Pub/Sub
       filters:
         description: "${has(attrs.bigquery_config) && size(attrs.bigquery_config) > 0 ? 'Message Delivery to BigQuery' : (has(attrs.cloud_storage_config) && size(attrs.cloud_storage_config) > 0 ? 'Message Delivery to Google Cloud Storage' : 'Message Delivery Basic')}"
+    filters_checked: 2026-12-29
   - id: retained_messages
     unit: GiB-month
     unit_bytes: 1073741824
@@ -25,3 +26,4 @@ components:
       service: Cloud Pub/Sub
       filters:
         description: Subscriptions retained acknowledged messages
+    filters_checked: 2026-12-29

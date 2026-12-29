@@ -20,3 +20,4 @@ components:
       service: Cloud Memorystore for Redis
       filters:
         description_prefix: "Redis Cluster Node ${tables.node[has(attrs.node_type) ? attrs.node_type : 'REDIS_HIGHMEM_MEDIUM']}"
+    filters_checked: 2026-12-29

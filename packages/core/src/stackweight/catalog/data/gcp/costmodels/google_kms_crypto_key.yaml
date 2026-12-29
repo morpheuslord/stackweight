@@ -40,6 +40,7 @@ components:
       service: Cloud Key Management Service (KMS)
       filters:
         description: "Active ${tables.version[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]} key versions"
+    filters_checked: 2026-12-29
   - id: operations
     unit: operation
     quantity: "usage.operations_per_month"
@@ -49,6 +50,7 @@ components:
       service: Cloud Key Management Service (KMS)
       filters:
         description: "${tables.operation[(has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE') + ' ' + (has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT')]}"
+    filters_checked: 2026-12-29
   - id: hsm_asymmetric_versions
     unit: version-month
     quantity: "(has(usage.active_key_versions) ? double(usage.active_key_versions) : 1.0)"
@@ -58,6 +60,7 @@ components:
       service: Cloud Key Management Service (KMS)
       filters:
         description: "Active HSM ${attrs.version_template[0].algorithm.contains('RSA') ? 'RSA ' + attrs.version_template[0].algorithm.capture('_(2048|3072|4096)') + ' bit' : 'ECDSA ' + (attrs.version_template[0].algorithm.contains('P384') ? 'P-384' : attrs.version_template[0].algorithm.contains('SECP256K1') ? 'SECP256K1' : 'P-256')} key versions"
+    filters_checked: 2026-12-29
   - id: hsm_asymmetric_operations
     unit: operation
     quantity: "usage.operations_per_month"
@@ -67,3 +70,4 @@ components:
       service: Cloud Key Management Service (KMS)
       filters:
         description: "HSM cryptographic operations with ${attrs.version_template[0].algorithm.contains('RSA') ? 'a RSA ' + attrs.version_template[0].algorithm.capture('_(2048|3072|4096)') + ' bit' : 'an ECDSA ' + (attrs.version_template[0].algorithm.contains('P384') ? 'P-384' : attrs.version_template[0].algorithm.contains('SECP256K1') ? 'SECP256K1' : 'P-256')} key"
+    filters_checked: 2026-12-29

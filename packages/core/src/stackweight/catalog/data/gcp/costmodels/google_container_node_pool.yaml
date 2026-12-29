@@ -18,6 +18,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * ((has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)))) * (attrs.node_config[0].machine_type.endsWith('-ext') ? tables.extended_above_gib[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu) : spec.memory_gib)"
@@ -26,6 +27,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' + tables.spot_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : tables.machine_family[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+    filters_checked: 2026-12-29
   - id: extended_memory_hours
     unit: GiB-hour
     quantity: "month_hours * ((has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)))) * (spec.memory_gib - tables.extended_above_gib[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] * double(spec.vcpu))"
@@ -50,6 +52,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Core
+    filters_checked: 2026-12-29
   - id: large_memory_premium
     unit: GiB-hour
     quantity: "month_hours * ((has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)))) * spec.memory_gib"
@@ -58,6 +61,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Memory Optimized Upgrade Premium for Memory-optimized Instance Ram
+    filters_checked: 2026-12-29
   - id: machine_gpu_hours
     unit: GPU-hour
     quantity: "month_hours * ((has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)))) * tables.bundled_gpus[attrs.node_config[0].machine_type]"
@@ -83,6 +87,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${tables.gpu[attrs.node_config[0].guest_accelerator[0].type.capture('([^/]+)$')]} ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'attached to Spot Preemptible VMs ' : ''}running in"
+    filters_checked: 2026-12-29
   - id: boot_disks
     unit: GiB-month
     quantity: "(has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * double(attrs.node_config[0].disk_size_gb)"
@@ -90,6 +95,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${tables.disk[attrs.node_config[0].disk_type]}"
+    filters_checked: 2026-12-29
   - id: local_ssd
     unit: GiB-month
     quantity: "(has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].total_min_node_count) ? double(attrs.autoscaling[0].total_min_node_count) : (has(attrs.node_count) ? double(attrs.node_count) : (has(attrs.autoscaling) && size(attrs.autoscaling) > 0 && has(attrs.autoscaling[0].min_node_count) ? double(attrs.autoscaling[0].min_node_count) : double(attrs.initial_node_count))) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? double(size(attrs.node_locations)) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * 375.0 * double(attrs.node_config[0].local_ssd_count)"
@@ -99,3 +105,4 @@ components:
       filters:
         description_prefix: SSD backed Local Storage
         description_not_contains: Spot
+    filters_checked: 2026-12-29

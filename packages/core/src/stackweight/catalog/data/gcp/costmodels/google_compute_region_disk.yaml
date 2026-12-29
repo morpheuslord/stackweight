@@ -12,6 +12,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.type.contains('hyperdisk') ? '' : 'Regional '}${tables.disk[attrs.type.capture('([^/]+)$')]}"
+    filters_checked: 2026-12-29
   - id: extreme_iops
     unit: IOPS-month
     quantity: "attrs.provisioned_iops"
@@ -20,6 +21,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.type.capture('([^/]+)$') == 'pd-extreme' ? 'Extreme PD IOPS' : 'Hyperdisk Extreme IOPS in'}"
+    filters_checked: 2026-12-29
   - id: iops_above_baseline
     unit: IOPS-month
     quantity: "double(attrs.provisioned_iops) > 3000.0 ? double(attrs.provisioned_iops) - 3000.0 : 0.0"
@@ -28,6 +30,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced IOPS in' : 'Hyperdisk Balanced High Availability Iops in'}"
+    filters_checked: 2026-12-29
   - id: throughput_above_baseline
     unit: MiBps-month
     quantity: "double(attrs.provisioned_throughput) > 140.0 ? double(attrs.provisioned_throughput) - 140.0 : 0.0"
@@ -36,6 +39,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-balanced' ? 'Hyperdisk Balanced Throughput in' : 'Hyperdisk Balanced High Availability Throughput in'}"
+    filters_checked: 2026-12-29
   - id: throughput
     unit: MiBps-month
     quantity: "attrs.provisioned_throughput"
@@ -44,3 +48,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.type.capture('([^/]+)$') == 'hyperdisk-ml' ? 'Hyperdisk ML Throughput in' : 'Hyperdisk Throughput Throughput in'}"
+    filters_checked: 2026-12-29

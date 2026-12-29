@@ -13,6 +13,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: E2 Instance Core running in
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * double(attrs.min_instances) * (attrs.machine_type == 'e2-micro' ? 1.0 : 16.0)"
@@ -21,6 +22,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: E2 Instance Ram running in
+    filters_checked: 2026-12-29
   - id: instance_hours
     unit: hour
     quantity: "month_hours * double(attrs.min_instances)"
@@ -29,3 +31,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: Micro Instance with burstable CPU running in
+    filters_checked: 2026-12-29

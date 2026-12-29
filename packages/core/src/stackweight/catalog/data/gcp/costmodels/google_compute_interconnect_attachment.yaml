@@ -29,6 +29,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "Cloud Interconnect - ${tables.bandwidth[has(attrs.bandwidth) && ((has(attrs.type) && attrs.type == 'PARTNER') || attrs.bandwidth in ['BPS_20G', 'BPS_50G', 'BPS_100G', 'BPS_400G']) ? attrs.bandwidth : 'BPS_10G']} VLAN attachment via ${has(attrs.type) && attrs.type == 'PARTNER' ? 'Google partner' : 'Dedicated Interconnect'}"
+    filters_checked: 2026-12-29
 gaps:
   - id: partner_capacity
     when: "has(attrs.type) && attrs.type == 'PARTNER' && !has(attrs.bandwidth)"

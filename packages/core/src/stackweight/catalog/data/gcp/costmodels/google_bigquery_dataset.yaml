@@ -15,6 +15,7 @@ components:
       filters:
         description_prefix: Analysis
         description_not_contains: Slots
+    filters_checked: 2026-12-29
   - id: active_storage
     unit: GiB-month
     unit_bytes: 1073741824
@@ -24,3 +25,4 @@ components:
       service: BigQuery
       filters:
         description_prefix: "Active ${has(attrs.storage_billing_model) && attrs.storage_billing_model == 'PHYSICAL' ? 'Physical' : 'Logical'} Storage"
+    filters_checked: 2026-12-29

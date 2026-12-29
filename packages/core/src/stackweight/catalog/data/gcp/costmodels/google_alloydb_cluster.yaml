@@ -14,6 +14,7 @@ components:
       service: AlloyDB
       filters:
         description_prefix: AlloyDB Cluster Database Storage in
+    filters_checked: 2026-12-29
   - id: backups
     unit: GiB-month
     unit_bytes: 1073741824
@@ -24,3 +25,4 @@ components:
       service: AlloyDB
       filters:
         description_prefix: AlloyDB Backup Storage in
+    filters_checked: 2026-12-29
