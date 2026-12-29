@@ -334,3 +334,37 @@ def test_renaming_reaches_every_place_an_address_is_written() -> None:
     )
     assert renamed.placement.subnet_id.value == ["root:aws_subnet.s", "subnet-1"]
     assert renamed.placement.network_id.reason == "known after apply: root:aws_subnet.s; no value"
+
+
+@pytest.mark.parametrize(
+    "given",
+    ['[{"ParameterKey": "Size", "ParameterValue": "70"}]', '["Size=70"]'],
+)
+def test_a_parameter_list_goes_to_the_templates_and_not_to_terraform(
+    tmp_path: Path, given: str
+) -> None:
+    disk = (
+        'resource "aws_ebs_volume" "data" {\n  availability_zone = "eu-west-1a"\n  size = 10\n}\n'
+    )
+    template = (
+        "Parameters:\n  Size: {Type: Number, Default: 5}\nResources:\n  Data:\n"
+        "    Type: AWS::EC2::Volume\n"
+        "    Properties: {Size: !Ref Size, AvailabilityZone: eu-west-1a}\n"
+    )
+    for name, text in {"main.tf": disk, "disk.yaml": template, "prod.json": given}.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions(var_files=[Path("prod.json")]))
+    sizes = {r.address: str(r.attributes["size"].value) for r in stack.resources}
+    assert sizes == {
+        "aws_ebs_volume.data": "10",
+        "cloudformation.aws_ebs_volume.Data": "70",
+    }
+    assert stack.warnings == []
+
+
+@pytest.mark.parametrize("given", ["[]", "3", '"text"', "null"])
+def test_a_variable_file_that_is_no_object_is_named(tmp_path: Path, given: str) -> None:
+    (tmp_path / "main.tf").write_text('variable "size" {\n  default = 10\n}\n', encoding="utf-8")
+    (tmp_path / "prod.tfvars.json").write_text(given, encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions(var_files=[Path("prod.tfvars.json")]))
+    assert [w.code for w in stack.warnings] == ["var_file_unreadable"]

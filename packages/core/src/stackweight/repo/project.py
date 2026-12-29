@@ -23,6 +23,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Final, Literal, cast
 
+from stackweight.models.parsed_stack import with_slashes
 from stackweight.repo.errors import BadProject, NoRepository
 from stackweight.repo.files import read_bytes, write_atomic
 from stackweight.repo.store import MAIN, Refs, Store
@@ -176,6 +177,7 @@ def _entry(data: object, path: Path) -> DeploymentEntry:
     if given.get("role", "live") not in ("live", "copy"):
         msg = f"{path}: the role of {given['name']} is live or copy"
         raise BadProject(msg)
+    given["root"] = with_slashes(given["root"])
     return DeploymentEntry(**given)
 
 

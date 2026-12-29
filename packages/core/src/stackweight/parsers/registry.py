@@ -27,7 +27,8 @@ from __future__ import annotations
 import functools
 import importlib
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
@@ -76,6 +77,7 @@ from stackweight.parsers.base import (
 from stackweight.parsers.errors import StackNotFound
 from stackweight.parsers.mixed_groups import with_first_type
 from stackweight.parsers.terraform.parser import TerraformParser
+from stackweight.parsers.value_files import readers_of, takers
 from stackweight.version import __version__
 from stackweight.yamlsafe import MAX_YAML_BYTES
 
@@ -195,6 +197,7 @@ class StackParser:
         allow_external_var_files: bool = False,
         inventory: StackInventory | None = None,
         settings: SystemSettings | None = None,
+        wanted: Callable[[str], bool] | None = None,
     ) -> ParsedStack:
         """Parse every root of every framework under ``root`` into one ``ParsedStack``.
 
@@ -206,6 +209,8 @@ class StackParser:
                 set this for files a person named directly, never for uploaded options.
             inventory: What to parse, when it is already known; else ``root`` is searched.
             settings: What people decided about the deployments, such as their names.
+            wanted: Says whether a file, relative to ``root``, is a part of the system. One that
+                is not is never told as unread. Goes with an ``inventory`` of the same choice.
 
         Returns:
             The merged stack.
@@ -217,7 +222,7 @@ class StackParser:
         created_at = self.clock()
         base = root.resolve()
         inventory = inventory or detect_stack(base)
-        unread = Unread(base)
+        unread = Unread(base, wanted)
         if inventory.kind == "empty":
             msg = f"no infrastructure code found in {root}: looked for {_known_frameworks()}"
             if broken := unread.warnings(frozenset()):
@@ -260,16 +265,18 @@ class StackParser:
     ) -> ParsedStack:
         """Parse the roots in ``inventory`` for the environments picked in ``options``."""
         warnings = not_found(found, options)
+        given = _by_reader(base, inventory, options, allow_external_var_files, warnings)
         parts: list[RootParse] = []
         read: dict[str, set[str]] = {}
         many_tf = len(inventory.terraform_roots) > 1
         for tf_root in inventory.terraform_roots:
             tf_options = _terraform_options(
-                base, base / tf_root, options, allow_external_var_files, warnings
+                base, base / tf_root, given("terraform"), allow_external_var_files, warnings
             )
             picked = options.picked_for("terraform", base / tf_root, base)
             tf_options = _for_environment(tf_options, picked)
-            part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
+            with _reading("terraform", tf_root, tf_options):
+                part = self.terraform.parse_root_with_files(base / tf_root, base, tf_options)
             read[f"terraform:{tf_root.as_posix()}"] = set(part.files_parsed)
             if many_tf:
                 part = RootParse(
@@ -282,7 +289,7 @@ class StackParser:
         for framework, roots in inventory.roots.items():
             if framework not in ("terraform", "ansible"):
                 own_options = _values_options if framework == "kubernetes" else _framework_options
-                own = own_options(base, roots, options, allow_external_var_files, warnings)
+                own = own_options(base, roots, given(framework), allow_external_var_files, warnings)
                 parts.extend(self._framework_parts(framework, base, roots, own))
         everything = {f for part in parts for f in part.files_parsed}
         for framework, roots in inventory.roots.items():
@@ -325,7 +332,8 @@ class StackParser:
         many = len(inventory.ansible_roots) > 1
         for an_root in inventory.ansible_roots:
             own = _for_environment(options, options.picked_for("ansible", base / an_root, base))
-            part = self.ansible.parse_root_with_files(base / an_root, base, own)
+            with _reading("ansible", an_root, own):
+                part = self.ansible.parse_root_with_files(base / an_root, base, own)
             if many:
                 infix = f"{ANSIBLE_PREFIX}{an_root.as_posix()}:"
                 part = RootParse(
@@ -347,12 +355,30 @@ class StackParser:
         ]
         if isinstance(parser, GroupParser):
             named = [(base / root, prefix) for root, prefix in zip(roots, prefixes, strict=True)]
-            yield parser.parse_roots(named, base, options)
+            with _reading(framework, roots[0], options, len(roots) - 1):
+                group = parser.parse_roots(named, base, options)
+            yield group
             return
         for root, prefix in zip(roots, prefixes, strict=True):
             own = _for_environment(options, options.picked_for(framework, base / root, base))
-            part = parser.parse_root_with_files(base / root, base, own)
+            with _reading(framework, root, own):
+                part = parser.parse_root_with_files(base / root, base, own)
             yield RootParse(_rename(part.stack, _prefixer(prefix)), part.files_parsed, part.secrets)
+
+
+@contextmanager
+def _reading(
+    framework: Framework, root: Path, options: ParseOptions, others: int = 0
+) -> Iterator[None]:
+    """Say in an error that nothing foresaw what was being read, by the names of the files."""
+    try:
+        yield
+    except Exception as exc:
+        more = f" and {others} more" if others else ""
+        values = ", ".join(f.name for f in options.var_files if framework != "ansible")
+        given = f", with the values in {values}" if values else ""
+        exc.add_note(f"reading the {FRAMEWORK_LABELS[framework]} in {root.as_posix()}{more}{given}")
+        raise
 
 
 def _told(warnings: Iterable[StackWarning]) -> set[str]:
@@ -400,6 +426,7 @@ def parse_stack(
     allow_external_var_files: bool = False,
     inventory: StackInventory | None = None,
     settings: SystemSettings | None = None,
+    wanted: Callable[[str], bool] | None = None,
 ) -> ParsedStack:
     """Parse ``root`` with the default parsers. See :meth:`StackParser.parse`."""
     return StackParser().parse(
@@ -408,6 +435,7 @@ def parse_stack(
         allow_external_var_files=allow_external_var_files,
         inventory=inventory,
         settings=settings,
+        wanted=wanted,
     )
 
 
@@ -446,14 +474,49 @@ def _terraform_options(
     allow_external: bool,
     warnings: list[StackWarning],
 ) -> ParseOptions:
-    given = [f for f in options.var_files if not _is_values_file(f)]
-    kept = _usable_files(base, module_dir, given, allow_external, warnings)
+    kept = _usable_files(base, module_dir, options.var_files, allow_external, warnings)
     return options.model_copy(update={"var_files": kept})
 
 
-def _is_values_file(path: Path) -> bool:
-    """Whether a variable file is for Helm: YAML, which Terraform does not read."""
-    return path.name.lower().endswith((".yaml", ".yml"))
+def _by_reader(
+    base: Path,
+    inventory: StackInventory,
+    options: ParseOptions,
+    allow_external: bool,
+    warnings: list[StackWarning],
+) -> Callable[[Framework], ParseOptions]:
+    """Divide the files with values among the frameworks of the stack.
+
+    One that is for none of them is told. A file that is not found goes to all it can be for by
+    its name; those say so.
+    """
+    present = [f for f, roots in inventory.roots.items() if roots]
+    roots = [base / r for found in inventory.roots.values() for r in found]
+    folders = dict.fromkeys([*(r if r.is_dir() else r.parent for r in roots), base])
+    readers: dict[Path, Collection[Framework]] = {}
+    for given in options.var_files:
+        places = [given] if given.is_absolute() else [f / given for f in folders]
+        there = next((p for p in places if _may_read(p, given, base, allow_external)), None)
+        able = [f for f in takers(given.name) if f in present]
+        readers[given] = readers_of(there, given.name, present) if there is not None else able
+        if not able:
+            *most, last = [FRAMEWORK_LABELS[f] for f in takers(given.name)]
+            labels = f"{', '.join(most)} or {last}" if most else last
+            message = (
+                f"variable file {given.name} is not used: it is for {labels}, and none is here"
+            )
+            warnings.append(StackWarning(code="var_file_unused", message=message))
+
+    def own(framework: Framework) -> ParseOptions:
+        files = [f for f in options.var_files if framework in readers[f]]
+        return options.model_copy(update={"var_files": files})
+
+    return own
+
+
+def _may_read(path: Path, given: Path, base: Path, allow_external: bool) -> bool:
+    inside = path.resolve().is_relative_to(base) or (given.is_absolute() and allow_external)
+    return inside and path.is_file()
 
 
 def _values_options(
@@ -464,8 +527,7 @@ def _values_options(
     warnings: list[StackWarning],
 ) -> ParseOptions:
     """Return the options for charts: values files by their path from the stack."""
-    given = [f for f in options.var_files if _is_values_file(f)]
-    kept = _usable_files(base, base, given, allow_external, warnings)
+    kept = _usable_files(base, base, options.var_files, allow_external, warnings)
     return options.model_copy(update={"var_files": kept})
 
 
@@ -554,15 +616,10 @@ def _framework_options(
     allow_external: bool,
     warnings: list[StackWarning],
 ) -> ParseOptions:
-    """Keep the variable files the other frameworks may read, looked up from any root.
-
-    Terraform's own files (``.tfvars``) are left to Terraform.
-    """
+    """Keep the variable files that are there, looked up from any root."""
     folders = [d if (d := base / r).is_dir() else d.parent for r in roots]
     kept: list[Path] = []
     for given in options.var_files:
-        if given.name.endswith((".tfvars", ".tfvars.json")):
-            continue
         if given.is_absolute():
             found = [given.resolve()]
         else:

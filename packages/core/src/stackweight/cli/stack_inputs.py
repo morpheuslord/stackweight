@@ -35,6 +35,7 @@ from stackweight.models.left_out import leaves_out
 from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.parsers.base import UNUSED_VALUE, ParseOptions
 from stackweight.parsers.regions import apply_default_regions, without_region
+from stackweight.parsers.value_files import VALUE_FILE_CODES
 from stackweight.pricing.missing import missing_prices
 from stackweight.pricing.snapshot_source import SnapshotPriceSource
 from stackweight.providers import PRICED_PROVIDERS
@@ -55,6 +56,7 @@ __all__ = [
     "read_text",
     "warn_about_gaps",
     "warn_about_services",
+    "warn_about_values",
     "with_others",
     "with_regions",
     "write_output",
@@ -411,6 +413,13 @@ def load_catalog(directory: Path | None) -> Catalog:
     if not catalog.cost_models():
         raise InputFailure(f"catalog {directory} holds no cost model, so nothing would be priced")
     return catalog
+
+
+def warn_about_values(stack: ParsedStack) -> None:
+    """Name each file with values that was not used, and why."""
+    for warning in stack.warnings:
+        if warning.code in VALUE_FILE_CODES:
+            typer.echo(f"warning: {_said(warning)}", err=True)
 
 
 def warn_about_gaps(

@@ -171,7 +171,8 @@ class TaskBuild:
     ) -> None:
         attributes = self._attributes(address, self.spec.attributes, self.args, self.raw, item)
         for key in ("tags", "labels"):  # every module calls them so, mapped or not
-            if key not in attributes and isinstance(value := self.args.get(key), dict):
+            value = _tag_map(self.args.get(key))
+            if key not in attributes and value is not None:
                 attributes[key] = self._value(value, self.raw.get(key), key)
         resource = Resource(
             address=address,
@@ -547,3 +548,18 @@ def _region_of(zone: str) -> str | None:
         if match:
             return match.group(1)
     return None
+
+
+def _tag_map(value: Rendered) -> dict[str, Rendered] | None:
+    """Return tags as a map; the module of Auto Scaling groups takes a list of small ones."""
+    given: list[Rendered] = [value] if isinstance(value, dict) else []
+    if isinstance(value, list):
+        given = [*value]
+    out: dict[str, Rendered] = {}
+    for tags in given:
+        if not isinstance(tags, dict):
+            return None
+        out.update(tags)
+    if isinstance(value, list):
+        out.pop("propagate_at_launch", None)
+    return out if out or isinstance(value, dict) else None

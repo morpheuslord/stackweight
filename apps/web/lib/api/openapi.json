@@ -20925,6 +20925,16 @@
               }
             ],
             "title": "Use At Start"
+          },
+          "steady": {
+            "type": "number",
+            "title": "Steady",
+            "default": 0.0
+          },
+          "fixed": {
+            "type": "number",
+            "title": "Fixed",
+            "default": 0.0
           }
         },
         "additionalProperties": false,
@@ -20941,7 +20951,7 @@
           "source"
         ],
         "title": "LimitUse",
-        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load, with the instances its scaling has then.\n    use_peak: The same at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. None when it is beyond 1,000 times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    use_at_start: The share used at peak load if it stayed at the number it starts with."
+        "description": "One limit of the system and how much of it a load uses.\n\nAttributes:\n    address: The resource. For several that share the work, the address of their group, or of\n        the first when they are written one by one.\n    members: The resources, when there are several.\n    limit: What is limited, such as ``cpu_ms_per_s`` or ``ports to service.mail``.\n    label: The same in words.\n    use_average: The share used at average load, with the instances its scaling has then.\n    use_peak: The same at peak load.\n    holds_until: The multiple of average load at which it is full, with every instance\n        its scaling may add. What is steady stays as it is. None when it is beyond 1,000\n        times.\n    capacity: What it takes, in ``unit``, with the instances there are.\n    unit: The unit.\n    source: Where the capacity comes from.\n    account_wide: Whether the limit belongs to the account, not to this resource alone.\n    instances: The instances, or the units of a table, that its scaling has at the peak; None\n        when these are as many as it starts with.\n    use_at_start: The share used at peak load if it stayed at the number it starts with.\n    steady: The part of the average use that is no higher at the peak.\n    fixed: The part of the use at the peak that stays when the users grow, such as that of\n        containers that are always there."
       },
       "LineItem": {
         "properties": {
@@ -26077,6 +26087,14 @@
             "type": "number",
             "title": "Peak Factor",
             "default": 1.0
+          },
+          "steady": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steady",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -26089,7 +26107,7 @@
           "edges"
         ],
         "title": "RoutingResult",
-        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    call_bytes: Bytes per second at average load that counted calls (``db_write``,\n        ``cache_read`` ...) move at each resource that handles them, per\n        ``(address, op)``, from each relation's ``bytes_each`` or the default size; the\n        estimate reads a database's written bytes as its changed data for backups.\n    call_ms: Milliseconds of work per second at average load that ``function_invocation``\n        and ``api_request`` calls take at each resource that handles them, per\n        ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to\n        whole milliseconds per call as serverless platforms bill them.\n    busy_ms: Each action's part of ``call_ms``.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    flow_bytes: Bytes per second at average load each action moves, per ``(source,\n        target)`` of the data flows; what a flow costs is divided among actions by it.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used."
+        "description": "Where every operation went.\n\nAttributes:\n    demand: Demand per ``(address, dimension)``.\n    op_rates: Average rate per ``(address, operation)`` and action, for operations the\n        resource handles as a target (not as a ``via``); byte operations in bytes per\n        second, ``*_ms`` operations in milliseconds per second.\n    flows: Data flows for the estimate engine, in bytes per average month.\n    call_bytes: Bytes per second at average load that counted calls (``db_write``,\n        ``cache_read`` ...) move at each resource that handles them, per\n        ``(address, op)``, from each relation's ``bytes_each`` or the default size; the\n        estimate reads a database's written bytes as its changed data for backups.\n    call_ms: Milliseconds of work per second at average load that ``function_invocation``\n        and ``api_request`` calls take at each resource that handles them, per\n        ``(address, op)``: each action's rate times its ``latency_ms``, rounded up to\n        whole milliseconds per call as serverless platforms bill them.\n    busy_ms: Each action's part of ``call_ms``.\n    request_units: Request units per second at average load per ``(address, op)`` for\n        ``db_read`` and ``db_write``, counted the way DynamoDB counts them from each\n        relation's item size (``bytes_each`` or the default) and ``consistency``.\n    unserved: Demand nobody serves.\n    edges: ``data_flow`` edges between resources; ``attribute`` names the operation.\n    hops: The amount each relation moves from one end to the next, by operation and\n        action, including where it enters from and leaves to ``internet``; the diagram's\n        load flow draws these.\n    flow_bytes: Bytes per second at average load each action moves, per ``(source,\n        target)`` of the data flows; what a flow costs is divided among actions by it.\n    diagnostics: Warnings found while routing.\n    peak_factor: The peak factor used.\n    steady: Actions that are no busier at the peak."
       },
       "SaturationMethod": {
         "type": "string",

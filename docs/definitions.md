@@ -177,6 +177,52 @@ actions:
 Expressions follow the same limits as the catalog: no I/O, and limits on length,
 nesting and evaluation cost.
 
+### Work that is always there
+
+Containers that run all day, syncs and sweeps take their part whether ten people use the system or a thousand.
+Say so in two places:
+
+- Give the action a rate that has no count driver in it, such as a rate driver without `per`. It then stays as it
+  is when the users grow.
+- Give it a `steady` shape under `per_action` of the [load profile](#load-profile). It then stays as it is at the
+  peak too. Without that it is as many times busier at the peak as everything else.
+
+```yaml
+version: 1
+drivers:
+  users: {kind: count, value: 10}
+  views: {kind: rate, value: 360, per: users, every: hour}
+  containers: {kind: rate, value: 1, every: minute}
+  peak_factor: {kind: count, value: 3}
+actions:
+  view:
+    rate: drivers.users * drivers.views
+    ops: {cpu_ms: 1, memory_mb: 500}
+    latency_ms: 200ms
+  containers:
+    description: Containers that run all day and hold 600 MB
+    rate: drivers.containers
+    ops: {memory_mb: 600}
+    latency_ms: 60s
+relations:
+  - {op: cpu_ms, to: aws_instance.app}
+  - {op: memory_mb, to: aws_instance.app}
+runtime:
+  - {target: aws_instance.app, vcpus: 2, memory: 4GiB}
+load_profile:
+  kind: day
+  peak: 3
+  per_action:
+    containers: {kind: steady}
+```
+
+One event a minute that lasts a minute is one that is always there. On this server the containers take 600 of 4,096 MB,
+and at the peak ten users take 300 MB. The other 3,496 MB are for users, so it holds 116 of them. Without the last three
+lines the containers count three times at the peak and it holds 76. With a rate such as `drivers.users / 600`, the
+containers would grow with the users and it would hold 19.
+
+A number works as well as a driver, but write `1.0 / 60`: `1 / 60` divides whole numbers, which gives 0.
+
 ## Operations
 
 `ops` lists what one event does. Each operation puts demand on one dimension, which is what a capacity is
@@ -1137,6 +1183,9 @@ providers bill storage on its average over the month. Two stores are worked out 
 
 - **CloudWatch log groups** keep what they ingest each month for `retention_in_days` (for
   ever when 0), on average over the priced month, compressed to an assumed 15% of the ingested size.
+  A Lambda function or a flow log and the group it writes to need `log_bytes_ingested_per_month`
+  once, on either of them. It is charged there. When only what writes there has it, that nothing
+  else writes to the group is an assumption.
 - **RDS and Aurora backups** keep a full copy plus each day's written data for
   `backup_retention_period` days. AWS gives free backup storage up to the database storage
   provisioned in the region, a disk that grew by itself with its new size; only what the region's backups
@@ -1229,7 +1278,9 @@ assessable, never as idle. Bands are under 60 percent, 60 to 90 percent and over
 percent. A group that scales is measured with the instances its scaling has at the peak. The
 bottleneck that is full first when the load grows is on top. Each also gets its
 saturation scale: the multiple of today's count drivers at which its peak utilisation
-reaches 100 percent, with every instance its scaling may add.
+reaches 100 percent, with every instance its scaling may add. [Work that is always
+there](#work-that-is-always-there) stays as it is meanwhile, and so it does in how many users
+a system holds.
 
 You can add your own measured capacities, from pgbench, sysbench, k6 or JMeter: see
 [Your own measurements](getting-started/load.md#your-own-measurements). In a project of the web app they win

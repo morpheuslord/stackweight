@@ -68,3 +68,6 @@ PROGRESS.md
 
 # lychee link check cache (.lychee.toml)
 /.lycheecache
+
+# A project started at the root by accident; the examples have theirs in their own folders.
+/.stackweight/

@@ -159,11 +159,14 @@ def load_tfvars(path: Path) -> dict[str, Any]:
 
     Raises:
         LarkError: when an HCL tfvars file has a syntax error.
-        ValueError: when a JSON tfvars file is not valid JSON.
+        ValueError: when a JSON tfvars file is not valid JSON, or holds no object.
     """
     text = path.read_text(encoding="utf-8-sig")
     if path.name.endswith(".json"):
         data = load_json(text)
+        if not isinstance(data, dict):
+            msg = "expected an object with a value for each variable"
+            raise ValueError(msg)
         return {k: _json_literal(v) for k, v in data.items() if k != "//"}
     raw = _read_hcl(text)
     return {k: _normalise(v) for k, v in raw.items() if k not in _META_KEYS}
@@ -205,14 +208,15 @@ def _load_file(file: Path, rel: str, config: ModuleConfig) -> list[RawBlock] | N
         return _blocks_from_hcl(_read_hcl(text), rel)
     except (LarkError, ValueError, RuntimeError) as exc:  # hcl2 raises RuntimeError on repeats
         line = exc.line if isinstance(exc, UnexpectedInput) else getattr(exc, "lineno", None)
-        message = _syntax_message(exc)
+        message = syntax_message(exc)
         config.warnings.append(
             StackWarning(code="hcl_syntax", message=message, origin=Origin(file=rel, line=line))
         )
         return None
 
 
-def _syntax_message(exc: Exception) -> str:
+def syntax_message(exc: Exception) -> str:
+    """Return why a file of Terraform could not be parsed, with the place when it is known."""
     if isinstance(exc, UnexpectedInput):
         return f"could not parse file: unexpected input at line {exc.line}, column {exc.column}"
     if isinstance(exc, RecursionError):
