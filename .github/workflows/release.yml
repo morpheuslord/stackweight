@@ -324,6 +324,7 @@ jobs:
           ls -l dist
           for asset in stackweight-agent-linux-x86_64 stackweight-agent-linux-aarch64 \
             stackweight-agent-windows-x86_64.exe \
+            stackweight-agent-macos-arm64 stackweight-agent-macos-x86_64 \
             "stackweight-${VERSION}.cdx.json" "stackweight-server-${VERSION}.cdx.json" \
             "stackweight-web-${VERSION}.cdx.json" \
             "stackweight-openapi-${VERSION}.json" "stackweight-parsed-stack-${VERSION}.schema.json" \
@@ -332,6 +333,14 @@ jobs:
             test -s "dist/${asset}" || { echo "missing release asset: ${asset}" >&2; exit 1; }
           done
           ls dist/*.whl dist/*.tar.gz
+      # The Homebrew tap takes the formula of the newest release from its assets.
+      - name: Homebrew formula
+        env:
+          BASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}
+        run: |
+          (cd dist && sha256sum -- stackweight-agent-macos-*) > "$RUNNER_TEMP/macos.sums"
+          python3 tools/ci/homebrew_formula.py "$RUNNER_TEMP/macos.sums" "$BASE_URL" > "$RUNNER_TEMP/stackweight.rb"
+          mv "$RUNNER_TEMP/stackweight.rb" dist/
       - name: Checksums
         run: cd dist && sha256sum -- * > SHA256SUMS
       - name: Sign every asset and the checksums with Sigstore (keyless)
@@ -346,6 +355,7 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
             dist/stackweight-agent-*
+            dist/stackweight.rb
             dist/*.cdx.json
             dist/stackweight-openapi-*
             dist/stackweight-parsed-stack-*

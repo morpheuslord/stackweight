@@ -761,7 +761,13 @@ record:
 
 ## Get the command
 
-Install the Python package (Python 3.12 or later):
+On a Mac, install it with [Homebrew](https://brew.sh):
+
+```sh
+brew install morpheuslord/tap/stackweight
+```
+
+Anywhere, install the Python package (Python 3.12 or later):
 
 ```sh
 python -m pip install stackweight
@@ -775,17 +781,18 @@ Python and has all the commands:
 | Linux x86_64 | `stackweight-agent-linux-x86_64` |
 | Linux arm64 | `stackweight-agent-linux-aarch64` |
 | Windows x86_64 | `stackweight-agent-windows-x86_64.exe` |
+| macOS on Apple silicon (M1 and later) | `stackweight-agent-macos-arm64` |
+| macOS on Intel | `stackweight-agent-macos-x86_64` |
 
-[Verifying releases](../verifying-releases.md#verify-an-agent-executable) shows how to check it. On Linux, make it
-executable with `chmod +x`, and call it `stackweight`. There is no file for macOS yet; use `pip` there.
+[Verifying releases](../verifying-releases.md#verify-an-agent-executable) shows how to check it. On Linux and macOS,
+make it executable with `chmod +x`, and call it `stackweight`. macOS stops a file that came through a browser;
+[On a Mac](../verifying-releases.md#on-a-mac) has the command for it.
 
-!!! note
-    The package is not on PyPI yet. Until then, run it from a clone with `uv run stackweight ...`, as [Install and try
-    it](install.md) describes.
+The macOS files and Homebrew work from the first release after 1.0.2. With 1.0.2 and older, use `pip` on a Mac.
 
 ### Tab completion
 
-It completes commands, options, branches, tags, scans and resources:
+It completes commands, options, branches, tags, scans and resources. Homebrew sets it up for you. Otherwise:
 
 ```sh
 stackweight completion bash > ~/.local/share/bash-completion/completions/stackweight
