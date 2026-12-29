@@ -1,4 +1,6 @@
 # azurerm_log_analytics_workspace: logs taken in, and kept beyond the 31 days that are included.
+# With Microsoft Sentinel on it, one Sentinel price covers taking the logs in and analysing them, and 90
+# days are included. A commitment tier is billed for every day, used or not.
 # Logs sent by a diagnostic setting are priced on that setting; give only the rest here.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_log_analytics_workspace
@@ -6,6 +8,8 @@ provider: azure
 derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://azure.microsoft.com/en-us/pricing/details/microsoft-sentinel/
+  - https://learn.microsoft.com/en-us/azure/sentinel/billing
 components:
   - id: ingestion
     unit: GB
@@ -13,7 +17,7 @@ components:
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
     skip_without_usage: true
-    when: "!(has(attrs.sku) && attrs.sku in ['CapacityReservation', 'Free'])"
+    when: "!(has(attrs.sku) && attrs.sku in ['CapacityReservation', 'Free']) && !(has(attrs.has_sentinel) && attrs.has_sentinel)"
     filters_checked: 2026-12-25
     price:
       service: Log Analytics
@@ -21,12 +25,44 @@ components:
         productName: Log Analytics
         skuName: Analytics Logs
         meterName: Analytics Logs Data Ingestion
+  - id: sentinel_ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    skip_without_usage: true
+    when: "!(has(attrs.sku) && attrs.sku in ['CapacityReservation', 'Free']) && has(attrs.has_sentinel) && attrs.has_sentinel"
+    price:
+      service: Sentinel
+      filters:
+        productName: Sentinel
+        skuName: Pay-as-you-go
+        meterName: Pay-as-you-go Analysis
+  - id: commitment_tier
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "has(attrs.sku) && attrs.sku == 'CapacityReservation' && !(has(attrs.has_sentinel) && attrs.has_sentinel)"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Monitor
+      filters:
+        productName: Azure Monitor
+        meterName: "${string(int(has(attrs.reservation_capacity_in_gb_per_day) ? attrs.reservation_capacity_in_gb_per_day : 100.0))} GB Commitment Tier Capacity Reservation"
+  - id: sentinel_commitment_tier
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "has(attrs.sku) && attrs.sku == 'CapacityReservation' && has(attrs.has_sentinel) && attrs.has_sentinel"
+    price:
+      service: Sentinel
+      filters:
+        productName: Sentinel
+        meterName: "${string(int(has(attrs.reservation_capacity_in_gb_per_day) ? attrs.reservation_capacity_in_gb_per_day : 100.0))} GB Commitment Tier Capacity Reservation"
   - id: retention
     unit: GB-month
     unit_bytes: 1073741824
     quantity: "usage.retained_bytes / unit_bytes"
     usage_keys: [retained_bytes]
-    when: "attrs.retention_in_days > 31"
+    when: "attrs.retention_in_days > (has(attrs.has_sentinel) && attrs.has_sentinel ? 90.0 : 31.0)"
     filters_checked: 2026-12-25
     price:
       service: Log Analytics
@@ -34,9 +70,3 @@ components:
         productName: Log Analytics
         skuName: Analytics Logs
         meterName: Analytics Logs Data Retention
-gaps:
-  - id: commitment_tier
-    when: "has(attrs.sku) && attrs.sku == 'CapacityReservation'"
-    reason: >-
-      a commitment tier has a fixed daily price by its size; add it as an outside service with
-      the price from the Azure Monitor page

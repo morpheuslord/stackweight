@@ -483,7 +483,6 @@ types:
   - azurerm_mssql_job_target_group
   - azurerm_mssql_managed_instance_active_directory_administrator
   - azurerm_mssql_managed_instance_failover_group
-  - azurerm_mssql_managed_instance_security_alert_policy
   - azurerm_mssql_managed_instance_start_stop_schedule
   - azurerm_mssql_managed_instance_transparent_data_encryption
   - azurerm_mssql_managed_instance_vulnerability_assessment
@@ -492,7 +491,6 @@ types:
   - azurerm_mssql_server_dns_alias
   - azurerm_mssql_server_extended_auditing_policy
   - azurerm_mssql_server_microsoft_support_auditing_policy
-  - azurerm_mssql_server_security_alert_policy
   - azurerm_mssql_server_transparent_data_encryption
   - azurerm_mssql_server_vulnerability_assessment
   - azurerm_mssql_virtual_machine_availability_group_listener

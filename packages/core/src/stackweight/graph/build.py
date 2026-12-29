@@ -25,6 +25,7 @@ The result is deterministic: resources are keyed in address order and edges are 
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from typing import Final
 
@@ -152,6 +153,7 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     rule_edges = _rule_edges(stack.edges, resources, catalog)
     edges.extend(rule_edges)
     _resolve_placement(resources, rule_edges, catalog)
+    _place_plans(resources)
     hosts: dict[str, str] = {}
     bound = bind_clusters(resources, edges, lambda r: apply_defaults(r, catalog))
     if bound is not None:
@@ -249,6 +251,28 @@ def _placed(resource: Resource, targets: list[Resource], placement_from: str) ->
     if not update:
         return None
     return resource.model_copy(update={"placement": placement.model_copy(update=update)})
+
+
+_FOR_A_SUBSCRIPTION: Final = frozenset({"azurerm_security_center_subscription_pricing"})
+"""Types without a place of their own that bill the resources of a whole subscription."""
+
+
+def _place_plans(resources: dict[str, Resource]) -> None:
+    """Give a plan for a subscription the region that most of its resources are in."""
+    plans = [r for r in resources.values() if r.type in _FOR_A_SUBSCRIPTION]
+    known = Counter(
+        r.placement.region.value
+        for r in resources.values()
+        if r.provider == "azure" and isinstance(r.placement.region.value, str)
+    )
+    if not plans or not known:
+        return
+    usual = min(known, key=lambda region: (-known[region], str(region)))
+    for plan in plans:
+        if plan.placement.region.is_unknown:
+            place = {"region": AttrValue(value=usual, source=Source.DERIVED)}
+            placement = plan.placement.model_copy(update=place)
+            resources[plan.address] = plan.model_copy(update={"placement": placement})
 
 
 def _target_zones(target: Resource, placement_from: str) -> list[str]:

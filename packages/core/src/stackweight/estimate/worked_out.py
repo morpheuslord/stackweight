@@ -58,6 +58,15 @@ _MACHINES: Final[dict[str, tuple[str, ...]]] = {
     "google_container_node_pool": ("node_count", "initial_node_count"),
 }
 """Virtual machines, and the attributes that say how many of them there are (one when none)."""
+_KUBERNETES: Final = frozenset(
+    {
+        "aws_eks_node_group",
+        "azurerm_kubernetes_cluster",
+        "azurerm_kubernetes_cluster_node_pool",
+        "google_container_node_pool",
+    }
+)
+"""Those of them whose machines are the nodes of a cluster."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +147,8 @@ class StackFacts:
                 "resources": 0,
                 "types": dict.fromkeys(sorted(names), 0),
                 "vcpus": 0.0,
+                "machines": 0.0,
+                "node_vcpus": 0.0,
             }
         for address in sorted(graph.resources):
             resource = graph.resources[address]
@@ -152,7 +163,12 @@ class StackFacts:
                 continue
             facts = ResourceFacts(resource, graph)
             if resource.type in _MACHINES:
-                mine["vcpus"] += _vcpus(resource, facts, prices)
+                count, size = _machines(resource, facts, prices)
+                mine["vcpus"] += count * size
+                if resource.type in _KUBERNETES:
+                    mine["node_vcpus"] += count * size
+                else:
+                    mine["machines"] += count
             self.facts[address] = facts
             self.provider[address] = resource.provider
             for rule in rules:
@@ -315,8 +331,8 @@ def _waits(rule: UsageAssumption) -> bool:
     return "has(usage." in f"{rule.value} {rule.when or ''}"
 
 
-def _vcpus(resource: Resource, facts: ResourceFacts, prices: PriceSource) -> float:
-    """Return the vCPUs of the machines a resource stands for."""
+def _machines(resource: Resource, facts: ResourceFacts, prices: PriceSource) -> tuple[float, float]:
+    """Return how many machines a resource stands for and the vCPUs of each."""
     count = 1.0
     for path in _MACHINES[resource.type]:
         value: object = facts.attrs
@@ -332,4 +348,4 @@ def _vcpus(resource: Resource, facts: ResourceFacts, prices: PriceSource) -> flo
     named = machine_type_name(resource.provider, facts.attrs)
     spec = machine_spec(prices, resource, facts.attrs, facts.region) if named else None
     size = spec.get("vcpu") if isinstance(spec, dict) else None
-    return count * (float(size) if size else _USUAL_VCPUS)
+    return count, float(size) if size else _USUAL_VCPUS

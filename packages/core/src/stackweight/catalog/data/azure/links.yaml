@@ -325,3 +325,35 @@
   via: [peer_peering_id]
   target: azurerm_express_route_circuit_peering
   value: "attrs.peering_location"
+- type: azurerm_log_analytics_workspace
+  attribute: has_sentinel
+  via: [workspace_id]
+  target: azurerm_sentinel_log_analytics_workspace_onboarding
+  reverse: true
+  value: "true"
+- type: azurerm_log_analytics_workspace
+  attribute: has_sentinel
+  via: [workspace_resource_id, workspace_name]
+  target: azurerm_log_analytics_solution
+  reverse: true
+  value: "attrs.solution_name.endsWith('SecurityInsights')"
+- type: azurerm_sentinel_log_analytics_workspace_onboarding
+  attribute: workspace_sku
+  via: [workspace_id]
+  target: azurerm_log_analytics_workspace
+  value: "has(attrs.sku) ? attrs.sku : 'PerGB2018'"
+- type: azurerm_log_analytics_solution
+  attribute: workspace_sku
+  via: [workspace_resource_id, workspace_name]
+  target: azurerm_log_analytics_workspace
+  value: "has(attrs.sku) ? attrs.sku : 'PerGB2018'"
+- type: azurerm_application_insights
+  attribute: has_sentinel
+  via: [workspace_id]
+  target: azurerm_log_analytics_workspace
+  value: "attrs.has_sentinel"
+- type: azurerm_network_watcher_flow_log
+  attribute: logs_security_group
+  via: [target_resource_id]
+  target: azurerm_network_security_group
+  value: "true"

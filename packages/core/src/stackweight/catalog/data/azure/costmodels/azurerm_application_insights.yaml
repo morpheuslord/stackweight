@@ -10,6 +10,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
+    when: "!(has(attrs.has_sentinel) && attrs.has_sentinel)"
     filters_checked: 2026-12-25
     price:
       service: Log Analytics
@@ -17,6 +18,18 @@ components:
         productName: Log Analytics
         skuName: Analytics Logs
         meterName: Analytics Logs Data Ingestion
+  - id: sentinel_ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "has(attrs.has_sentinel) && attrs.has_sentinel"
+    price:
+      service: Sentinel
+      filters:
+        productName: Sentinel
+        skuName: Pay-as-you-go
+        meterName: Pay-as-you-go Analysis
   - id: retention
     unit: GB-month
     unit_bytes: 1073741824

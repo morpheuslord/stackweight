@@ -1,13 +1,14 @@
-# azurerm_sentinel_log_analytics_workspace_onboarding: Microsoft Sentinel pays for each GB its
-# workspace takes in.
+# azurerm_sentinel_log_analytics_workspace_onboarding: Microsoft Sentinel on a workspace. Its price for each GB
+# that the workspace takes in is on the workspace, in place of the price of the logs.
 type: azurerm_sentinel_log_analytics_workspace_onboarding
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/microsoft-sentinel/
+  - https://learn.microsoft.com/en-us/azure/sentinel/billing
 components: []
 gaps:
-  - id: price
-    when: "true"
+  - id: workspace
+    when: "!has(attrs.workspace_sku)"
     reason: >-
-      Sentinel pays for each GB its workspace takes in; add it as an outside service with the
-      price from its page
+      the workspace is not in this stack, so its logs are not known; add the GB it takes in each month
+      with the price from the Microsoft Sentinel page as an outside service

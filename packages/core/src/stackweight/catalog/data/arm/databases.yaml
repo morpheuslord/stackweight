@@ -304,6 +304,14 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/jobagents
     type: azurerm_mssql_job_agent
     attributes: {database_id: properties.databaseId, sku: sku.name}
+  Microsoft.Sql/servers/securityAlertPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/securityalertpolicies
+    type: azurerm_mssql_server_security_alert_policy
+    attributes: {server_name: _.parentName, state: properties.state}
+  Microsoft.Sql/managedInstances/securityAlertPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/managedinstances/securityalertpolicies
+    type: azurerm_mssql_managed_instance_security_alert_policy
+    attributes: {managed_instance_name: _.parentName, state: properties.state}
 free:
   - Microsoft.Sql/servers/administrators
   - Microsoft.Sql/servers/azureADOnlyAuthentications
@@ -324,7 +332,6 @@ free:
   - Microsoft.Sql/servers/extendedAuditingSettings
   - Microsoft.Sql/servers/keys
   - Microsoft.Sql/servers/outboundFirewallRules
-  - Microsoft.Sql/servers/securityAlertPolicies
   - Microsoft.Sql/servers/sqlVulnerabilityAssessments
   - Microsoft.Sql/servers/vulnerabilityAssessments
   - Microsoft.Sql/servers/privateEndpointConnections

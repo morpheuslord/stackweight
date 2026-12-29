@@ -19,8 +19,8 @@ Evaluation contexts (the names a CEL string may read):
 - default rule ``when``: ``attrs`` and ``region``;
 - expansion rule ``when``: ``attrs``, ``region`` and ``zone``;
 - usage assumption ``value`` and ``when``: ``attrs``, ``region``, ``usage``, ``month_hours`` and
-  ``stack`` (``resources``, ``types``, ``vcpus``, ``requests_per_month``,
-  ``bytes_out_per_month``).
+  ``stack`` (``resources``, ``types``, ``vcpus``, ``machines``, ``node_vcpus``,
+  ``requests_per_month``, ``bytes_out_per_month``).
 
 Numbers read from these names reach CEL as doubles; see :mod:`stackweight.expr.expression`.
 """

@@ -44,7 +44,10 @@ LINK_ROOTS: Final = frozenset({"attrs"})
 USAGE_ASSUMPTION_ROOTS: Final = frozenset({"attrs", "region", "usage", "month_hours", "stack"})
 """Names a rule that works out a usage figure may read."""
 STACK_FACTS: Final = frozenset(
-    {"resources", "types", "vcpus", "requests_per_month", "bytes_out_per_month"}
+    {
+        *("resources", "types", "vcpus", "machines", "node_vcpus"),
+        *("requests_per_month", "bytes_out_per_month"),
+    }
 )
 """What such a rule may read of ``stack``."""
 EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})

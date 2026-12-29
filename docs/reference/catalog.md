@@ -374,6 +374,8 @@ so far) and `stack`:
 | `stack.resources` | Resources in the code of the same provider, instances counted |
 | `stack.types['aws_s3_bucket']` | How many of them have that type, 0 when none |
 | `stack.vcpus` | vCPUs of its virtual machines and node groups; two for a size with no published figure |
+| `stack.machines` | Its virtual machines, instances of scale sets and groups counted; nodes of Kubernetes clusters are not |
+| `stack.node_vcpus` | vCPUs of the nodes of its Kubernetes clusters |
 | `stack.requests_per_month` | Requests the load brings; not there without a load, so test it with `has()` |
 | `stack.bytes_out_per_month` | Bytes the load sends out of the stack; not there without a load |
 

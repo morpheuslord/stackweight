@@ -1,0 +1,109 @@
+# Usage figures nobody gave, worked out from the stack and its load (docs/reference/catalog.md).
+# A figure in the load definitions or the usage file always wins.
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_machines
+  value: "stack.machines"
+  range: [1, 2]
+  reason: "The virtual machines of this stack, scale set instances counted; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_sql_servers
+  value: "(stack.types['azurerm_mssql_server'] + stack.types['azurerm_sql_server'] + stack.types['azurerm_mssql_managed_instance'] + stack.types['azurerm_synapse_sql_pool']) > (stack.types['azurerm_mssql_server_security_alert_policy'] + stack.types['azurerm_mssql_managed_instance_security_alert_policy']) ? double(stack.types['azurerm_mssql_server'] + stack.types['azurerm_sql_server'] + stack.types['azurerm_mssql_managed_instance'] + stack.types['azurerm_synapse_sql_pool']) - double(stack.types['azurerm_mssql_server_security_alert_policy'] + stack.types['azurerm_mssql_managed_instance_security_alert_policy']) : 0.0"
+  range: [1, 2]
+  reason: "The SQL servers and managed instances of this stack without a Defender setting of their own; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_sql_machines
+  value: "stack.types['azurerm_mssql_virtual_machine']"
+  range: [1, 2]
+  reason: "The machines registered as SQL Server machines in this stack; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_mysql_servers
+  value: "stack.types['azurerm_mysql_flexible_server'] + stack.types['azurerm_mysql_server']"
+  range: [1, 2]
+  reason: "The MySQL servers of this stack; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_postgresql_servers
+  value: "stack.types['azurerm_postgresql_flexible_server'] + stack.types['azurerm_postgresql_server']"
+  range: [1, 2]
+  reason: "The PostgreSQL servers of this stack; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: provisioned_ru_per_s
+  value: "double(stack.types['azurerm_cosmosdb_account']) * 1000.0"
+  range: [0.4, 10]
+  reason: "Assumed: 1,000 request units a second for each Cosmos DB account of this stack, serverless ones converted"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_storage_accounts
+  value: "(stack.types['azurerm_storage_account']) > (stack.types['azurerm_security_center_storage_defender']) ? double(stack.types['azurerm_storage_account']) - double(stack.types['azurerm_security_center_storage_defender']) : 0.0"
+  range: [1, 2]
+  reason: "The storage accounts of this stack without a Defender setting of their own; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_kubernetes_vcpus
+  value: "stack.node_vcpus"
+  range: [1, 2]
+  reason: "The vCPUs of the Kubernetes nodes in this stack; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_app_service_instances
+  value: "stack.types['azurerm_service_plan'] + stack.types['azurerm_app_service_plan']"
+  range: [1, 3]
+  reason: "The App Service plans of this stack with one instance each; more instances count each"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: protected_key_vaults
+  value: "stack.types['azurerm_key_vault']"
+  range: [1, 2]
+  reason: "The key vaults of this stack; others of the subscription count too"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: posture_resources
+  value: "stack.machines + stack.node_vcpus / 4.0 + double(stack.types['azurerm_storage_account'] + stack.types['azurerm_mssql_server'] + stack.types['azurerm_sql_server'] + stack.types['azurerm_mssql_managed_instance'] + stack.types['azurerm_mysql_flexible_server'] + stack.types['azurerm_postgresql_flexible_server']) + double(stack.types['azurerm_linux_web_app'] + stack.types['azurerm_windows_web_app'] + stack.types['azurerm_linux_function_app'] + stack.types['azurerm_windows_function_app'] + stack.types['azurerm_app_service'] + stack.types['azurerm_function_app'] + stack.types['azurerm_function_app_flex_consumption']) / 8.0"
+  range: [0.8, 2]
+  reason: "The machines, storage accounts and database servers of this stack, a Kubernetes node counted for each four vCPUs, and one for eight web or function apps"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing]
+  usage_key: dns_queries_per_month
+  value: "stack.machines * 3000000.0"
+  range: [0.1, 10]
+  reason: "Assumed: about one DNS query a second from each machine of the stack"
+  reference: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+
+- types: [azurerm_security_center_subscription_pricing, azurerm_security_center_storage_defender]
+  usage_key: malware_scanned_bytes_per_month
+  value: "10737418240.0"
+  range: [0.1, 20]
+  reason: "Assumed: 10 GB of blobs uploaded a month; give your own uploads, because this charge grows with them"
+  reference: https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-scanning
+
+- types: [azurerm_network_watcher_flow_log]
+  usage_key: log_bytes_ingested_per_month
+  value: "stack.requests_per_month * 1000.0 / double(stack.types['azurerm_network_watcher_flow_log'])"
+  range: [0.1, 4]
+  when: "has(stack.requests_per_month)"
+  reason: "Assumed: 1,000 bytes of flow records for each request of the load, about four connections or updates of 250 bytes, shared by the flow logs of the stack"
+  reference: https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-overview
+
+- types: [azurerm_network_watcher_flow_log]
+  usage_key: log_bytes_ingested_per_month
+  value: "(stack.machines + stack.node_vcpus / 4.0 + 1.0) * 1073741824.0 / double(stack.types['azurerm_network_watcher_flow_log'])"
+  range: [0.1, 10]
+  when: "!has(stack.requests_per_month)"
+  reason: "Assumed: 1 GB of flow records a month for each machine, shared by the flow logs of the stack; a load gives a better figure"
+  reference: https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-overview

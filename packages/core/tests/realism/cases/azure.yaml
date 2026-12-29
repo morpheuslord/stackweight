@@ -816,3 +816,21 @@
   usage:
     azurerm_virtual_machine_restore_point.p: {snapshot_stored_bytes: 107374182400}
   expect: {total: '5.00'}
+- id: flow-logs-with-traffic-analytics
+  source: https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+  read: '2026-12-29'
+  says: "105 GB of flow logs of a virtual network, 5 GB free and the rest at 0.50 dollars, read by Traffic Analytics every ten minutes at 3.50 dollars a GB. 25 GB of a network security group, 5 GB free again on a meter of its own, read every hour at 2.30 dollars a GB. By hand from the price list."
+  stack:
+    azurerm_network_watcher_flow_log.v: {enabled: true, traffic_analytics: [{enabled: true, interval_in_minutes: 10}]}
+    azurerm_network_watcher_flow_log.n: {enabled: true, network_security_group_id: nsg, traffic_analytics: [{enabled: true}]}
+  usage:
+    azurerm_network_watcher_flow_log.v: {log_bytes_ingested_per_month: 112742891520}
+    azurerm_network_watcher_flow_log.n: {log_bytes_ingested_per_month: 26843545600}
+  expect: {total: '485.00'}
+- id: log-analytics-commitment-tier
+  source: https://azure.microsoft.com/en-us/pricing/details/monitor/
+  read: '2026-12-29'
+  says: "A workspace on the tier of 200 GB a day costs 368 dollars for every day of the month. By hand from the price list."
+  stack:
+    azurerm_log_analytics_workspace.w: {sku: CapacityReservation, reservation_capacity_in_gb_per_day: 200, retention_in_days: 30}
+  expect: {total: '11193.33'}

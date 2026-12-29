@@ -702,6 +702,7 @@ types:
         object:
           enabled: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.enabled
           workspace_resource_id: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.workspaceResourceId
+          interval_in_minutes: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.trafficAnalyticsInterval
     references: [{path: _.parent, type: azurerm_network_watcher, attribute: network_watcher_name}]
   Microsoft.ServiceNetworking/trafficControllers:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicenetworking/trafficcontrollers
