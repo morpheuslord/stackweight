@@ -395,3 +395,23 @@
   via: [source_disk]
   target: google_compute_region_disk
   value: "attrs.type"
+- type: google_compute_disk_async_replication
+  attribute: disk_type
+  via: [primary_disk]
+  target: google_compute_disk
+  value: "attrs.type"
+- type: google_compute_disk_async_replication
+  attribute: disk_size
+  via: [primary_disk]
+  target: google_compute_disk
+  value: "attrs.size"
+- type: google_kms_crypto_key_version
+  attribute: key_level
+  via: [crypto_key]
+  target: google_kms_crypto_key
+  value: "has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE'"
+- type: google_kms_crypto_key_version
+  attribute: key_purpose
+  via: [crypto_key]
+  target: google_kms_crypto_key
+  value: "has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT'"

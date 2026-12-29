@@ -1,12 +1,26 @@
-# google_discovery_engine_search_engine: queries of Vertex AI Search.
+# google_discovery_engine_search_engine: queries by edition, and a second price for each when
+# answers are generated.
 type: google_discovery_engine_search_engine
 provider: gcp
 references:
   - https://cloud.google.com/generative-ai-app-builder/pricing
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      Vertex AI Search bills queries by edition; add the number you expect under services in
-      the load definitions
+components:
+  - id: queries
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI Search
+      filters:
+        description: "Vertex AI Search: Search API Request Count - ${has(attrs.search_engine_config) && size(attrs.search_engine_config) > 0 && has(attrs.search_engine_config[0].search_tier) && attrs.search_engine_config[0].search_tier == 'SEARCH_TIER_ENTERPRISE' ? 'Enterprise' : 'Standard'}"
+  - id: generated_answers
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "has(attrs.search_engine_config) && size(attrs.search_engine_config) > 0 && has(attrs.search_engine_config[0].search_add_ons) && 'SEARCH_ADD_ON_LLM' in attrs.search_engine_config[0].search_add_ons"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI Search
+      filters:
+        description: "Vertex AI Search: Search API Request Count - LLM Add-on"

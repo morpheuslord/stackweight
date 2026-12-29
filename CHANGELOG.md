@@ -18,6 +18,8 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
+- Prices for most of Google Cloud that had none, among them Security Command Center, Model Armor, NetApp Volumes, TPUs and
+  Vertex AI Search. Figures of use that nobody gave are worked out from the stack, and every price filter was checked.
 
 ### Fixed
 

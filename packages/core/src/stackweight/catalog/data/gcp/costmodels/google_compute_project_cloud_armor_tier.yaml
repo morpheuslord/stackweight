@@ -1,0 +1,36 @@
+# google_compute_project_cloud_armor_tier: the monthly enrollment of the project in Cloud Armor
+# Enterprise at the consumption price, which covers two protected resources, and the traffic it
+# looks at. The Standard tier is billed on its policies and requests.
+type: google_compute_project_cloud_armor_tier
+provider: gcp
+references:
+  - https://cloud.google.com/armor/pricing
+components:
+  - id: enrollment
+    unit: project-month
+    quantity: "1"
+    when: "attrs.cloud_armor_tier == 'CA_ENTERPRISE_PAYGO'"
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: "Networking Cloud Armor Enterprise Paygo: Enrollment"
+  - id: data_processed
+    unit: GiB
+    quantity: "usage.bytes_processed_per_month / 1073741824.0"
+    usage_keys: [bytes_processed_per_month]
+    when: "attrs.cloud_armor_tier == 'CA_ENTERPRISE_PAYGO'"
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: "Networking Cloud Armor Enterprise Paygo: Data Processing Fee for Load Balancer"
+  - id: subscription
+    unit: month
+    quantity: "1"
+    when: "attrs.cloud_armor_tier == 'CA_ENTERPRISE_ANNUAL'"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description: "Monthly Fee for Cloud Armor Enterprise Annual Subscription"

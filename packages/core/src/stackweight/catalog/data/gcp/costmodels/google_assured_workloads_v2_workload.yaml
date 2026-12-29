@@ -1,0 +1,13 @@
+# google_assured_workloads_v2_workload: the control packages of the Free tier add nothing. Those
+# of the Premium tier add a share of everything that runs in the folder.
+type: google_assured_workloads_v2_workload
+provider: gcp
+references:
+  - https://cloud.google.com/assured-workloads/pricing
+components: []
+gaps:
+  - id: premium
+    when: "has(attrs.compliance_regime) && attrs.compliance_regime in ['IL2', 'IL4', 'IL5', 'CJIS', 'FEDRAMP_HIGH', 'ITAR', 'IRS_1075', 'EU_REGIONS_AND_SUPPORT', 'CA_REGIONS_AND_SUPPORT', 'AU_REGIONS_AND_US_SUPPORT', 'ISR_REGIONS_AND_SUPPORT', 'JP_REGIONS_AND_SUPPORT', 'KSA_REGIONS_AND_SUPPORT_WITH_SOVEREIGNTY_CONTROLS', 'CA_PROTECTED_B', 'HEALTHCARE_AND_LIFE_SCIENCES_CONTROLS_US_SUPPORT']"
+    reason: >-
+      a Premium control package adds a percentage to every charge in its folder; which resources
+      are in the folder is not in the code

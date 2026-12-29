@@ -1,0 +1,25 @@
+# google_vertex_ai_reasoning_engine: vCPU and memory hours while the agent works; waiting between
+# turns is not billed. The tokens of its model are billed apart.
+type: google_vertex_ai_reasoning_engine
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.requests_per_month * usage.avg_duration_ms / 3600000.0 * (has(attrs.spec) && size(attrs.spec) > 0 && has(attrs.spec[0].deployment_spec) && size(attrs.spec[0].deployment_spec) > 0 && has(attrs.spec[0].deployment_spec[0].resource_limits) && has(attrs.spec[0].deployment_spec[0].resource_limits.cpu) ? double(attrs.spec[0].deployment_spec[0].resource_limits.cpu) : 4.0)"
+    usage_keys: [requests_per_month, avg_duration_ms]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description: "Agent Platform Compute"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "usage.requests_per_month * usage.avg_duration_ms / 3600000.0 * (has(attrs.spec) && size(attrs.spec) > 0 && has(attrs.spec[0].deployment_spec) && size(attrs.spec[0].deployment_spec) > 0 && has(attrs.spec[0].deployment_spec[0].resource_limits) && has(attrs.spec[0].deployment_spec[0].resource_limits.memory) ? double(attrs.spec[0].deployment_spec[0].resource_limits.memory.capture('^([0-9]+)')) : 4.0)"
+    usage_keys: [requests_per_month, avg_duration_ms]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description: "Agent Platform Memory"

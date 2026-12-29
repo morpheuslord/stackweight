@@ -24,6 +24,7 @@ HAS_A_MINIMUM: Final = (
     "aws_elb.",
     "azurerm_application_gateway.",
     "google_dataflow_flex_template_job.",  # each job has its own share of cheaper shuffling
+    "google_vector_search_index",
 )
 """Types that bill at least so much for each resource, however little it does."""
 SPLITTABLE: Final = [

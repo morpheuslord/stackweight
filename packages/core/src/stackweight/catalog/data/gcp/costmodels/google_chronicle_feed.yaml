@@ -1,0 +1,13 @@
+# google_chronicle_feed: what a feed brings in is paid with the package of Google Security
+# Operations, by the gigabyte.
+type: google_chronicle_feed
+provider: gcp
+references:
+  - https://cloud.google.com/security/products/security-operations
+components: []
+gaps:
+  - id: ingestion
+    when: "true"
+    reason: >-
+      Google Security Operations is sold in packages by the data that is brought in; add what you
+      pay under services in the load definitions

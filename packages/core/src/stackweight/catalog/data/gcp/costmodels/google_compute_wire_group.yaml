@@ -1,0 +1,12 @@
+# google_compute_wire_group: hours of its wires, by their size and the places that they join.
+type: google_compute_wire_group
+provider: gcp
+references:
+  - https://cloud.google.com/interconnect/pricing
+components: []
+gaps:
+  - id: wires
+    when: "true"
+    reason: >-
+      Google gives the price of a wire on request; add what you pay under services in the load
+      definitions

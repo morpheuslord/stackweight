@@ -1,0 +1,27 @@
+# google_dialogflow_conversation_profile: messages and minutes in which Agent Assist helps a
+# person. A profile that only names an agent is billed on the agent.
+type: google_dialogflow_conversation_profile
+provider: gcp
+references:
+  - https://cloud.google.com/dialogflow/pricing
+components:
+  - id: chat_messages
+    unit: message
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "has(attrs.human_agent_assistant_config) && size(attrs.human_agent_assistant_config) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Dialogflow API
+      filters:
+        description: "Agent Assist Chat Standard"
+  - id: voice_minutes
+    unit: minute
+    quantity: "usage.audio_seconds_per_month / 60.0"
+    usage_keys: [audio_seconds_per_month]
+    when: "has(attrs.human_agent_assistant_config) && size(attrs.human_agent_assistant_config) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Dialogflow API
+      filters:
+        description: "Agent Assist Voice Standard"

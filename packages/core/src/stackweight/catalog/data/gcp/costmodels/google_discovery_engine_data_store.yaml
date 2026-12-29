@@ -1,12 +1,16 @@
-# google_discovery_engine_data_store: queries and indexed data of Vertex AI Search.
+# google_discovery_engine_data_store: what the data store has indexed; the first ten gibibytes of
+# an account are free.
 type: google_discovery_engine_data_store
 provider: gcp
 references:
   - https://cloud.google.com/generative-ai-app-builder/pricing
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      Vertex AI Search bills queries and indexed data by edition; add the number you expect
-      under services in the load definitions
+components:
+  - id: index
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI Search
+      filters:
+        description: "Vertex AI Search and Conversation: Data Index"

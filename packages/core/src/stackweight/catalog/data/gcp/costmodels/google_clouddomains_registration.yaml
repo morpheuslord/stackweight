@@ -1,0 +1,15 @@
+# google_clouddomains_registration: the yearly price of the domain by its ending, spread over
+# twelve months.
+type: google_clouddomains_registration
+provider: gcp
+references:
+  - https://cloud.google.com/domains/pricing
+components:
+  - id: domain
+    unit: domain-year
+    quantity: "1.0 / 12.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Domains
+      filters:
+        description_prefix: "Subscription for domain with TLD ${attrs.domain_name.capture('^[^.]+([.].+)$')} - yearly"

@@ -1047,3 +1047,189 @@
   usage:
     google_dialogflow_agent.x: {"requests_per_month": 100000}
   expect: {total: '200.00'}
+
+- id: tpu-v5e-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: eight chips for 730 hours at $1.20"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v5litepod-8"}
+  expect: {total: '7008.00'}
+
+- id: tpu-v5p-8-spot
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: the 8 counts cores, so four chips for 730 hours at the spot price of the list, $0.869055"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v5p-8", "scheduling_config": [{"spot": true}]}
+  expect: {total: '2537.64'}
+
+- id: tpu-v3-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: one device of eight cores for 730 hours at $8.00"
+  stack:
+    google_tpu_v2_vm.x: {"accelerator_type": "v3-8"}
+  expect: {total: '5840.00'}
+
+- id: tpu-queued-v5e-8
+  source: https://cloud.google.com/tpu/pricing
+  read: '2026-12-29'
+  says: "by hand: eight chips for 730 hours at $1.20"
+  stack:
+    google_tpu_v2_queued_resource.x: {"tpu": [{"node_spec": [{"node": [{"accelerator_type": "v5litepod-8"}]}]}]}
+  expect: {total: '7008.00'}
+
+- id: disk-replication-ssd
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB at $0.068 (6.80) and 10 GiB sent at $0.02 (0.20)"
+  stack:
+    google_compute_disk_async_replication.x: {"disk_type": "pd-ssd", "disk_size": 100}
+  usage:
+    google_compute_disk_async_replication.x: {"bytes_processed_per_month": 10737418240}
+  expect: {total: '7.00'}
+
+- id: cloud-armor-enterprise-paygo
+  source: https://cloud.google.com/armor/pricing
+  read: '2026-12-29'
+  says: "by hand: $200 for the project and 100 GiB at $0.075 (7.50)"
+  stack:
+    google_compute_project_cloud_armor_tier.x: {"cloud_armor_tier": "CA_ENTERPRISE_PAYGO"}
+  usage:
+    google_compute_project_cloud_armor_tier.x: {"bytes_processed_per_month": 107374182400}
+  expect: {total: '207.50'}
+
+- id: kms-further-hsm-version
+  source: https://cloud.google.com/kms/pricing
+  read: '2026-12-29'
+  says: "by hand: one version of a symmetric key in hardware at $1.00"
+  stack:
+    google_kms_crypto_key_version.x: {"key_level": "HSM", "key_purpose": "ENCRYPT_DECRYPT"}
+  expect: {total: '1.00'}
+
+- id: search-data-store-100-gib
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 GiB, ten free, at $5"
+  stack:
+    google_discovery_engine_data_store.x: {}
+  usage:
+    google_discovery_engine_data_store.x: {"stored_bytes": 107374182400}
+  expect: {total: '450.00'}
+
+- id: search-enterprise-with-answers
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 queries, 10,000 free, at $4 a thousand (360.00) and 100,000 with answers at $4 a thousand (400.00)"
+  stack:
+    google_discovery_engine_search_engine.x: {"search_engine_config": [{"search_tier": "SEARCH_TIER_ENTERPRISE", "search_add_ons": ["SEARCH_ADD_ON_LLM"]}]}
+  usage:
+    google_discovery_engine_search_engine.x: {"requests_per_month": 100000}
+  expect: {total: '760.00'}
+
+- id: media-recommendations
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 predictions at $0.20 a thousand"
+  stack:
+    google_discovery_engine_recommendation_engine.x: {}
+  usage:
+    google_discovery_engine_recommendation_engine.x: {"requests_per_month": 100000}
+  expect: {total: '20.00'}
+
+- id: gemini-enterprise-ten-seats
+  source: https://cloud.google.com/generative-ai-app-builder/pricing
+  read: '2026-12-29'
+  says: "by hand: ten seats at $30 with a term of a year"
+  stack:
+    google_discovery_engine_license_config.x: {"subscription_tier": "SUBSCRIPTION_TIER_ENTERPRISE", "subscription_term": "SUBSCRIPTION_TERM_ONE_YEAR", "license_count": 10}
+  expect: {total: '300.00'}
+
+- id: insights-with-quality
+  source: https://cloud.google.com/contact-center/insights/pricing
+  read: '2026-12-29'
+  says: "by hand: 10,000 messages at $0.0025 (25.00) and 100 minutes at $0.025 (2.50)"
+  stack:
+    google_contact_center_insights_analysis_rule.x: {"annotator_selector": [{"run_qa_annotator": true}]}
+  usage:
+    google_contact_center_insights_analysis_rule.x: {"requests_per_month": 10000, "audio_seconds_per_month": 6000}
+  expect: {total: '27.50'}
+
+- id: agent-assist-chat-and-voice
+  source: https://cloud.google.com/dialogflow/pricing
+  read: '2026-12-29'
+  says: "by hand: 10,000 messages at $0.002 (20.00) and 100 minutes at $0.03 (3.00)"
+  stack:
+    google_dialogflow_conversation_profile.x: {"human_agent_assistant_config": [{}]}
+  usage:
+    google_dialogflow_conversation_profile.x: {"requests_per_month": 10000, "audio_seconds_per_month": 6000}
+  expect: {total: '23.00'}
+
+- id: lakehouse-catalog-calls
+  source: https://cloud.google.com/products/lakehouse/pricing
+  read: '2026-12-29'
+  says: "by hand: a million writes less 5,001 at $6 a million (5.97) and a million reads less 50,001 at $0.90 a million (0.85)"
+  stack:
+    google_biglake_iceberg_catalog.x: {}
+  usage:
+    google_biglake_iceberg_catalog.x: {"class_a_operations_per_month": 1000000, "class_b_operations_per_month": 1000000}
+  expect: {total: '6.82'}
+
+- id: agent-runtime-two-vcpus
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 100,000 requests of 3.6 seconds are 100 hours: 200 vCPU-hours at $0.085 (17.00) and 800 GiB-hours at $0.009 (7.20)"
+  stack:
+    google_vertex_ai_reasoning_engine.x: {"spec": [{"deployment_spec": [{"resource_limits": {"cpu": "2", "memory": "8Gi"}}]}]}
+  usage:
+    google_vertex_ai_reasoning_engine.x: {"requests_per_month": 100000, "avg_duration_ms": 3600}
+  expect: {total: '24.20'}
+
+- id: vector-index-in-memory
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: 5 GiB need three units of 2 GiB in each of two replicas, for 730 hours at $0.065"
+  stack:
+    google_vector_search_index.x: {"dedicated_infrastructure": [{}]}
+  usage:
+    google_vector_search_index.x: {"stored_bytes": 5368709120}
+  expect: {total: '284.70'}
+
+- id: vector-index-on-disk
+  source: https://cloud.google.com/vertex-ai/pricing
+  read: '2026-12-29'
+  says: "by hand: one unit in each of three replicas for 730 hours at $2.30"
+  stack:
+    google_vector_search_index.x: {"dedicated_infrastructure": [{"mode": "STORAGE_OPTIMIZED", "autoscaling_spec": [{"min_replica_count": 3}]}]}
+  usage:
+    google_vector_search_index.x: {"stored_bytes": 5368709120}
+  expect: {total: '5037.00'}
+
+- id: data-lineage
+  source: https://cloud.google.com/dataplex/pricing
+  read: '2026-12-29'
+  says: "by hand: 100 hours of premium units at $0.089"
+  stack:
+    google_data_lineage_config.x: {}
+  usage:
+    google_data_lineage_config.x: {"dcu_hours_per_month": 100}
+  expect: {total: '8.90'}
+
+- id: apigee-security-add-on
+  source: https://cloud.google.com/apigee/pricing
+  read: '2026-12-29'
+  says: "by hand: a million calls at $350 a million"
+  stack:
+    google_apigee_addons_config.x: {"addons_config": [{"api_security_config": [{"enabled": true}]}]}
+  usage:
+    google_apigee_addons_config.x: {"requests_per_month": 1000000}
+  expect: {total: '350.00'}
+
+- id: domain-dot-org
+  source: https://cloud.google.com/domains/pricing
+  read: '2026-12-29'
+  says: "by hand: a twelfth of $12"
+  stack:
+    google_clouddomains_registration.x: {"domain_name": "example.org"}
+  expect: {total: '1.00'}
