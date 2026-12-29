@@ -5,7 +5,8 @@
 import { parseDocument } from "yaml";
 import { mockAgentKeys, mockAudit, mockDirectory, mockGrants } from "../mocks/access";
 import { mockDefinitionSet } from "../mocks/definitions";
-import { compareMock, evaluateMock } from "../mocks/engine";
+import { compareMock, evaluateMock as evaluateListed } from "../mocks/engine";
+import { withOwnPrices } from "../mocks/own-prices";
 import { environmentsInZip, mockEnvironmentsOf } from "../mocks/environments";
 import { playProgress } from "../mocks/progress";
 import { mockGraph } from "../mocks/graph";
@@ -68,6 +69,10 @@ const keys: AgentKey[] = [...mockAgentKeys];
 const grants: Grant[] = [...mockGrants];
 let definitionSet = mockDefinitionSet;
 const scenarios: Scenario[] = structuredClone(mockScenarios);
+
+/** The evaluation of a scenario body with the prices that people entered for the project. */
+const evaluateMock: typeof evaluateListed = (input, scenarioId, graph) =>
+  withOwnPrices(evaluateListed(input, scenarioId, graph), graph);
 
 /** Whether a scenario body matches the saved scenario, so its stored evaluation applies. */
 function sameContent(saved: Scenario, input: ScenarioInput): boolean {
