@@ -183,6 +183,8 @@ class _LogGroups:
             group = groups.find(_at(resource, _LOG_SENDERS[resource.type]), resource)
             if group is not None:
                 self._senders.setdefault(group, []).append(resource.address)
+        logs = (address for address, _ in targets.logs)
+        self.touches = frozenset(logs) | _named_in(targets.log_writers) | _named_in(self._senders)
 
     def __call__(self, at: Mapping[str, UsageMap], found: set[tuple[str, str]]) -> list[Finding]:
         out: list[Finding] = []
@@ -230,6 +232,7 @@ class _Buckets:
         self._writers: dict[str, list[str]] = {}
         self._logged: dict[str, list[str]] = {}
         self._days: dict[str, float] = {}
+        self.touches: frozenset[str] = frozenset()
         buckets = _Names(graph, _BUCKET, "bucket")
         if not buckets:
             return
@@ -250,6 +253,7 @@ class _Buckets:
             days = _expires(attribute(resource, "lifecycle_rule" if inline else "rule"))
             if bucket is not None and days is not None:
                 self._days[bucket] = days
+        self.touches = _named_in(self._writers) | _named_in(self._logged)
 
     def __call__(self, at: Mapping[str, UsageMap], _: set[tuple[str, str]]) -> list[Finding]:
         out: list[Finding] = []
@@ -288,6 +292,7 @@ class _Keys:
         self._files: dict[str, list[str]] = {}
         self._buckets: dict[str, list[tuple[str, float]]] = {}
         self._others: dict[str, list[str]] = {}
+        self.touches: frozenset[str] = frozenset()
         keys = _Names(graph, _KEY)
         if not keys:
             return
@@ -304,6 +309,8 @@ class _Keys:
                     self._buckets.setdefault(key, []).append(bucket)
                 elif resource.type not in ("aws_kms_alias", "aws_kms_grant", "aws_kms_key_policy"):
                     self._others.setdefault(key, []).append(resource.address)
+        asking = {key: [bucket for bucket, _ in named] for key, named in self._buckets.items()}
+        self.touches = _named_in(self._files) | _named_in(self._others) | _named_in(asking)
 
     def __call__(self, at: Mapping[str, UsageMap], _: set[tuple[str, str]]) -> list[Finding]:
         out: list[Finding] = []
@@ -339,6 +346,7 @@ class _Sinks:
         self._filtered: set[str] = set()
         self._days: dict[str, float] = {}
         self._writers: list[str] = []
+        self.touches: frozenset[str] = frozenset()
         sinks = _managed(graph, _SINKS)
         if not sinks:
             return
@@ -360,6 +368,7 @@ class _Sinks:
         self._writers = sorted(
             r.address for r in _managed(graph, _ALWAYS_LOG | _LOG_WHEN_TOLD.keys()) if _logs(r)
         )
+        self.touches = _named_in(self._sinks) | frozenset(self._writers)
 
     def __call__(self, at: Mapping[str, UsageMap], _: set[tuple[str, str]]) -> list[Finding]:
         out: list[Finding] = []
@@ -391,6 +400,11 @@ class _Sinks:
             reason = "Assumed: each file is read once"
             out.append(_finding(target, "class_b_operations_per_month", files, reason, _GCS_PAGE))
         return out
+
+
+def _named_in(links: Mapping[str, Iterable[str]]) -> frozenset[str]:
+    """Return every address in ``links``: what is linked to, and what links there."""
+    return frozenset(links).union(*links.values())
 
 
 def _logs(resource: Resource) -> bool:

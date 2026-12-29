@@ -104,10 +104,24 @@ class PricingMemo:
     stack_facts: StackFacts | None = None
     region_zones: dict[str, frozenset[str]] | None = None
     fitter: Fitter | None = None
+    keys: dict[str, tuple[Mapping[str, float | Unknown], frozenset[str], UsageKey]] = field(
+        default_factory=dict
+    )
     flows: dict[FlowKey, FlowFacts] = field(default_factory=dict)
     decisions: dict[tuple[str, tuple[object, ...]], list[tuple[HiddenRule, Decision | None]]] = (
         field(default_factory=dict)
     )
+
+    def key_of(
+        self, address: str, figures: Mapping[str, float | Unknown], assumed: frozenset[str]
+    ) -> UsageKey:
+        """Return :func:`usage_key`, made once for a mapping that comes back at each point."""
+        last = self.keys.get(address)
+        if last is not None and last[0] is figures and last[1] == assumed:
+            return last[2]
+        key = usage_key(address, figures, assumed)
+        self.keys[address] = figures, assumed, key
+        return key
 
     def for_another_graph(self) -> PricingMemo:
         """Return a memo for another graph priced with the same catalog, prices and month."""
