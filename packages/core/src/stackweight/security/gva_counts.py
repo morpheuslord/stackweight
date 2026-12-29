@@ -273,18 +273,18 @@ def _rule(item: Mapping[str, Any], source: str) -> dict[str, Any] | None:
 
 async def count(where: str, days: float, options: Mapping[str, str]) -> dict[str, Any]:
     """Read every log below a folder or in a bucket."""
-    gva = {
-        name: importlib.import_module(f"gva.ingest.{name}")
-        for name in ("sources", "reader", "fingerprints", "planner")
-    }
-    source = gva["sources"].source_for(where, SimpleNamespace(data_dir=".gva"), **options)
+    sources = importlib.import_module("gva.ingest.sources")
+    reading = importlib.import_module("gva.ingest.reader")
+    fingerprints = importlib.import_module("gva.ingest.fingerprints")
+    planner = importlib.import_module("gva.ingest.planner").KeyPlanner
+    source = sources.source_for(where, SimpleNamespace(data_dir=".gva"), **options)
     await source.preflight()
     since = datetime.now(UTC) - timedelta(days=days)
-    reader = gva["reader"].ObjectReader(gva["reader"].ByteBudget(gva["reader"].ReadLimits()))
-    formats = gva["fingerprints"].FormatRegistry.default()
+    reader = reading.ObjectReader(reading.ByteBudget(reading.ReadLimits()))
+    formats = fingerprints.FormatRegistry.default()
     out = Counts()
     async for ref in source.list(since, None):
-        if not gva["planner"].KeyPlanner.key_in_window(ref.key, since, None):
+        if not planner.key_in_window(ref.key, since, None):
             continue
         held = await reader.read(source, ref)
         if held.skipped:
@@ -294,7 +294,7 @@ async def count(where: str, days: float, options: Mapping[str, str]) -> dict[str
             out.unknown += 1
             continue
         out.cut = out.cut or held.truncated
-        spec = formats.detect(gva["fingerprints"].Sample.from_decoded(held)).spec
+        spec = formats.detect(fingerprints.Sample.from_decoded(held)).spec
         if spec is None or spec.name not in (_FLOW, _REQUESTS, _CHANGES):
             out.unknown += 1
             continue
