@@ -78,7 +78,7 @@ _HOW: Final[Mapping[str, str]] = {
     "CAN_ASSUME": "it may take that role",
     "CAN_IMPERSONATE": "it may act as that identity",
     "CAN_CREATE_KEY": "it may make a key for that identity",
-    "CAN_PASS_ROLE": "it may give that role to something new",
+    "CAN_PASS_ROLE": "it may give that role to something new",  # nosec B105  # a right, no password
     "CAN_DEPLOY_AS": "it may start something that runs with that role",
     "CAN_CONTROL_WORKLOAD": "it may run code there",
     "CAN_ADD_CREDENTIAL": "it may add a way to sign in",
