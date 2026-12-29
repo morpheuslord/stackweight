@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { QueryState } from "@/components/ui/QueryState";
 import { cn } from "@/lib/cn";
 import { toSankey, type ChartPalette } from "@/lib/charts/adapters";
+import { useMapOfScan } from "@/lib/api/hooks/security";
 import { useMe } from "@/lib/api/hooks/auth";
 import { useRegisterCommands, type Command } from "@/lib/commands";
 import { inCode, unreadParts, withoutPrice } from "@/lib/coverage";
@@ -27,7 +28,7 @@ import { serviceTag } from "@/lib/diagram/tag";
 import { withTraffic } from "@/lib/diagram/traffic";
 import { count, percent } from "@/lib/format";
 import { bandOf, resourceBands } from "@/lib/lenses/bands";
-import { LENS_LABEL, LENS_ORDER, type LensId } from "@/lib/lenses/types";
+import { LENS_LABEL, LENS_ORDER, lensesFor, type LensId } from "@/lib/lenses/types";
 import { plural } from "@/lib/summary/text";
 import { percentDone, type CalcProgress } from "@/lib/progress";
 import { EvaluationFailed } from "./EvaluationFailed";
@@ -106,14 +107,29 @@ function evaluatingLabel(progress: CalcProgress | null | undefined): string {
 }
 
 /** The scan workspace: scenario bar, drivers, diagram, inspector, charts and the coverage drawer. */
-export function Workspace({ org, slug, scanId }: { org: string; slug: string; scanId: string }) {
+export function Workspace({
+  org,
+  slug,
+  scanId,
+  lens,
+  node,
+}: {
+  org: string;
+  slug: string;
+  scanId: string;
+  /** Where a link leads to: a lens and a resource. */
+  lens?: string | undefined;
+  node?: string | undefined;
+}) {
   const [dockOpen, setDockOpen] = useState(false);
   // The sweep is the slow part of an evaluation, so it is only asked for while the charts show.
   const w = useWorkspace(org, slug, scanId, { sweep: dockOpen });
   const me = useMe();
-  const [lenses, setLenses] = useState<LensId[]>(["load"]);
+  const [lenses, setLenses] = useState<LensId[]>([
+    [...LENS_ORDER, "security" as const].find((id) => id === lens) ?? "load",
+  ]);
   const [combine, setCombine] = useState(false);
-  const [selected, setSelected] = useState<string | null>("aws_db_instance.main");
+  const [selected, setSelected] = useState<string | null>(node ?? "aws_db_instance.main");
   const [renaming, setRenaming] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
@@ -121,7 +137,12 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const evaluation = editor.evaluation;
   const load = evaluation?.load;
   const drawn = w.graph.data;
-  const view = useMemo(() => (drawn && load ? withTraffic(drawn, load) : drawn), [drawn, load]);
+  const security = useMapOfScan(w.project.data, scanId);
+  const view = useMemo(() => {
+    const flowing = drawn && load ? withTraffic(drawn, load) : drawn;
+    return flowing && security ? { ...flowing, security } : flowing;
+  }, [drawn, load, security]);
+  const offered = useMemo(() => lensesFor(view), [view]);
 
   const play = usePlay(evaluation?.timeline);
 
@@ -139,15 +160,15 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
   const unread = view && evaluation ? unreadParts(view, evaluation.estimate.coverage) : null;
   const divisionOnly = lenses.length === 1 && lenses[0] === "division";
 
-  // Keys 1 to 5 pick a lens and / jumps to the resource search, unless typing in a field.
+  // Keys from 1 on pick a lens and / jumps to the resource search, unless typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (t?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= LENS_ORDER.length) {
-        const id = LENS_ORDER[n - 1];
+      if (n >= 1 && n <= offered.length) {
+        const id = offered[n - 1];
         if (id) setLenses([id]);
       } else if (e.key === "/") {
         const input = document.querySelector<HTMLInputElement>("[data-diagram-search]");
@@ -161,11 +182,11 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [offered]);
 
   const resources = view?.resources;
   const commands = useMemo<Command[]>(() => {
-    const list: Command[] = LENS_ORDER.map((id, i) => ({
+    const list: Command[] = offered.map((id, i) => ({
       id: `lens-${id}`,
       group: "actions",
       label: `Switch to the ${LENS_LABEL[id]} view`,
@@ -196,7 +217,7 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
       });
     }
     return list;
-  }, [resources, loadRes]);
+  }, [resources, loadRes, offered]);
   useRegisterCommands("workspace", commands);
 
   const deltas = useMemo(() => {
@@ -250,7 +271,9 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
           setRenaming(true);
         }}
         onExport={w.exportScenario}
-        lenses={<LensSwitcher active={lenses} combine={combine} onChange={setLenses} />}
+        lenses={
+          <LensSwitcher active={lenses} offered={offered} combine={combine} onChange={setLenses} />
+        }
       />
       {renaming && w.scenario ? (
         <RenameScenarioDialog
@@ -454,13 +477,15 @@ export function Workspace({ org, slug, scanId }: { org: string; slug: string; sc
                   setSelected(null);
                 }}
               />
-              <ExplainPanel
-                scanId={scanId}
-                input={editor.input}
-                lens={lenses[0] ?? "load"}
-                address={view.resources.some((r) => r.address === selected) ? selected : null}
-                org={org}
-              />
+              {lenses[0] === "security" ? null : (
+                <ExplainPanel
+                  scanId={scanId}
+                  input={editor.input}
+                  lens={lenses[0] ?? "load"}
+                  address={view.resources.some((r) => r.address === selected) ? selected : null}
+                  org={org}
+                />
+              )}
             </aside>
           </div>
         ) : editor.error ? (

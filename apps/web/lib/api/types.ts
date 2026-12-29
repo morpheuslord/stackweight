@@ -142,6 +142,8 @@ export interface GraphView {
   labels: Record<string, string>;
   /** Who can reach what, from the stack's own rules; null when it could not be read. */
   access: AccessMap | null;
+  /** The running cloud over this scan, once it was read. Never needed for anything else. */
+  security?: Schema<"SecurityMap"> | null;
 }
 
 /* ---------- Access (GET /scans/{scan_id}/access) ---------- */

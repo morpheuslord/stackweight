@@ -42,22 +42,22 @@ export function combine(
     if (bar) style.bar = bar;
     if (label) style.label = label;
     if (cost) style.cost = cost;
-    const reach = pick(["access"], active, (id) => get(id)?.reach);
+    const reach = pick(["security", "access"], active, (id) => get(id)?.reach);
     if (reach) style.reach = reach;
-    if (active.size === 1 && get("access")?.faded) style.faded = true;
+    if (active.size === 1 && (get("access")?.faded || get("security")?.faded)) style.faded = true;
     if (b?.outline) style.outline = true;
     if (b?.rank) style.rank = b.rank;
     if (b?.faded) style.faded = true;
-    const note = pick(["load", "access"], active, (id) => get(id)?.note);
+    const note = pick(["load", "security", "access"], active, (id) => get(id)?.note);
     if (note && !style.bar) style.note = note;
     out.nodes[n] = style;
   }
   for (const e of edgeIds) {
     const get = (id: LensId): EdgeStyle | undefined => styles[id]?.edges[e];
     const style: EdgeStyle = {};
-    const width = pick(["load", "division", "access"], active, (id) => get(id)?.width);
+    const width = pick(["load", "division", "access", "security"], active, (id) => get(id)?.width);
     const color = pick(
-      ["access", "division", "bottlenecks", "cost"],
+      ["access", "security", "division", "bottlenecks", "cost"],
       active,
       (id) => get(id)?.color,
     );

@@ -94,6 +94,30 @@ export function Legend({
           </span>
         </>
       ) : null}
+      {active.includes("security") ? (
+        <>
+          {(["internet", "closed"] as ReachLevel[]).map((level) => (
+            <span key={level} className="inline-flex items-center gap-1.5">
+              <ReachMark level={level} />
+              {level === "internet" ? "open now" : "closed now"}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="inline-block h-2.5 w-3.5 rounded-[2px] border border-error"
+            />
+            fix it
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="inline-block h-2.5 w-3.5 rounded-[2px] border border-warn"
+            />
+            look at it
+          </span>
+        </>
+      ) : null}
       {active.includes("division")
         ? actions.map((a, i) => (
             <span key={a} className="inline-flex items-center gap-1.5">

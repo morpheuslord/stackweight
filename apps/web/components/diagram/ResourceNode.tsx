@@ -61,7 +61,11 @@ function ReachBody({ reach }: { reach: NonNullable<NodeStyle["reach"]> }) {
       <ReachMark level={reach.level} />
       <span className="min-w-0 truncate">{reach.word}</span>
       {reach.finding ? (
-        <TriangleAlert aria-label="Worth a look" className="ml-auto shrink-0 text-warn" size={12} />
+        <TriangleAlert
+          aria-label={reach.urgent ? "Open, and should not be" : "Worth a look"}
+          className={cn("ml-auto shrink-0", reach.urgent ? "text-error" : "text-warn")}
+          size={12}
+        />
       ) : null}
     </div>
   );
@@ -88,7 +92,9 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
   const faded = Boolean(style.faded) || excluded;
   const showCost = lenses.includes("cost") && !lenses.includes("load") && style.cost;
   const reach =
-    lenses.includes("access") && !lenses.includes("load") && !lenses.includes("cost")
+    (lenses.includes("access") || lenses.includes("security")) &&
+    !lenses.includes("load") &&
+    !lenses.includes("cost")
       ? style.reach
       : undefined;
   const notFullyPriced =
@@ -151,7 +157,7 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
         derived ? "border-dashed border-line-strong" : "border-line-2",
         style.outline && !selected && "border-[1.5px] border-ink-2",
         notFullyPriced && "border-dashed border-warn",
-        reach?.finding && "border-warn",
+        reach?.finding && (reach.urgent ? "border-error" : "border-warn"),
         faded && "border-line bg-canvas shadow-none",
         selected &&
           "border-[1.5px] border-ink shadow-[0_0_0_4px_color-mix(in_srgb,var(--ink)_9%,transparent),var(--shadow-2)]",

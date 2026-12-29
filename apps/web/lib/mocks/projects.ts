@@ -119,7 +119,7 @@ export const mockProjects: Project[] = [
       retain_uploads: false,
       apply_free_allowances: true,
       month_hours: 730,
-      cloud_security: { enabled: false, depth: "map", schedule: "off", regions: [] },
+      cloud_security: { enabled: true, depth: "map", schedule: "daily", regions: [] },
       accept_agent_code: false,
       discounts: { aws: "8" },
       commitments: [

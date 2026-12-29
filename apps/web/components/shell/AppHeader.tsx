@@ -17,6 +17,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  Radar,
   Search,
   Settings,
   ShieldCheck,
@@ -82,8 +83,11 @@ function liveDeployments(scans: ScanSummary[] | undefined): number | undefined {
   return head?.deployments.filter((d) => d.role === "live").length || undefined;
 }
 
-/** Project pages, from the overview to settings. */
-export function projectTabs(base: string, pathname: string): Tab[] {
+/**
+ * Project pages, from the overview to settings. Security is optional: its tab is there once the
+ * project has it switched on, or while you are on the page that does so.
+ */
+export function projectTabs(base: string, pathname: string, security = false): Tab[] {
   const at = (p: string) => pathname === `${base}/${p}` || pathname.startsWith(`${base}/${p}/`);
   return [
     { href: base, label: "Overview", active: pathname === base },
@@ -98,6 +102,9 @@ export function projectTabs(base: string, pathname: string): Tab[] {
       label: "History",
       active: at("scans") || at("compare") || at("branches") || at("resource"),
     },
+    ...(security || at("security")
+      ? [{ href: `${base}/security`, label: "Security", active: at("security") }]
+      : []),
     { href: `${base}/alerts`, label: "Alerts", active: at("alerts") },
     { href: `${base}/benchmarks`, label: "Benchmarks", active: at("benchmarks") },
     { href: `${base}/coverage`, label: "Coverage", active: at("coverage") },
@@ -125,7 +132,7 @@ export function AppHeader() {
 
   let tabs: Tab[] = [];
   if (projectBase && !params.scan) {
-    tabs = projectTabs(projectBase, pathname).map((t) =>
+    tabs = projectTabs(projectBase, pathname, p?.settings.cloud_security?.enabled).map((t) =>
       t.label === "History"
         ? { ...t, count: scans.data?.length }
         : t.label === "Deployments"
@@ -381,6 +388,7 @@ function useShellCommands(org: string | undefined, projectBase: string | null, a
         ["Load versions", "/load/versions", <ListOrdered key="lv" size={15} />],
         ["Edit the load definition", "/definitions", <FileCode2 key="d" size={15} />],
         ["Connect a repo with the agent", "/agent", <Terminal key="t" size={15} />],
+        ["Security map of the running cloud", "/security", <Radar key="sm" size={15} />],
         ["Alerts", "/alerts", <Bell key="al" size={15} />],
         ["Benchmarks", "/benchmarks", <Gauge key="b" size={15} />],
         ["Coverage and unknowns", "/coverage", <ShieldCheck key="c" size={15} />],

@@ -5,6 +5,7 @@ import { bottleneckSummary } from "./bottlenecks";
 import { costSummary } from "./cost";
 import { divisionSummary } from "./division";
 import { loadSummary } from "./load";
+import { securitySummary } from "./security";
 import type { Summary } from "./text";
 
 export { refTo } from "./names";
@@ -29,5 +30,7 @@ export function summaryFor(
       return divisionSummary(view, evaluation);
     case "access":
       return accessSummary(view, evaluation);
+    case "security":
+      return securitySummary(view);
   }
 }

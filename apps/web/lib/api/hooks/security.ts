@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../errors";
+import { securitySource } from "../security-source";
+import { api } from "../source";
+import type { Project, ProjectSettings } from "../types";
+import { qk } from "./keys";
+
+const sk = {
+  state: (projectId: string) => ["projects", projectId, "security"] as const,
+  scans: (projectId: string) => [...sk.state(projectId), "scans"] as const,
+  map: (scanId: string, reading: string) => ["scans", scanId, "security", reading] as const,
+};
+
+export const isActive = (scan: { status: string } | null | undefined): boolean =>
+  scan?.status === "waiting" || scan?.status === "running";
+
+/** Where the security map stands. While a scan goes on it is asked again by itself. */
+export function useSecurity(projectId: string | undefined) {
+  return useQuery({
+    queryKey: sk.state(projectId ?? ""),
+    queryFn: () => securitySource.state(projectId ?? ""),
+    enabled: Boolean(projectId),
+    refetchInterval: (q) => {
+      const state = q.state.data;
+      if (!state?.settings.enabled) return false;
+      return isActive(state.scan) ? 3_000 : state.scanner_connected ? 60_000 : 15_000;
+    },
+  });
+}
+
+export function useCloudScans(projectId: string | undefined, newest: string | undefined) {
+  return useQuery({
+    queryKey: [...sk.scans(projectId ?? ""), newest ?? ""],
+    queryFn: () => securitySource.scans(projectId ?? ""),
+    enabled: Boolean(projectId && newest),
+  });
+}
+
+/** The map over one scan of the code. It is worked out anew when the cloud was read anew. */
+export function useSecurityMap(scanId: string | undefined, readAt: string | undefined) {
+  return useQuery({
+    queryKey: sk.map(scanId ?? "", readAt ?? ""),
+    queryFn: () => securitySource.map(scanId ?? ""),
+    enabled: Boolean(scanId && readAt),
+    staleTime: Infinity,
+    retry: (n, e) => !(e instanceof ApiError) && n < 2,
+  });
+}
+
+/** The map over a scan for the diagram; nothing is asked while the project has it off. */
+export function useMapOfScan(project: Project | undefined, scanId: string) {
+  const on = project?.settings.cloud_security?.enabled === true;
+  const state = useSecurity(on ? project.id : undefined);
+  return useSecurityMap(scanId, on ? state.data?.reading?.read_at : undefined).data ?? null;
+}
+
+/** A change after which the state is read again, also when it was refused. */
+function useChange<V, R>(projectId: string, run: (v: V) => Promise<R>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => client.invalidateQueries({ queryKey: sk.state(projectId) }),
+  });
+}
+
+export const useStartCloudScan = (projectId: string) =>
+  useChange(projectId, (_: null) => securitySource.start(projectId));
+
+export const useCancelCloudScan = (projectId: string) =>
+  useChange(projectId, (id: string) => securitySource.cancel(projectId, id));
+
+export const useForgetCloud = (projectId: string) =>
+  useChange(projectId, (_: null) => securitySource.forget(projectId));
+
+export function useSecuritySettings(org: string, slug: string, projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (cloud: ProjectSettings["cloud_security"]) =>
+      api.updateProjectSettings(projectId, { cloud_security: cloud }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: sk.state(projectId) }),
+        client.invalidateQueries({ queryKey: qk.project(org, slug) }),
+      ]),
+  });
+}

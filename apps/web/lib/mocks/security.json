@@ -1,0 +1,1291 @@
+{
+  "read_at": "2026-12-28T14:25:50.742703Z",
+  "tool": "cloudg",
+  "accounts": [
+    {
+      "provider": "aws",
+      "id": "123456789012",
+      "regions": ["eu-west-1"],
+      "steps": [
+        "acm",
+        "amazon_mq",
+        "apigateway",
+        "apigateway_authorizers",
+        "apigateway_domains",
+        "apigateway_vpc_links",
+        "apigatewayv2",
+        "athena",
+        "autoscaling",
+        "backup_plans",
+        "backup_vaults",
+        "batch",
+        "bedrock",
+        "cloudformation",
+        "cloudfront",
+        "cloudmap",
+        "cloudtrail",
+        "cloudwatch_alarms",
+        "codebuild",
+        "codedeploy",
+        "codepipeline",
+        "cognito_identity_pools",
+        "cognito_user_pools",
+        "config",
+        "datasync",
+        "dax",
+        "direct_connect",
+        "dynamodb",
+        "ebs_snapshots",
+        "ebs_volumes",
+        "ec2",
+        "ecr",
+        "ecs",
+        "ecs_container_instances",
+        "efs",
+        "egress_only_igw",
+        "eks",
+        "elastic_ips",
+        "elasticache",
+        "elasticbeanstalk",
+        "elb_classic",
+        "elb_rules",
+        "elbv2",
+        "emr",
+        "emr_serverless",
+        "endpoint_services",
+        "eventbridge",
+        "eventbridge_api_destinations",
+        "eventbridge_archives",
+        "firehose",
+        "flow_logs",
+        "fsx",
+        "glue",
+        "guardduty",
+        "iam",
+        "iam_access_keys",
+        "iam_saml_providers",
+        "identity_center",
+        "inspector2",
+        "internet_gateways",
+        "kinesis",
+        "kms",
+        "lakeformation",
+        "lambda",
+        "lambda_aliases",
+        "launch_templates",
+        "log_destinations",
+        "log_groups",
+        "log_subscriptions",
+        "machine_images",
+        "macie",
+        "memorydb",
+        "msk",
+        "nacls",
+        "nat_gateways",
+        "network_firewall",
+        "network_interfaces",
+        "network_manager",
+        "opensearch",
+        "opensearch_serverless",
+        "pipes",
+        "prefix_lists",
+        "ram_shares",
+        "rds",
+        "rds_global_clusters",
+        "rds_proxies",
+        "rds_snapshots",
+        "redshift",
+        "route53",
+        "route53_resolver",
+        "route_tables",
+        "s3",
+        "sagemaker",
+        "scheduler",
+        "secretsmanager",
+        "security_groups",
+        "securityhub",
+        "service_catalog",
+        "shield",
+        "sns",
+        "sqs",
+        "ssm_documents",
+        "ssm_maintenance_windows",
+        "ssm_parameters",
+        "stack_sets",
+        "stepfunctions",
+        "subnets",
+        "tagging_sweep",
+        "tgw_routing",
+        "transfer_family",
+        "transit_gateways",
+        "vpc",
+        "vpc_endpoints",
+        "vpc_lattice",
+        "vpc_peering",
+        "vpn",
+        "wafv2"
+      ],
+      "failed": [
+        "access_analyzer",
+        "apprunner",
+        "aws_full",
+        "cloud_control",
+        "codeconnections",
+        "detective",
+        "direct_connect_gateways",
+        "ecr_public",
+        "ecs_capacity_providers",
+        "global_accelerator",
+        "oam",
+        "redshift_serverless",
+        "rolesanywhere",
+        "s3_access_points",
+        "s3_multi_region_access_points",
+        "ssm_associations",
+        "ssm_managed_instances"
+      ]
+    }
+  ],
+  "counts": {
+    "in_code": 20,
+    "running": 19,
+    "missing": 1,
+    "unsure": 0,
+    "open": 4,
+    "differences": 12,
+    "not_in_code": 1,
+    "elsewhere": 0,
+    "refuted": 0,
+    "expected": 12,
+    "findings": {
+      "critical": 1,
+      "high": 3,
+      "medium": 3
+    },
+    "problems": {
+      "now": 4,
+      "soon": 1,
+      "look": 3
+    }
+  },
+  "problems": [
+    {
+      "key": "firewall:aws_security_group.db",
+      "action": "now",
+      "title": "aws_db_instance.main is open to the internet on port 5432.",
+      "sure": true,
+      "missing": [],
+      "why": [
+        "aws_security_group.db lets in anyone on port 5432, and the code does not.",
+        "aws_db_instance.main holds data."
+      ],
+      "fix": "Take the rule for anyone on port 5432 out of aws_security_group.db.",
+      "origin": "by_hand",
+      "resources": ["aws_db_instance.main", "aws_security_group.db"],
+      "names": [],
+      "differences": [0, 7],
+      "findings": [0, 6],
+      "paths": [2]
+    },
+    {
+      "key": "rights:aws_iam_role.api",
+      "action": "now",
+      "title": "aws_iam_role.api has the policy debug, which the code does not have.",
+      "sure": true,
+      "missing": [],
+      "why": [
+        "With it, the role may do everything.",
+        "The internet gets to it through aws_instance.api[0]."
+      ],
+      "fix": "Take the policy debug off the role.",
+      "origin": "by_hand",
+      "resources": ["aws_iam_role.api"],
+      "names": [],
+      "differences": [2],
+      "findings": [5],
+      "paths": [0, 1]
+    },
+    {
+      "key": "firewall:aws_security_group.api",
+      "action": "now",
+      "title": "aws_instance.api (2 of them) and debug-box are open to the internet on port 22.",
+      "sure": true,
+      "missing": [],
+      "why": [
+        "aws_security_group.api lets in anyone on port 22, and the code does not.",
+        "From there an attacker gets to administrator of account 123456789012."
+      ],
+      "fix": "Take the rule for anyone on port 22 out of aws_security_group.api.",
+      "origin": "by_hand",
+      "resources": ["aws_instance.api[0]", "aws_instance.api[1]", "aws_security_group.api"],
+      "names": ["debug-box"],
+      "differences": [3, 4, 6],
+      "findings": [1, 2, 3],
+      "paths": [0, 1]
+    },
+    {
+      "key": "open:aws_s3_bucket.media",
+      "action": "now",
+      "title": "aws_s3_bucket.media is open to the internet.",
+      "sure": true,
+      "missing": [],
+      "why": ["aws_s3_bucket.media holds data."],
+      "fix": "Apply the code again: it closes this.",
+      "origin": null,
+      "resources": ["aws_s3_bucket.media"],
+      "names": [],
+      "differences": [1],
+      "findings": [],
+      "paths": []
+    },
+    {
+      "key": "not_in_code:arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
+      "action": "soon",
+      "title": "debug-box (aws_instance) runs beside this code and is not in it.",
+      "sure": true,
+      "missing": [],
+      "why": [
+        "debug-box is open to the internet on port 22.",
+        "It is connected to aws_security_group.api, aws_subnet.public[1] and aws_vpc.main."
+      ],
+      "fix": "Delete it when nobody needs it, or put it in the code.",
+      "origin": null,
+      "resources": [],
+      "names": ["debug-box"],
+      "differences": [8],
+      "findings": [],
+      "paths": []
+    },
+    {
+      "key": "setting:aws_instance.api:instance_type:m5.4xlarge",
+      "action": "look",
+      "title": "aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.",
+      "sure": true,
+      "missing": [],
+      "why": [],
+      "fix": "Apply the code again, or write m5.4xlarge in the code.",
+      "origin": "by_hand",
+      "resources": ["aws_instance.api[0]"],
+      "names": [],
+      "differences": [10],
+      "findings": [],
+      "paths": []
+    },
+    {
+      "key": "firewall:aws_security_group.alb",
+      "action": "look",
+      "title": "aws_security_group.alb lets in anyone on port 80, and the code does not.",
+      "sure": true,
+      "missing": [],
+      "why": [
+        "Only this keeps aws_lb.public closed: it does not listen on 80, which its firewall lets in.",
+        "It no longer lets in anyone on port 443."
+      ],
+      "fix": "Take the rule for anyone on port 80 out of aws_security_group.alb.",
+      "origin": "by_hand",
+      "resources": ["aws_security_group.alb"],
+      "names": [],
+      "differences": [5, 11],
+      "findings": [],
+      "paths": []
+    },
+    {
+      "key": "missing:aws_sqs_queue.orders",
+      "action": "look",
+      "title": "aws_sqs_queue.orders is in the code and does not run.",
+      "sure": true,
+      "missing": [],
+      "why": [],
+      "fix": "Apply the code, or take it out of the code.",
+      "origin": "by_hand",
+      "resources": ["aws_sqs_queue.orders"],
+      "names": [],
+      "differences": [9],
+      "findings": [],
+      "paths": []
+    }
+  ],
+  "resources": [
+    {
+      "address": "aws_db_instance.main",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:rds:eu-west-1:123456789012:db:shop-main",
+      "name": "shop-main",
+      "found_by": "state",
+      "internet": "yes",
+      "ports": "5432",
+      "because": "it has a public address and its firewall (shop-db) lets anyone in on 5432",
+      "gates": [
+        {
+          "name": "address",
+          "state": "open",
+          "ports": null,
+          "note": "it has a public address",
+          "source": "live"
+        },
+        {
+          "name": "route",
+          "state": "open",
+          "ports": null,
+          "note": "its subnet has a route to the internet",
+          "source": "live"
+        },
+        {
+          "name": "network",
+          "state": "open",
+          "ports": "all",
+          "note": "the network rules of its subnet let the internet in on every port",
+          "source": "live"
+        },
+        {
+          "name": "firewall",
+          "state": "open",
+          "ports": "5432",
+          "note": "its firewall (shop-db) lets anyone in on 5432",
+          "source": "live"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": "network",
+      "lets_in": [
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "5432",
+          "via": "aws_security_group.db"
+        },
+        {
+          "kind": "group",
+          "name": "aws_security_group.api",
+          "ports": "5432",
+          "via": "aws_security_group.db"
+        }
+      ],
+      "findings": {
+        "critical": 1,
+        "medium": 1
+      },
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_dynamodb_table.sessions",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:dynamodb:eu-west-1:123456789012:table/shop-sessions",
+      "name": "shop-sessions",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_iam_instance_profile.api",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:iam::123456789012:instance-profile/shop-api",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_iam_role.api",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:iam::123456789012:role/shop-api",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {
+        "medium": 1
+      },
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_iam_role.worker",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:iam::123456789012:role/shop-worker",
+      "name": "shop-worker",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_instance.api[0]",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "yes",
+      "ports": "22",
+      "because": "it has a public address and its firewall (shop-api) lets anyone in on 22",
+      "gates": [
+        {
+          "name": "address",
+          "state": "open",
+          "ports": null,
+          "note": "it has a public address",
+          "source": "live"
+        },
+        {
+          "name": "route",
+          "state": "open",
+          "ports": null,
+          "note": "its subnet has a route to the internet",
+          "source": "live"
+        },
+        {
+          "name": "network",
+          "state": "open",
+          "ports": "all",
+          "note": "the network rules of its subnet let the internet in on every port",
+          "source": "live"
+        },
+        {
+          "name": "firewall",
+          "state": "open",
+          "ports": "22",
+          "note": "its firewall (shop-api) lets anyone in on 22",
+          "source": "live"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": "network",
+      "lets_in": [
+        {
+          "kind": "group",
+          "name": "aws_security_group.alb",
+          "ports": "8080",
+          "via": "aws_security_group.api"
+        },
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "22",
+          "via": "aws_security_group.api"
+        }
+      ],
+      "findings": {
+        "high": 1
+      },
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_instance.api[1]",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "yes",
+      "ports": "22",
+      "because": "it has a public address and its firewall (shop-api) lets anyone in on 22",
+      "gates": [
+        {
+          "name": "address",
+          "state": "open",
+          "ports": null,
+          "note": "it has a public address",
+          "source": "live"
+        },
+        {
+          "name": "route",
+          "state": "open",
+          "ports": null,
+          "note": "its subnet has a route to the internet",
+          "source": "live"
+        },
+        {
+          "name": "network",
+          "state": "open",
+          "ports": "all",
+          "note": "the network rules of its subnet let the internet in on every port",
+          "source": "live"
+        },
+        {
+          "name": "firewall",
+          "state": "open",
+          "ports": "22",
+          "note": "its firewall (shop-api) lets anyone in on 22",
+          "source": "live"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": "network",
+      "lets_in": [
+        {
+          "kind": "group",
+          "name": "aws_security_group.alb",
+          "ports": "8080",
+          "via": "aws_security_group.api"
+        },
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "22",
+          "via": "aws_security_group.api"
+        }
+      ],
+      "findings": {
+        "high": 1
+      },
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_internet_gateway.main",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:internet-gateway/igw-3b5cd5005c407aeda",
+      "name": "igw-3b5cd5005c407aeda",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_lambda_function.worker",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:lambda:eu-west-1:123456789012:function:shop-worker",
+      "name": "shop-worker",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": "nobody outside may call it",
+      "gates": [
+        {
+          "name": "setting",
+          "state": "closed",
+          "ports": null,
+          "note": "nobody outside may call it",
+          "source": "cloudg"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_lb.public",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769",
+      "name": "shop-public",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": "it does not listen on 80, which its firewall lets in",
+      "gates": [
+        {
+          "name": "address",
+          "state": "open",
+          "ports": null,
+          "note": "it has a public address, as the code says",
+          "source": "code"
+        },
+        {
+          "name": "route",
+          "state": "open",
+          "ports": null,
+          "note": "its subnet has a route to the internet",
+          "source": "live"
+        },
+        {
+          "name": "network",
+          "state": "open",
+          "ports": "all",
+          "note": "the network rules of its subnet let the internet in on every port",
+          "source": "live"
+        },
+        {
+          "name": "firewall",
+          "state": "open",
+          "ports": "80",
+          "note": "its firewall (shop-alb) lets anyone in on 80",
+          "source": "live"
+        },
+        {
+          "name": "listens",
+          "state": "open",
+          "ports": "443",
+          "note": "it listens on 443",
+          "source": "live"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": "internet",
+      "lets_in": [
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "80",
+          "via": "aws_security_group.alb"
+        }
+      ],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_lb_target_group.api",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_route_table.public",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:route-table/rtb-25e9c74dddf3345b0",
+      "name": "rtb-25e9c74dddf3345b0",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_s3_bucket.media",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:s3:::shop-media-example",
+      "name": "shop-media-example",
+      "found_by": "state",
+      "internet": "yes",
+      "ports": null,
+      "because": "its policy or its access list lets everyone in",
+      "gates": [
+        {
+          "name": "setting",
+          "state": "open",
+          "ports": null,
+          "note": "its policy or its access list lets everyone in",
+          "source": "cloudg"
+        }
+      ],
+      "through": [],
+      "disputed": null,
+      "code_level": "closed",
+      "lets_in": [],
+      "findings": {},
+      "differs": true,
+      "on_path": false
+    },
+    {
+      "address": "aws_security_group.alb",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+      "name": "shop-alb",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "80",
+          "via": "aws_security_group.alb"
+        }
+      ],
+      "findings": {},
+      "differs": true,
+      "on_path": false
+    },
+    {
+      "address": "aws_security_group.api",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60",
+      "name": "shop-api",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [
+        {
+          "kind": "group",
+          "name": "aws_security_group.alb",
+          "ports": "8080",
+          "via": "aws_security_group.api"
+        },
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "22",
+          "via": "aws_security_group.api"
+        }
+      ],
+      "findings": {},
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_security_group.db",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6",
+      "name": "shop-db",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [
+        {
+          "kind": "internet",
+          "name": null,
+          "ports": "5432",
+          "via": "aws_security_group.db"
+        },
+        {
+          "kind": "group",
+          "name": "aws_security_group.api",
+          "ports": "5432",
+          "via": "aws_security_group.db"
+        }
+      ],
+      "findings": {},
+      "differs": true,
+      "on_path": true
+    },
+    {
+      "address": "aws_sqs_queue.orders",
+      "state": "missing",
+      "why": null,
+      "id": null,
+      "name": null,
+      "found_by": null,
+      "internet": "unknown",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": true,
+      "on_path": false
+    },
+    {
+      "address": "aws_subnet.public[0]",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-2bf1118052431d92b",
+      "name": "shop-public-0",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_subnet.public[1]",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:subnet/subnet-07f1fc377f91ffb12",
+      "name": "shop-public-1",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    },
+    {
+      "address": "aws_vpc.main",
+      "state": "running",
+      "why": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-eba23efd2e827bbce",
+      "name": "shop",
+      "found_by": "state",
+      "internet": "no",
+      "ports": null,
+      "because": null,
+      "gates": [],
+      "through": [],
+      "disputed": null,
+      "code_level": null,
+      "lets_in": [],
+      "findings": {},
+      "differs": false,
+      "on_path": false
+    }
+  ],
+  "differences": [
+    {
+      "kind": "exposed",
+      "severity": "critical",
+      "address": "aws_db_instance.main",
+      "id": "arn:aws:rds:eu-west-1:123456789012:db:shop-main",
+      "name": "shop-main",
+      "message": "aws_db_instance.main is open to the internet on port 5432. In the code, nobody outside may reach it.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": null
+    },
+    {
+      "kind": "exposed",
+      "severity": "critical",
+      "address": "aws_s3_bucket.media",
+      "id": "arn:aws:s3:::shop-media-example",
+      "name": "shop-media-example",
+      "message": "aws_s3_bucket.media is open to the internet. In the code, nobody outside may reach it.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": null
+    },
+    {
+      "kind": "changed",
+      "severity": "critical",
+      "address": "aws_iam_role.api",
+      "id": "arn:aws:iam::123456789012:role/shop-api",
+      "name": "shop-api",
+      "message": "aws_iam_role.api has the policy debug, which is not in the code. With it, the role may do everything. It was added by hand.",
+      "setting": "policy",
+      "in_code": null,
+      "running": "debug",
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": "by_hand"
+    },
+    {
+      "kind": "exposed",
+      "severity": "high",
+      "address": "aws_instance.api[0]",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+      "name": "shop-api",
+      "message": "aws_instance.api[0] is open to the internet on port 22. In the code, nobody outside may reach it.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": null
+    },
+    {
+      "kind": "exposed",
+      "severity": "high",
+      "address": "aws_instance.api[1]",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+      "name": "shop-api",
+      "message": "aws_instance.api[1] is open to the internet on port 22. In the code, nobody outside may reach it.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": null
+    },
+    {
+      "kind": "opened",
+      "severity": "high",
+      "address": "aws_security_group.alb",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+      "name": "shop-alb",
+      "message": "aws_security_group.alb lets in anyone on port 80. No rule in the code does. It was added by hand.",
+      "setting": null,
+      "in_code": null,
+      "running": "anyone on port 80",
+      "affects": ["aws_lb.public"],
+      "ports": "80",
+      "source": "0.0.0.0/0",
+      "origin": "by_hand"
+    },
+    {
+      "kind": "opened",
+      "severity": "high",
+      "address": "aws_security_group.api",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-268d5fdb9625dbd60",
+      "name": "shop-api",
+      "message": "aws_security_group.api lets in anyone on port 22. No rule in the code does. It was added by hand.",
+      "setting": null,
+      "in_code": null,
+      "running": "anyone on port 22",
+      "affects": ["aws_instance.api[0]", "aws_instance.api[1]"],
+      "ports": "22",
+      "source": "0.0.0.0/0",
+      "origin": "by_hand"
+    },
+    {
+      "kind": "opened",
+      "severity": "high",
+      "address": "aws_security_group.db",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-52647973b8d133ac6",
+      "name": "shop-db",
+      "message": "aws_security_group.db lets in anyone on port 5432. No rule in the code does. It was added by hand.",
+      "setting": null,
+      "in_code": null,
+      "running": "anyone on port 5432",
+      "affects": ["aws_db_instance.main"],
+      "ports": "5432",
+      "source": "0.0.0.0/0",
+      "origin": "by_hand"
+    },
+    {
+      "kind": "not_in_code",
+      "severity": "high",
+      "address": null,
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
+      "name": "debug-box",
+      "message": "debug-box (aws_instance) runs beside this stack and is not in the code. It is open to the internet on port 22.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": ["aws_security_group.api", "aws_subnet.public[1]", "aws_vpc.main"],
+      "ports": null,
+      "source": null,
+      "origin": null
+    },
+    {
+      "kind": "missing",
+      "severity": "medium",
+      "address": "aws_sqs_queue.orders",
+      "id": null,
+      "name": null,
+      "message": "aws_sqs_queue.orders (shop-orders) is in the code and does not run. It was deleted by hand.",
+      "setting": null,
+      "in_code": null,
+      "running": null,
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": "by_hand"
+    },
+    {
+      "kind": "changed",
+      "severity": "low",
+      "address": "aws_instance.api[0]",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+      "name": "shop-api",
+      "message": "aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium. It was changed by hand.",
+      "setting": "instance_type",
+      "in_code": "t3.medium",
+      "running": "m5.4xlarge",
+      "affects": [],
+      "ports": null,
+      "source": null,
+      "origin": "by_hand"
+    },
+    {
+      "kind": "closed",
+      "severity": "low",
+      "address": "aws_security_group.alb",
+      "id": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+      "name": "shop-alb",
+      "message": "The code lets anyone on port 443 into aws_security_group.alb. The running one does not. It was taken away by hand.",
+      "setting": null,
+      "in_code": "anyone on port 443",
+      "running": null,
+      "affects": ["aws_lb.public"],
+      "ports": "443",
+      "source": "0.0.0.0/0",
+      "origin": "by_hand"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "critical",
+      "title": "Sensitive ports reachable from the internet on shop-main: PostgreSQL (5432)",
+      "advice": "Remove or narrow the internet-facing rules on the path for these ports, or put the resource behind a bastion, VPN or private endpoint.",
+      "tool": "cloudg-reachability-ports",
+      "code": "CLOUDG-NET-001",
+      "address": "aws_db_instance.main",
+      "name": "shop-main",
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "severity": "high",
+      "title": "Sensitive ports reachable from the internet after rule order and deny rules on debug-box: SSH (22)",
+      "advice": "Remove or narrow the allow rules in the chain for these ports, add a deny rule ahead of them, or put the resource behind a bastion, VPN or private endpoint.",
+      "tool": "cloudg-reachability-exact",
+      "code": "CLOUDG-NET-002",
+      "address": null,
+      "name": "debug-box",
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "severity": "high",
+      "title": "Sensitive ports reachable from the internet after rule order and deny rules on shop-api: SSH (22)",
+      "advice": "Remove or narrow the allow rules in the chain for these ports, add a deny rule ahead of them, or put the resource behind a bastion, VPN or private endpoint.",
+      "tool": "cloudg-reachability-exact",
+      "code": "CLOUDG-NET-002",
+      "address": "aws_instance.api[0]",
+      "name": "shop-api",
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "severity": "high",
+      "title": "Sensitive ports reachable from the internet after rule order and deny rules on shop-api: SSH (22)",
+      "advice": "Remove or narrow the allow rules in the chain for these ports, add a deny rule ahead of them, or put the resource behind a bastion, VPN or private endpoint.",
+      "tool": "cloudg-reachability-exact",
+      "code": "CLOUDG-NET-002",
+      "address": "aws_instance.api[1]",
+      "name": "shop-api",
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "severity": "medium",
+      "title": "Attack path from the internet to Administrator of AWS account 123456789012",
+      "advice": "Break the path at its most shared link: remove the network exposure of the entry hop, or narrow the role, trust or permission on the identity hops. choke_points() lists the nodes and edges most paths share.",
+      "tool": "cloudg-paths",
+      "code": "CLOUDG-PATH-001",
+      "address": null,
+      "name": null,
+      "verdict": "unchecked",
+      "why": null
+    },
+    {
+      "severity": "medium",
+      "title": "Attack path from the internet to shop-api",
+      "advice": "Break the path at its most shared link: remove the network exposure of the entry hop, or narrow the role, trust or permission on the identity hops. choke_points() lists the nodes and edges most paths share.",
+      "tool": "cloudg-paths",
+      "code": "CLOUDG-PATH-001",
+      "address": "aws_iam_role.api",
+      "name": "shop-api",
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "severity": "medium",
+      "title": "Attack path from the internet to shop-main",
+      "advice": "Break the path at its most shared link: remove the network exposure of the entry hop, or narrow the role, trust or permission on the identity hops. choke_points() lists the nodes and edges most paths share.",
+      "tool": "cloudg-paths",
+      "code": "CLOUDG-PATH-001",
+      "address": "aws_db_instance.main",
+      "name": "shop-main",
+      "verdict": "holds",
+      "why": null
+    }
+  ],
+  "paths": [
+    {
+      "id": "c269ed02-af78-5799-a74c-1bcd1c2b8f4d",
+      "score": 5.7,
+      "severity": "medium",
+      "target": "tier_zero",
+      "steps": [
+        {
+          "name": "the internet",
+          "address": null,
+          "how": null
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_security_group.api",
+          "how": "a firewall rule lets it in"
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_instance.api[0]",
+          "how": "it is behind that firewall"
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_iam_role.api",
+          "how": "it runs with that role"
+        },
+        {
+          "name": "administrator of account 123456789012",
+          "address": null,
+          "how": "it may do everything there"
+        }
+      ],
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "id": "f789ee85-0917-5e9f-817e-36b07d223cba",
+      "score": 5.7,
+      "severity": "medium",
+      "target": "tier_zero",
+      "steps": [
+        {
+          "name": "the internet",
+          "address": null,
+          "how": null
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_security_group.api",
+          "how": "a firewall rule lets it in"
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_instance.api[1]",
+          "how": "it is behind that firewall"
+        },
+        {
+          "name": "shop-api",
+          "address": "aws_iam_role.api",
+          "how": "it runs with that role"
+        },
+        {
+          "name": "administrator of account 123456789012",
+          "address": null,
+          "how": "it may do everything there"
+        }
+      ],
+      "verdict": "holds",
+      "why": null
+    },
+    {
+      "id": "d578ea6f-b7bc-5aa8-875d-b106f9730b2d",
+      "score": 4.8,
+      "severity": "medium",
+      "target": "data_store",
+      "steps": [
+        {
+          "name": "the internet",
+          "address": null,
+          "how": null
+        },
+        {
+          "name": "shop-db",
+          "address": "aws_security_group.db",
+          "how": "a firewall rule lets it in"
+        },
+        {
+          "name": "shop-main",
+          "address": "aws_db_instance.main",
+          "how": "it is behind that firewall"
+        }
+      ],
+      "verdict": "holds",
+      "why": null
+    }
+  ],
+  "paths_read": true,
+  "not_in_code": [
+    {
+      "id": "arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
+      "name": "debug-box",
+      "type": "aws_instance",
+      "region": "eu-west-1",
+      "internet": "yes",
+      "ports": "22",
+      "because": "it has a public address and its firewall (shop-api) lets anyone in on 22",
+      "beside": ["aws_security_group.api", "aws_subnet.public[1]", "aws_vpc.main"]
+    }
+  ],
+  "gaps": [
+    "cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed."
+  ]
+}
