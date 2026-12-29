@@ -122,6 +122,18 @@ export function whyText(item: LineItem): string | null {
   return item.reason ? item.reason.replaceAll("_", " ") : null;
 }
 
+/** How the reason of a line starts whose quantity could not be worked out. */
+const AMOUNT_UNKNOWN = /^(unknown_input|invalid_quantity|expression_failed)/;
+
+/**
+ * Whether an own price can price the line: not a hidden cost or an adjustment, and not a line
+ * whose amount is unknown, which needs a usage figure first.
+ */
+export function takesOwnPrice(line: LineItem): boolean {
+  if (line.category === "hidden" || line.component_id.startsWith("adjustment:")) return false;
+  return line.quantity !== null || !AMOUNT_UNKNOWN.test(line.reason ?? "");
+}
+
 /**
  * Cost line items of one resource; hidden-cost items say so, and each unpriced item says why
  * in a plain sentence. `note` explains a resource with no line items at all. With `resource`,
@@ -167,7 +179,9 @@ function LinesTable({
   onSaved: () => void;
 }) {
   const enter = (line: LineItem) =>
-    resource?.canPrice ? <EnterPrice resource={resource} line={line} onSaved={onSaved} /> : null;
+    resource?.canPrice && takesOwnPrice(line) ? (
+      <EnterPrice resource={resource} line={line} onSaved={onSaved} />
+    ) : null;
   const total = costTotal(
     items.reduce((s, i) => s + (i.monthly ?? 0), 0),
     items.filter((i) => i.monthly === null).length,
@@ -203,7 +217,7 @@ function LinesTable({
               {i.monthly === null && whyText(i) ? (
                 <span className="block text-ink-3">{whyText(i)}</span>
               ) : null}
-              {i.monthly === null && i.category !== "hidden" ? enter(i) : null}
+              {i.monthly === null ? enter(i) : null}
               {i.own_price ? (
                 <OwnPriceDetails line={i} own={i.own_price} resource={resource} onSaved={onSaved} />
               ) : i.monthly !== null ? (

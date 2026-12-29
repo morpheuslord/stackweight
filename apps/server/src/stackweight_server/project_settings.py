@@ -8,6 +8,7 @@ from typing import Annotated, Any, Final, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from stackweight.estimate.own_prices import OwnPrice
 from stackweight.load.drivers import MAX_MONTH
 from stackweight.pricing.edge import check_viewers
 from stackweight.providers import ProviderName
@@ -30,6 +31,15 @@ NOT_PRICED: Final = frozenset(
 #: Currencies a project can show figures in. Prices are in US dollars and the server has no
 #: exchange rate source, so only US dollars for now.
 DisplayCurrency = Literal["USD"]
+
+
+MAX_OWN_PRICES: Final = 300
+
+
+class KeptPrice(OwnPrice):
+    """A price a person entered, with the id it is changed and removed by."""
+
+    id: uuid.UUID
 
 
 class Commitment(BaseModel):
@@ -106,6 +116,8 @@ class ProjectSettings(BaseModel):
         accept_agent_code: Accept the code files an agent sends with a scan, and keep them like
             kept uploads. Off by default: the agent then sends results only.
         cloud_security: The security map of the running cloud, off by default.
+        own_prices: Prices people entered. They have requests of their own, which say who did;
+            a change of the settings as a whole leaves them out.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -125,9 +137,11 @@ class ProjectSettings(BaseModel):
     ] = None
     accept_agent_code: bool = False
     cloud_security: CloudSecurity = Field(default_factory=CloudSecurity)
+    own_prices: list[KeptPrice] = Field(default_factory=list, max_length=MAX_OWN_PRICES)
 
     @classmethod
     def of(cls, raw: dict[str, Any] | None) -> ProjectSettings:
         """Read stored settings, ignoring keys this version does not know."""
-        known = {k: v for k, v in (raw or {}).items() if k in cls.model_fields}
+        fields = set(cls.model_fields)
+        known = {k: v for k, v in (raw or {}).items() if k in fields}
         return cls.model_validate(known)

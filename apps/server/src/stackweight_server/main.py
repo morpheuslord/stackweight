@@ -36,6 +36,7 @@ from stackweight_server.api.v1 import (
     mfa,
     oidc,
     orgs,
+    own_prices,
     pricing,
     projects,
     scans,
@@ -187,6 +188,7 @@ def create_app(
     app.include_router(benchmarks.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)
     app.include_router(pricing.router, prefix=API_PREFIX)
+    app.include_router(own_prices.router, prefix=API_PREFIX)
     app.include_router(admin.router, prefix=API_PREFIX)
     app.include_router(ai.router, prefix=API_PREFIX)
     app.add_middleware(BodyLimitMiddleware, settings=settings)

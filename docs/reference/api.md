@@ -927,6 +927,10 @@ attribute, and holds at most 1,000 values (`truncated` says when there were more
 | `GET /pricing/library` | `instance.pricing.refresh` | Every kept snapshot per provider (source, state, plain failure reason, rows, estimated disk), the refresh schedule's next runs and the table's disk use |
 | `GET /pricing/coverage?provider=aws` | `instance.pricing.refresh` | Rows of a snapshot (the active one, or `snapshot_id`) by service and by region, and the regions `PRICING_REGIONS` names that have no rows |
 | `GET /pricing/search?provider=aws&service=&region=&sku=&q=&term=&limit=50&cursor=` | `instance.pricing.refresh` | Price rows ordered by SKU; needs a service, a region or a SKU; `next_cursor` gives the next page; stopped after five seconds (422 `search_timeout`) |
+| `GET /pricing/own` | `instance.pricing.refresh` | The [own prices](../getting-started/own-prices.md) of every project, with the project and its organisation |
+| `PUT, DELETE /pricing/own/{project_id}/{price_id}` | `instance.pricing.refresh` | Change or remove one of them |
+| `GET, POST /projects/{project_id}/own-prices` | `project.read` / `project.settings.update` | A project's own prices, and a new one: `type`, `component` (left out for the whole resource), `region`, `amount`, `unit`, `per`, `currency`, `usd_rate`, `note` and `replaces`. The server adds who entered it and when. 409 when there is one for the same charge and region |
+| `PUT, DELETE /projects/{project_id}/own-prices/{price_id}` | `project.settings.update` | Change or remove one. All changes are in the audit log as `project.own_price.added`, `.changed` and `.removed` |
 | `GET /pricing/rows/{provider}/{sku}?snapshot_id=` | session | Every tier of one SKU in a snapshot: the price a line item was priced with. Open to every signed-in user, since price rows are the providers' public prices |
 
 ### Instance administration

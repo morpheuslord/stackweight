@@ -15,6 +15,7 @@ from support.estimating import (
     resource,
 )
 
+from stackweight.cli.estimate_table import render_table
 from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.files import load_adjustments
@@ -141,3 +142,10 @@ own_prices:
 """
     (own,) = load_adjustments(text).own_prices
     assert (own.usd_per_unit, own.component) == (Decimal("0.45"), None)
+
+
+def test_the_table_says_whose_price_it_is() -> None:
+    own = _own(type="aws_mystery", per="2", entered_by="Ana", replaces=True)
+    text = render_table(_estimate(own))
+    assert "Your own prices:\n  aws_mystery.m own_price: 0.5 USD per 2 hour" in text
+    assert "(the quote, entered by Ana)" in text
