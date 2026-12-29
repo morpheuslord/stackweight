@@ -9,6 +9,8 @@ from click.testing import Result
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
+from stackweight.cli.tag_rules import with_tags
+from stackweight.policy.tags import Untagged, parse_tag_rule
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 
@@ -136,3 +138,39 @@ def test_a_checkout_without_history_is_not_taken_for_a_first_scan(shop: Path) ->
     result = call("scan", "--ci", "--offline", "--fail-if", "cost>+1%")
     assert result.exit_code == 1
     assert "there is no scan here to compare with" in result.stderr
+
+
+def test_a_missing_tag_ends_the_build(shop: Path) -> None:
+    rules = ("--require-tag", "Name for aws_instance", "--require-tag", "env=prod for aws_sqs_*")
+    result = call("scan", "--ci", *rules, "--fail-if", "cost>1")
+    assert result.exit_code == 5
+    answer = json.loads(result.stdout)
+    assert len(answer["limits_passed"]) == 1
+    queue = answer["tags_to_fix"][0]
+    assert (queue["type"], queue["file"], queue["line"]) == ("aws_sqs_queue", "infra/main.tf", 32)
+    assert queue["problems"] == ["no env tag"]
+    assert "tags to fix: events queue in base (infra/main.tf:32): no env tag" in result.stderr
+    assert "limit passed: cost>1: " in result.stderr
+    told = call("push", "--require-tag", "owner", "-m", "Third server")
+    assert told.exit_code == 5
+    assert "Nothing was saved, because tags are missing or wrong." in told.stdout
+    fine = call("push", "--ci", *rules[:2], "-m", "Third server")
+    assert fine.exit_code == 0, fine.output
+    assert json.loads(call("scan", "--ci", *rules[:2]).stdout)["tags_to_fix"] == []
+    typo = call("scan", "--ci", "--require-tag", "owner for aws_sqs")
+    assert typo.exit_code == 0
+    assert "note: no type of resource that can have tags is called aws_sqs" in typo.stderr
+    assert call("scan", "--require-tag", "env=").exit_code == 2
+    assert shop.exists()
+
+
+def test_the_comment_says_which_tags_are_missing() -> None:
+    rules = [parse_tag_rule("owner")]
+    text = "### Cost and load: nothing changed\n\nrest\n"
+    assert with_tags(text, [], []) == text
+    assert "\n\nEvery resource has the tags it needs.\n\nrest" in with_tags(text, rules, [])
+    many = [Untagged(f"q-{n}", f"aws_sqs_queue.q{n}", "t", ("no @owner tag",)) for n in range(23)]
+    said = with_tags(text, rules, many)
+    assert said.count("\n- ") == 21
+    assert "- and 3 more, in the log of the build\n\nrest" in said
+    assert "@owner" not in said

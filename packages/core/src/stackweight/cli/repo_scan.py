@@ -38,6 +38,7 @@ from stackweight.cli.repo_text import (
     unpriced_words,
 )
 from stackweight.cli.signin import default_server
+from stackweight.cli.tag_rules import RequireTag, untagged_json
 from stackweight.environments.words import unused_words
 from stackweight.history.system import suggest_copies
 from stackweight.history.words import count_word, join
@@ -366,6 +367,7 @@ def scan_cmd(
     offline: Offline = False,
     ci: Ci = False,
     fail_if: FailIf = None,
+    require_tag: RequireTag = None,
     markdown: Markdown = None,
     comment: Comment = False,
     as_json_: Json = False,
@@ -379,7 +381,7 @@ def scan_cmd(
     scan makes one here.
     """
     with answering():
-        build = Build.of(fail_if, markdown, comment=comment)
+        build = Build.of(fail_if, markdown, require_tag=require_tag, comment=comment)
         as_json_, quiet = as_json_ or ci, quiet or ci
         session, new = started(folder)
         _with(session, also or ())
@@ -407,7 +409,8 @@ def scan_cmd(
 
 
 def _print_json(look: Look, build: Build, **more: object) -> None:
-    data = as_json(look) | {"limits_passed": build.passed(look)} | more
+    data = as_json(look) | {"limits_passed": build.passed(look)}
+    data |= {"tags_to_fix": untagged_json(build.untagged(look))} | more
     typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
 
@@ -628,6 +631,7 @@ def push_cmd(
     offline: Offline = False,
     ci: Ci = False,
     fail_if: FailIf = None,
+    require_tag: RequireTag = None,
     markdown: Markdown = None,
     as_json_: Json = False,
     quiet: Quiet = False,
@@ -642,7 +646,7 @@ def push_cmd(
     with answering():
         if commit and new_scan:
             raise fail("give --commit or --new-scan, not both", code=2)
-        build = Build.of(fail_if, markdown)
+        build = Build.of(fail_if, markdown, require_tag=require_tag)
         as_json_, quiet = as_json_ or ci, quiet or ci
         session, _ = started(folder)
         if branch is not None and not new_scan and branch != session.refs.head:
@@ -675,12 +679,14 @@ def push_cmd(
                     say(line)
             raise typer.Exit(code=EXIT_FAILED)
         _keep(session)
-        if build.passed(look):
+        passed, untagged = build.passed(look), build.untagged(look)
+        if passed or untagged:
             _before(look, full=False, silent=as_json_)
             if as_json_:
                 _print_json(look, build, saved=None)
             else:
-                say("Nothing was saved, because a limit was passed.")
+                why = "a limit was passed" if passed else "tags are missing or wrong"
+                say(f"Nothing was saved, because {why}.")
             build.end(look)
         if look.same and not new_scan:
             _nothing_new(look, remote, as_json_)

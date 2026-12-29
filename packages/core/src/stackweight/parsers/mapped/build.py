@@ -341,11 +341,16 @@ class _One:
             return self.spec.attributes
         read = {p.split(".", 1)[0] for s in self.spec.attributes.values() for p in spec_paths(s)}
         read |= {c.each.split(".", 1)[0] for c in self.spec.children if c.each is not None}
-        others = {
+        others: dict[str, AttrSpec] = {
             snake_case(name): _Rest(name)
             for name in self.root
             if name not in read and not _SECRET.search(name)
         }
+        # The names of tags are a person's own, so they stay as written. A few types keep them
+        # under a name of their own.
+        held = next((n for n in _TAG_PROPERTIES if n.partition(".")[0] in self.root), None)
+        if held is not None:
+            others["tags"] = Tags(tags=held)
         return {**others, **self.spec.attributes}
 
     def _child(self, child: ChildSpec, parent: Resource) -> None:
@@ -586,6 +591,14 @@ def _type_of(spec: TypeSpec, properties: Mapping[str, Any]) -> str:
             key = str(value).lower() if isinstance(value, bool) else str(value)
             return choice.values.get(key, spec.type)
     return spec.type
+
+
+_TAG_PROPERTIES: Final = (
+    *("Tags", "AccessPointTags", "BackupPlanTags", "BackupVaultTags", "FileSystemTags"),
+    *("HealthCheckTags", "HostedZoneTags", "IdentityPoolTags", "UserPoolTags"),
+    "TagSpecifications.0.Tags",
+)
+"""Where CloudFormation's types have the tags of a resource."""
 
 
 class _Rest(str):
