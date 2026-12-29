@@ -224,7 +224,13 @@ def _aws_rules(asset: Asset, around: Around) -> Iterator[LiveRule]:
         for source, kind in sources:
             if isinstance(source, str) and source:
                 yield LiveRule.model_validate(
-                    {"source": source[:2048], "kind": kind, "ports": ports, "protocol": protocol}
+                    {
+                        "source": source[:2048],
+                        "kind": kind,
+                        "ports": ports,
+                        "protocol": protocol,
+                        "ranges": around.lists.get(source) if kind == "service" else None,
+                    }
                 )
 
 
@@ -286,6 +292,8 @@ class Around:
     held: dict[str, str] = field(default_factory=dict)
     firewalls: dict[str, list[str]] = field(default_factory=dict)
     own_networks: frozenset[str] = frozenset()
+    lists: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    """The address ranges of each prefix list. Those of AWS itself are not among them."""
 
     @classmethod
     def of(cls, assets: Iterable[Asset], links: Iterable[tuple[Asset, Asset, str]]) -> Self:
@@ -294,6 +302,10 @@ class Around:
         for asset in out.by_id.values():
             if asset.native == "ec2:security-group":
                 out.groups_by_short[asset.id.rpartition("/")[2]] = asset.id
+            entries = asset.metadata.get("entries")
+            if asset.native == "ec2:prefix-list" and isinstance(entries, list):
+                ranges = (text(e.get("cidr"), 100) for e in _objects(entries))
+                out.lists[asset.id.rpartition("/")[2]] = tuple(r for r in ranges if r)
         out.own_networks = frozenset(
             str(a.metadata.get("vpc_id"))
             for a in out.by_id.values()

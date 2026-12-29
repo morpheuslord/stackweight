@@ -96,7 +96,7 @@ only when the same port gets through everything in its way:
 | Address | the resource has no public address |
 | Route | its subnet has no route to an internet gateway |
 | Network rules | the network ACL of its subnet stops the port, or the replies |
-| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet |
+| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet, and so does a prefix list that adds up to that. A list that cloudg can't read, such as one that belongs to AWS, leaves the answer open |
 | Listener | it is a load balancer that does not listen on the port |
 
 One of them that is closed is enough, and the result names it. Services without a network of their own, such as S3, SQS and

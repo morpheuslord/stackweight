@@ -103,12 +103,15 @@ class LiveRule(_Model):
         kind: What ``source`` is.
         ports: ``443``, ``8080-8090`` or ``all``.
         protocol: ``tcp``, ``udp``, ``icmp`` or ``all``, or its number.
+        ranges: The address ranges behind the name of a list of addresses; ``None`` when they were
+            not read.
     """
 
     source: _Id
     kind: Literal["address", "group", "service"]
     ports: _Name = "all"
     protocol: _Name = "all"
+    ranges: tuple[_Name, ...] | None = None
 
 
 class LiveNetworkRule(_Model):

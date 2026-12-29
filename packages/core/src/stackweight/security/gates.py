@@ -21,6 +21,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
+from stackweight.security.addresses import HALF, Family, network
 from stackweight.security.model import (
     Gate,
     LiveCloud,
@@ -34,11 +35,6 @@ from stackweight.security.ports import EPHEMERAL, EVERY_PORT, NO_PORT, Ports
 __all__ = ["Answer", "Doors", "Verdict", "from_anyone"]
 
 type Answer = Literal["yes", "no", "unknown"]
-type Family = Literal["v4", "v6"]
-
-_HALF: Final[Mapping[Family, int]] = {"v4": 2**31, "v6": 2**124}
-"""From this many addresses on, a rule is open to the internet: half of all that are in use. A rule
-for one half and a rule for the other are the whole internet, written differently."""
 
 _IN_A_NETWORK: Final = frozenset(
     {
@@ -122,14 +118,6 @@ class _Way:
 # -- who a rule is for --------------------------------------------------------------------------
 
 
-def _network(source: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
-    word = "0.0.0.0/0" if source.lower() in ("*", "internet", "any") else source
-    try:
-        return ipaddress.ip_network(word, strict=False)
-    except ValueError:
-        return None
-
-
 def _size(networks: Iterable[ipaddress.IPv4Network | ipaddress.IPv6Network], family: Family) -> int:
     if family == "v4":
         own = [n for n in networks if isinstance(n, ipaddress.IPv4Network)]
@@ -138,12 +126,24 @@ def _size(networks: Iterable[ipaddress.IPv4Network | ipaddress.IPv6Network], fam
     return sum(n.num_addresses for n in ipaddress.collapse_addresses(six))
 
 
+def _sources(rule: LiveRule) -> tuple[str, ...]:
+    """Return the address ranges that a rule lets in: its own, or those of the list it names."""
+    return (rule.source,) if rule.ranges is None else rule.ranges
+
+
+def _unread_list(rule: LiveRule) -> bool:
+    """Whether a rule names a list of addresses that was not read. AWS's own lists never are."""
+    return rule.source.startswith("pl-") and rule.ranges is None
+
+
 def from_anyone(rules: Iterable[LiveRule], family: Family = "v4") -> Ports:
     """Return the ports that rules open to the internet, looking at them together."""
-    listed = [(n, Ports.of(r.protocol, r.ports)) for r in rules if (n := _network(r.source))]
+    listed = [
+        (n, Ports.of(r.protocol, r.ports)) for r in rules for s in _sources(r) if (n := network(s))
+    ]
     out = NO_PORT
     for piece in _pieces(p for _, p in listed):
-        if _size((n for n, ports in listed if not piece - ports), family) >= _HALF[family]:
+        if _size((n for n, ports in listed if not piece - ports), family) >= HALF[family]:
             out |= piece
     return out
 
@@ -195,17 +195,17 @@ class Doors:
             return _by_setting(item)
         if item.kind == "aws/es:domain":
             return self._search_domain(item, said)
-        return self._in_a_network(item, said) if item.kind in _IN_A_NETWORK else None
+        return self._in_anetwork(item, said) if item.kind in _IN_A_NETWORK else None
 
     def _search_domain(self, item: LiveResource, said: bool | None) -> Verdict:
         if not item.exposed:
             closed = item.model_copy(update={"public_address": False})
-            return self._in_a_network(closed, said)
+            return self._in_anetwork(closed, said)
         note = "it has a public address, and who its access policy lets in was not weighed"
         gate = Gate(name="setting", state="unknown", ports="443", note=note)
         return Verdict("unknown", note, maybe=Ports.read("443"), gates=(gate,))
 
-    def _in_a_network(self, item: LiveResource, said: bool | None) -> Verdict:
+    def _in_anetwork(self, item: LiveResource, said: bool | None) -> Verdict:
         address = _address(item, said)
         tries = []
         families: tuple[Family, ...] = ("v4", "v6")
@@ -240,19 +240,29 @@ class Doors:
             return _Way(Gate(name="firewall", state="open", ports="all", note=note), EVERY_PORT)
         found = [self.firewalls[g] for g in item.groups if g in self.firewalls]
         unread = [g.rpartition("/")[2] for g in item.groups if g not in self.firewalls]
-        opened = from_anyone((r for f in found for r in f.rules or []), family)
+        rules = [r for f in found for r in f.rules or []]
+        opened = from_anyone(rules, family)
         names = ", ".join(f.name for f in found)
+        maybe = EVERY_PORT if unread else NO_PORT
+        for rule in rules:
+            maybe |= Ports.of(rule.protocol, rule.ports) if _unread_list(rule) else NO_PORT
+        maybe -= opened
         if opened:
             note = f"its firewall ({names}) lets anyone in on {opened.text()}"
         elif unread:
             note = f"its firewall ({', '.join(unread)}) was not read"
+        elif maybe:
+            note = (
+                f"its firewall ({names}) lets a list of addresses in on {maybe.text()}, and who is "
+                "on that list was not read"
+            )
         else:
             note = f"its firewall ({names}) lets nobody in from the internet"
         state: Literal["open", "closed", "unknown"] = (
-            "open" if opened else "unknown" if unread else "closed"
+            "open" if opened else "unknown" if maybe else "closed"
         )
         gate = Gate(name="firewall", state=state, ports=opened.text() or None, note=note)
-        return _Way(gate, opened, EVERY_PORT - opened if unread else NO_PORT)
+        return _Way(gate, opened, maybe)
 
     def behind(self, item: LiveResource) -> dict[str, Ports]:
         """Return the load balancers that get through to a machine, with the ports."""
@@ -265,7 +275,8 @@ class Doors:
             let = NO_PORT
             for group in item.groups:
                 for rule in (self.firewalls[group].rules or []) if group in self.firewalls else []:
-                    if rule.source in (front.groups or ()) or _covers(rule.source, inside):
+                    wide = any(_covers(s, inside) for s in _sources(rule))
+                    if wide or rule.source in (front.groups or ()):
                         let |= Ports.of(rule.protocol, rule.ports)
             ports = Ports.read(wanted) & let
             if ports:
@@ -435,12 +446,12 @@ def _best(tries: Sequence[Verdict]) -> Verdict:
 def _range(
     subnet: LiveSubnet | None,
 ) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
-    return _network(subnet.cidr) if subnet is not None and subnet.cidr else None
+    return network(subnet.cidr) if subnet is not None and subnet.cidr else None
 
 
 def _covers(source: str, inside: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> bool:
     """Whether a rule's range has the addresses of a load balancer in it."""
-    wide = _network(source)
+    wide = network(source)
     if wide is None:
         return False
     return any(
