@@ -122,7 +122,10 @@ class TerraformEvaluator:
     def evaluate_detailed(self, expr: object, scope: Scope) -> Evaluation:
         """Evaluate ``expr`` and report the provenance of everything it read."""
         ctx = _Context()
-        value = self._value(expr, scope, ctx)
+        try:
+            value = self._value(expr, scope, ctx)
+        except RecursionError:  # lists or objects in each other, as JSON allows them
+            value = Unknown.of("expression nested too deeply")
         return Evaluation(value, ctx.provenance)
 
     def evaluate_node(self, node: Node, scope: Scope) -> HclValue:
