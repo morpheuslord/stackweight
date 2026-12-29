@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import datetime
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from stackweight.models.graph import Edge
 from stackweight.models.resource import ProviderName, Resource
@@ -95,6 +96,14 @@ class StackWarning(BaseModel):
     deployment: Annotated[str | None, Field(exclude_if=_is_none, json_schema_extra=_can_miss)] = (
         None
     )
+
+
+def with_slashes(root: str) -> str:
+    r"""Return a root as every system writes it, also when Windows wrote it down.
+
+    Until 1.0.2 a root with a folder in it was kept there as ``cloudformation\site.yaml``.
+    """
+    return root.replace("\\", "/") if "\\" in root and "/" not in root else root
 
 
 class Deployment(BaseModel):
@@ -277,6 +286,31 @@ class ParsedStack(BaseModel):
     environments: Annotated[
         list[Environment], Field(exclude_if=_is_empty, json_schema_extra=_can_miss)
     ] = []
+
+    @model_validator(mode="after")
+    def _from_windows(self) -> Self:
+        """Read a stack that 1.0.2 or older wrote on Windows as every other system writes it.
+
+        The roots had backslashes there and the addresses below them slashes, so no resource was
+        in its deployment.
+        """
+        for deployment in self.deployments:
+            root = with_slashes(deployment.root)
+            if root == deployment.root:
+                continue
+            deployment.root = root
+            start = "" if deployment.framework == "terraform" else f"{deployment.framework}."
+            mine = [
+                r
+                for r in self.resources
+                if r.deployment is None and r.address.startswith(f"{start}{root}:")
+            ]
+            for resource in mine:
+                resource.deployment = deployment.name
+            if not deployment.providers:
+                counts = Counter(r.provider for r in mine if r.mode == "managed")
+                deployment.providers = [name for name, _ in counts.most_common()]
+        return self
 
     def resource(self, address: str) -> Resource:
         """Return the resource with ``address``.

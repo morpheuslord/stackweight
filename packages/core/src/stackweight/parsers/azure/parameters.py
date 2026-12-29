@@ -56,6 +56,8 @@ def read_parameters(text: str, name: str, warnings: list[StackWarning]) -> dict[
         warnings.append(StackWarning(code="azure_parameters", message=message))
         return {}
     if not isinstance(data, Mapping):
+        message = f"parameter file {name} was not read: expected an object with the parameters"
+        warnings.append(StackWarning(code="azure_parameters", message=message))
         return {}
     values = get_member(data, "parameters")
     values = values if isinstance(values, Mapping) else data
