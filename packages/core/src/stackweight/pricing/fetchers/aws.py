@@ -31,7 +31,8 @@ hold only Origin Shield and Lambda@Edge rows. Every geography's edge rows are co
 fetched region that an edge geography serves, so a distribution finds them in its own region:
 the rows of the geography near the region (India for ap-south-1) for viewers there, and the
 others for viewers elsewhere (see :mod:`stackweight.pricing.edge`). The cost model picks a
-geography by the usage type's prefix. The always-free ``Global`` rows are not copied.
+geography by the usage type's prefix. The always-free ``Global`` rows are not copied. What has
+one price everywhere, such as the runs of CloudFront Functions, stays under ``aws-other``.
 
 Prices outside any region (a Route 53 hosted zone, a web ACL on CloudFront, a Global Accelerator)
 sit in the same ``aws-other`` region file of their service. It is small and always read, even
@@ -278,9 +279,9 @@ class AwsBulkFetcher:
         keep_edge_file = regions is None or _EDGE_FILE in regions
         served = [region for region in targets if edge_geography(region)]
         for row in self._read_region(_CLOUDFRONT, _EDGE_FILE, edge[0]):
-            if keep_edge_file:
-                yield row
             code = row.attributes.get("usagetype", "").split("-", 1)[0]
+            if keep_edge_file or code not in {*_EDGE_CODES, "Global"}:
+                yield row
             if code not in _EDGE_CODES:
                 continue
             for region in served:

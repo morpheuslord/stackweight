@@ -271,11 +271,18 @@ def check_pages_cmd(
 def check_cmd(
     cases: Annotated[
         list[Path],
-        typer.Argument(help="YAML files of figures read from pricing pages.", dir_okay=False),
+        typer.Argument(
+            help="YAML files of figures read from pricing pages.", exists=True, dir_okay=False
+        ),
     ],
     prices: Annotated[
         list[Path],
-        typer.Option("--prices", help="Price snapshot file, one per provider. Repeat."),
+        typer.Option(
+            "--prices",
+            help="Price snapshot file, one per provider. Repeat.",
+            exists=True,
+            dir_okay=False,
+        ),
     ],
     show_all: Annotated[
         bool, typer.Option("--all", help="List the figures that agree as well.")

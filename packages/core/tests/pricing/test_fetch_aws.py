@@ -401,6 +401,9 @@ CF_EDGE = _CF_META + (
     '"GLOB","JRTCKXETXF","GLOB.JRTCKXETXF.6YS6EN2CT7","OnDemand","free","2026-12-01","0","1024",'
     '"GB","0","USD","Data Transfer","CloudFront Outbound","Global",'
     '"Global-DataTransfer-Out-Bytes"\n'
+    '"EXEC","JRTCKXETXF","EXEC.JRTCKXETXF.6YS6EN2CT7","OnDemand","runs","2026-12-01","2000000","Inf",'
+    '"FunctionExecutions","0.0000001","USD","Request","","Any",'
+    '"Executions-CloudFrontFunctions"\n'
 )
 CF_APS3 = _CF_META + (
     '"SHLD","JRTCKXETXF","SHLD.JRTCKXETXF.6YS6EN2CT7","OnDemand","shield","2026-12-01","0","Inf",'
@@ -431,7 +434,7 @@ def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
     """CloudFront edge prices sit in the aws-other file; each region gets every geography's.
 
     Viewers near the region use their own geography's rows, viewers elsewhere the others';
-    the always-free Global rows are not copied.
+    the always-free Global rows are not copied. What has one price everywhere stays apart.
     """
     _cf_routes()
     with httpx.Client() as client:
@@ -440,6 +443,7 @@ def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
         ("ap-south-1", "GV2W.JRTCKXETXF"),
         ("ap-south-1", "SHLD.JRTCKXETXF"),
         ("ap-south-1", "XVZY.JRTCKXETXF"),
+        ("aws-other", "EXEC.JRTCKXETXF"),
     ]
 
 
@@ -454,7 +458,12 @@ def test_cloudfront_every_region_keeps_the_edge_file_too():
     assert by_region == {
         "ap-south-1": {"SHLD.JRTCKXETXF", "XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
         "us-east-1": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
-        "aws-other": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF", "GLOB.JRTCKXETXF"},
+        "aws-other": {
+            "XVZY.JRTCKXETXF",
+            "GV2W.JRTCKXETXF",
+            "GLOB.JRTCKXETXF",
+            "EXEC.JRTCKXETXF",
+        },
     }
 
 
