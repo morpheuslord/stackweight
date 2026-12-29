@@ -1,0 +1,12 @@
+# google_edgecontainer_node_pool: the machines are bought for a term of three or five years.
+type: google_edgecontainer_node_pool
+provider: gcp
+references:
+  - https://cloud.google.com/distributed-cloud/edge/pricing
+components: []
+gaps:
+  - id: hardware
+    when: "true"
+    reason: >-
+      Distributed Cloud is billed for its hardware on a term of 36 or 60 months; add what you pay
+      under services in the load definitions

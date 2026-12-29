@@ -1,0 +1,62 @@
+# google_workstations_workstation: the machine and a fee for each vCPU while it is switched on, and
+# the disk of the home directory all month. The size comes from the workstation configuration.
+type: google_workstations_workstation
+provider: gcp
+references:
+  - https://cloud.google.com/workstations/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.uptime_hours_per_month * (attrs.host[0].gce_instance[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))') in tables.shared_core ? tables.shared_core[attrs.host[0].gce_instance[0].machine_type.capture('^(e2-(?:custom-)?(?:micro|small|medium))')] : double(spec.vcpu))"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.host[0].gce_instance[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Core running in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "usage.uptime_hours_per_month * spec.memory_gib"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.machine_family[attrs.host[0].gce_instance[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+  - id: management_fee
+    unit: vCPU-hour
+    quantity: "usage.uptime_hours_per_month * double(spec.vcpu)"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Workstations
+      filters:
+        description_prefix: "Cloud Workstations instance VM (vCPU) management fee ("
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "usage.uptime_hours_per_month * double(attrs.host[0].gce_instance[0].accelerators[0].count)"
+    usage_keys: [uptime_hours_per_month]
+    when: "has(attrs.host[0].gce_instance[0].accelerators) && size(attrs.host[0].gce_instance[0].accelerators) > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.gpu[attrs.host[0].gce_instance[0].accelerators[0].type]} running in"
+  - id: home_disk
+    unit: GiB-month
+    quantity: "double(has(attrs.persistent_directories[0].gce_pd[0].size_gb) ? attrs.persistent_directories[0].gce_pd[0].size_gb : 200)"
+    when: "has(attrs.persistent_directories) && size(attrs.persistent_directories) > 0 && has(attrs.persistent_directories[0].gce_pd) && size(attrs.persistent_directories[0].gce_pd) > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "${tables.disk[has(attrs.persistent_directories[0].gce_pd[0].disk_type) ? attrs.persistent_directories[0].gce_pd[0].disk_type : 'pd-standard']}"
+  - id: boot_disk
+    unit: GiB-month
+    quantity: "usage.uptime_hours_per_month / month_hours * double(has(attrs.host[0].gce_instance[0].boot_disk_size_gb) ? attrs.host[0].gce_instance[0].boot_disk_size_gb : 50)"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Storage PD Capacity"

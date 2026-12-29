@@ -1,0 +1,34 @@
+# google_vector_search_collection: what the collection holds and the reads and writes of its
+# objects. An index with machines of its own is billed on its own type.
+type: google_vector_search_collection
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: Vector Search
+      filters:
+        description: "Vector Search V2 Data Stored"
+  - id: reads
+    unit: operation
+    quantity: "usage.document_reads_per_month"
+    usage_keys: [document_reads_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Vector Search
+      filters:
+        description: "Vector Search V2 Read Operations"
+  - id: writes
+    unit: operation
+    quantity: "usage.document_writes_per_month"
+    usage_keys: [document_writes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Vector Search
+      filters:
+        description: "Vector Search V2 Write Operations"

@@ -1,0 +1,12 @@
+# google_firebase_app_hosting_build: one build of an App Hosting backend.
+type: google_firebase_app_hosting_build
+provider: gcp
+references:
+  - https://cloud.google.com/build/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      App Hosting builds the app with Cloud Build and charges its build minutes; add them to a
+      google_cloudbuild_trigger, or under services in the load definitions

@@ -22,7 +22,7 @@ components:
     price:
       service: Cloud Run
       filters:
-        description_prefix: Services CPU
+        description_prefix: "Services CPU${!((has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false')) && region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"
         description_contains: "(${(has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false') ? 'Instance' : 'Request'}-based billing)"
   - id: memory_seconds
     unit: GiB-second
@@ -31,7 +31,7 @@ components:
     price:
       service: Cloud Run
       filters:
-        description_prefix: Services Memory
+        description_prefix: "Services Memory${!((has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false')) && region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"
         description_contains: "(${(has(attrs.template[0].metadata) && size(attrs.template[0].metadata) > 0 && has(attrs.template[0].metadata[0].annotations) && 'run.googleapis.com/cpu-throttling' in attrs.template[0].metadata[0].annotations && string(attrs.template[0].metadata[0].annotations['run.googleapis.com/cpu-throttling']) == 'false') ? 'Instance' : 'Request'}-based billing)"
   - id: idle_vcpu_seconds
     unit: vCPU-second
@@ -41,7 +41,7 @@ components:
     price:
       service: Cloud Run
       filters:
-        description_prefix: Services Min Instance CPU
+        description_prefix: "Services Min Instance CPU${region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"
   - id: idle_memory_seconds
     unit: GiB-second
     optional_usage_keys: [idle_instance_seconds_per_month]
@@ -50,4 +50,4 @@ components:
     price:
       service: Cloud Run
       filters:
-        description_prefix: Services Min Instance Memory
+        description_prefix: "Services Min Instance Memory${region in tables.cloud_run_tier2 ? ' Tier 2' : ' ('}"

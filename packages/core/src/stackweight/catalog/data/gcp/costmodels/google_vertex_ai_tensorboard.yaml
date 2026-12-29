@@ -1,0 +1,15 @@
+# google_vertex_ai_tensorboard: logs and metrics that are kept.
+type: google_vertex_ai_tensorboard
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI
+      filters:
+        description: "Tensorboard storage"

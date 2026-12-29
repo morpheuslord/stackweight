@@ -332,7 +332,7 @@
 - key: protected_bytes
   description: Size of the data that is backed up, as the backup service measures it.
 - key: protected_namespaces
-  description: Number of Kubernetes namespaces that are backed up.
+  description: Namespaces of the Kubernetes cluster that are backed up, without the system's own.
 - key: mqtt_operations_per_month
   description: MQTT messages sent and received each month, one for each started 64 KB.
 - key: bytes_out_per_month
@@ -373,3 +373,27 @@
   description: Container images scanned each month above the 20 for each vCPU that the Defender plan includes.
 - key: workspace_packs
   description: Packs of five API Management workspaces beyond the five that a gateway includes.
+- key: job_hours_per_month
+  description: Hours the job runs each month, all its runs together.
+- key: complex_requests_per_month
+  description: Requests that search or do other heavy work each month, billed at a higher price.
+- key: multi_operation_requests_per_month
+  description: Single operations inside requests that hold several, such as bundle entries or images, each month.
+- key: blob_stored_bytes
+  description: Average bytes of images and other files stored over the month.
+- key: transcoded_bytes_per_month
+  description: Bytes of images converted to another format each month.
+- key: managed_consents
+  description: Average number of active and draft consents over the month.
+- key: uptime_hours_per_month
+  description: Hours the machine is switched on each month.
+- key: audio_seconds_per_month
+  description: Seconds of speech an agent hears and answers each month.
+- key: class_a_operations_per_month
+  description: Writes and listings of Cloud Storage objects each month.
+- key: class_b_operations_per_month
+  description: Reads of Cloud Storage objects each month.
+- key: chat_sessions_per_month
+  description: Chat sessions with a virtual agent each month.
+- key: voice_sessions_per_month
+  description: Voice sessions with a virtual agent each month.

@@ -1,0 +1,13 @@
+# google_backup_dr_management_server: the service bills what it protects by the gibibyte, by kind
+# of source, and the storage of the copies.
+type: google_backup_dr_management_server
+provider: gcp
+references:
+  - https://cloud.google.com/backup-disaster-recovery/pricing
+components: []
+gaps:
+  - id: protected
+    when: "true"
+    reason: >-
+      the price depends on the kind and size of what the server protects, which is not in the
+      code; add it under services in the load definitions

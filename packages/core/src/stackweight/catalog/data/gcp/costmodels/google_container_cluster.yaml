@@ -72,7 +72,7 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${tables.gpu[tables.bundled_gpu_type[attrs.node_config[0].machine_type]]} running in"
+        description_prefix: "${tables.gpu[tables.bundled_gpu_type[attrs.node_config[0].machine_type]]} ${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'attached to Spot Preemptible VMs ' : ''}running in"
   - id: default_pool_machine_local_ssd
     unit: GiB-month
     quantity: "1.0 * (double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0))) * tables.bundled_ssd_gib[attrs.node_config[0].machine_type]"
@@ -80,7 +80,8 @@ components:
     price:
       service: Compute Engine
       filters:
-        description_prefix: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Spot Preemptible ' : ''}${attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+        description_prefix: "${attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? ((((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true))) ? 'Spot Preemptible ' : '') + tables.local_ssd[attrs.node_config[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage' + ((((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true))) ? ' attached to Spot Preemptible VMs' : '')}"
+        description_not_contains: "${((has(attrs.node_config[0].preemptible) && attrs.node_config[0].preemptible == true) || (has(attrs.node_config[0].spot) && attrs.node_config[0].spot == true)) ? 'Sole Tenancy' : 'Spot'}"
   - id: default_pool_boot_disks
     unit: GiB-month
     quantity: "double(attrs.initial_node_count) * (has(attrs.node_locations) && size(attrs.node_locations) > 0 ? (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? double(size(attrs.node_locations)) : 1.0 + double(size(attrs.node_locations))) : (attrs.location.matches('^[a-z]+-[a-z]+[0-9]+$') ? 3.0 : 1.0)) * double(attrs.node_config[0].disk_size_gb)"
@@ -97,6 +98,7 @@ components:
       service: Compute Engine
       filters:
         description_prefix: SSD backed Local Storage
+        description_not_contains: Spot
   - id: pod_vcpu
     unit: mCPU-hour
     quantity: "month_hours * 1000 * usage.pod_vcpu"

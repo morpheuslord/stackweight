@@ -1,0 +1,13 @@
+# google_bigtable_memory_layer: in-memory reads on the nodes of a cluster.
+type: google_bigtable_memory_layer
+provider: gcp
+references:
+  - https://cloud.google.com/bigtable/pricing
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the first 40,000 in-memory reads a second of a node come with its price; more are
+      charged as a multiple of the node price, so add that part under services in the load
+      definitions

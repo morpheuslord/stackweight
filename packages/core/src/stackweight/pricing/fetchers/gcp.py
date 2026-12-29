@@ -19,8 +19,10 @@ rate's price is ``units`` plus ``nanos`` billionths). ``usageType`` ``OnDemand``
 on-demand, and so does ``Preemptible``: a Spot price is paid by the hour with no promise, and its
 description starts with ``Spot Preemptible``, which keeps it apart from the standard one.
 ``Commit1Yr``/``Commit3Yr`` become reserved; other usage types are skipped. One row is written
-per region in ``serviceRegions``. Prices filed under ``global`` are always read, whatever
-regions are asked for: they hold in every region.
+per region in ``serviceRegions``, and ``regionCount`` keeps how many there are: a price for one
+region wins over the one for its part of the world. Prices filed under ``global`` or under a
+multi-region (``us``, ``eur4``) are always read, whatever regions are asked for: a stack in any
+region may store data there.
 """
 
 from __future__ import annotations
@@ -36,7 +38,6 @@ from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import PoliteHttp, PriceRow, require_https
 from stackweight.pricing.fetchers.jsonpages import decode_json_object, text
 from stackweight.pricing.source import Term
-from stackweight.providers import GLOBAL_REGION
 
 DEFAULT_BASE_URL: Final = "https://cloudbilling.googleapis.com/v1"
 _NANOS: Final = Decimal(10) ** 9
@@ -56,6 +57,9 @@ class GcpCatalogFetcher:
         api_key: A Google Cloud API key allowed to call the Cloud Billing API.
         base_url: The API base; tests and mirrors may change it.
         http: Optional pre-built :class:`PoliteHttp`; built from ``client`` when omitted.
+
+    Attributes:
+        problems: What the last fetch had to leave out, in words for the reader.
 
     Raises:
         FetchError: When ``api_key`` is empty or ``base_url`` is not HTTPS.
@@ -78,16 +82,20 @@ class GcpCatalogFetcher:
         self._key = api_key
         self._base = require_https(base_url).rstrip("/")
         self._http = http or PoliteHttp(client)
+        self.problems: list[str] = []
 
     def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
         """Yield every USD price row of ``services`` in ``regions`` (all when ``None``).
 
+        A service that Google does not list, because it was renamed or misspelt, is named in
+        ``problems`` and the others are still read: one name must not leave every price out.
+
         Raises:
-            FetchError: When a requested service is not in the catalog, or a page fails after
+            FetchError: When Google lists none of the requested services, or a page fails after
                 retries (``resume_from`` holds ``<service id>:<page token>``).
         """
         ids = self._service_ids(services)
-        for name in sorted(services):
+        for name in sorted(ids):
             yield from self.resume(ids[name], name, regions)
 
     def resume(
@@ -150,7 +158,9 @@ class GcpCatalogFetcher:
         missing = sorted(services - found.keys())
         if missing:
             msg = f"GCP services not found in the billing catalog: {', '.join(missing)}"
-            raise FetchError(msg)
+            if not found:
+                raise FetchError(msg)
+            self.problems.append(msg)
         return found
 
 
@@ -179,16 +189,17 @@ def _rows(sku: dict[str, Any], service: str, regions: set[str] | None) -> Iterat
         ]
         attributes = {
             "skuId": sku_id,
-            "description": text(sku.get("description")),
+            "description": text(sku.get("description")).strip(),
             "resourceFamily": text(category.get("resourceFamily")),
             "resourceGroup": text(category.get("resourceGroup")),
             "usageType": text(category.get("usageType")),
             "usageUnitDescription": text(expression.get("usageUnitDescription")),
+            "regionCount": str(len(sku.get("serviceRegions") or [])),
         }
         attributes = {k: v for k, v in attributes.items() if v}
         rows: list[PriceRow] = []
         for region in sorted({text(r) for r in sku.get("serviceRegions") or []}):
-            if regions is not None and region not in regions and region != GLOBAL_REGION:
+            if regions is not None and region not in regions and "-" in region:
                 continue
             rows.extend(
                 PriceRow(

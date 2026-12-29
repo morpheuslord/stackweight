@@ -1,0 +1,25 @@
+# google_integration_connectors_connection: hours of the nodes of an active connection and the
+# data they process.
+type: google_integration_connectors_connection
+provider: gcp
+references:
+  - https://cloud.google.com/integration-connectors/pricing
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "month_hours * (has(attrs.node_config) && size(attrs.node_config) > 0 && has(attrs.node_config[0].min_node_count) ? double(attrs.node_config[0].min_node_count) : 2.0)"
+    when: "!(has(attrs.suspended) && attrs.suspended == true)"
+    filters_checked: 2026-12-29
+    price:
+      service: Integration Connectors
+      filters:
+        description: "Connection nodes to ${attrs.connector_version.contains('/gcp/') ? 'Google managed' : 'business'} applications"
+  - id: data_processed
+    unit: GiB
+    quantity: "usage.bytes_processed_per_month / 1073741824.0"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Integration Connectors
+      filters:
+        description: "Data processed by connection nodes"

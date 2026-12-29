@@ -1,0 +1,15 @@
+# google_netapp_backup: what the backup holds, without what it shares with earlier ones.
+type: google_netapp_backup
+provider: gcp
+references:
+  - https://cloud.google.com/netapp/volumes/pricing
+components:
+  - id: storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: NetApp Volumes
+      filters:
+        description_prefix: "NetApp Volumes Backup Storage Charge"

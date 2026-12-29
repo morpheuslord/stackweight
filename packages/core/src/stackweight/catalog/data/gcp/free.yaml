@@ -6,6 +6,35 @@ references:
   - https://cloud.google.com/sql/pricing
   - https://cloud.google.com/resource-manager/docs/creating-managing-projects
   - https://cloud.google.com/pricing/list
+  - https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+  - https://cloud.google.com/dataflow/pricing
+  - https://cloud.google.com/healthcare-api/pricing
+  - https://cloud.google.com/bigtable/pricing
+  - https://cloud.google.com/storage/pricing
+  - https://cloud.google.com/secret-manager/pricing
+  - https://cloud.google.com/products/secure-source-manager
+  - https://cloud.google.com/netapp/volumes/pricing
+  - https://cloud.google.com/integration-connectors/pricing
+  - https://cloud.google.com/document-ai/pricing
+  - https://cloud.google.com/apigee/pricing
+  - https://cloud.google.com/vertex-ai/pricing
+  - https://cloud.google.com/transcoder/pricing
+  - https://cloud.google.com/dataplex/pricing
+  - https://cloud.google.com/dataproc/pricing
+  - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/dialogflow/pricing
+  - https://cloud.google.com/generative-ai-app-builder/pricing
+  - https://cloud.google.com/security/products/security-operations
+  - https://cloud.google.com/contact-center/insights/pricing
+  - https://cloud.google.com/products/lakehouse/pricing
+  - https://cloud.google.com/products/gemini/pricing
+  - https://cloud.google.com/migrate/virtual-machines
+  - https://cloud.google.com/firestore/pricing
+  - https://cloud.google.com/network-connectivity/docs/interconnect/pricing
+  - https://cloud.google.com/distributed-cloud/edge/pricing
+  - https://cloud.google.com/interconnect/pricing
+  - https://cloud.google.com/products/conversational-agents
+  - https://cloud.google.com/products/saas-runtime
 types:
   - google_access_context_manager_access_level
   - google_access_context_manager_access_level_condition
@@ -99,7 +128,6 @@ types:
   - google_artifact_registry_repository_iam_member
   - google_artifact_registry_rule
   - google_artifact_registry_vpcsc_config
-  - google_assured_workloads_workload
   - google_backup_dr_auto_protection_policy
   - google_backup_dr_auto_protection_policy_binding
   - google_backup_dr_backup_plan
@@ -357,7 +385,6 @@ types:
   - google_compute_target_tcp_proxy
   - google_compute_url_map
   - google_compute_vpn_gateway
-  - google_compute_wire_group
   - google_compute_zone_vm_extension_policy
   - google_config_deployment
   - google_container_analysis_note
@@ -788,20 +815,12 @@ types:
   - google_runtimeconfig_config
   - google_runtimeconfig_config_iam
   - google_runtimeconfig_variable
-  - google_scc_event_threat_detection_custom_module
-  - google_scc_folder_custom_module
   - google_scc_folder_notification_config
   - google_scc_folder_scc_big_query_export
-  - google_scc_management_folder_security_health_analytics_custom_module
-  - google_scc_management_organization_event_threat_detection_custom_module
-  - google_scc_management_organization_security_health_analytics_custom_module
-  - google_scc_management_project_security_health_analytics_custom_module
   - google_scc_mute_config
   - google_scc_notification_config
   - google_scc_notification_service_account
-  - google_scc_organization_custom_module
   - google_scc_organization_scc_big_query_export
-  - google_scc_project_custom_module
   - google_scc_project_notification_config
   - google_scc_project_scc_big_query_export
   - google_scc_source
@@ -944,3 +963,134 @@ types:
   - google_workstations_workstation_iam
   - google_workstations_workstation_iam_binding
   - google_workstations_workstation_iam_member
+  - google_dataproc_job
+  - google_dataproc_gdc_application_environment
+  - google_dataflow_config_store_setting
+  - google_healthcare_dataset
+  - google_healthcare_workspace
+  - google_bigtable_materialized_view
+  - google_storage_ftp_user
+  - google_parameter_manager_template
+  - google_parameter_manager_regional_template
+  - google_secure_source_manager_repository
+  - google_secure_source_manager_branch_rule
+  - google_secure_source_manager_hook
+  - google_netapp_volume_snapshot
+  - google_integration_connectors_custom_connector
+  - google_integration_connectors_endpoint_attachment
+  - google_integration_connectors_managed_zone
+  - google_document_ai_processor_default_version
+  - google_apigee_instance
+  - google_apigee_endpoint_attachment
+  - google_apigee_security_action
+  - google_vertex_ai_feature_online_store_featureview
+  - google_vector_search_data_object
+  - google_transcoder_job_template
+  - google_dataplex_lake
+  - google_dataplex_zone
+  - google_dataplex_asset
+  - google_gkeonprem_vmware_cluster
+  - google_gkeonprem_vmware_admin_cluster
+  - google_gkeonprem_bare_metal_cluster
+  - google_gkeonprem_bare_metal_admin_cluster
+  - google_container_aws_cluster
+  - google_container_azure_cluster
+  - google_container_azure_client
+  - google_dialogflow_cx_entity_type
+  - google_dialogflow_cx_environment
+  - google_dialogflow_cx_flow
+  - google_dialogflow_cx_generative_settings
+  - google_dialogflow_cx_generator
+  - google_dialogflow_cx_intent
+  - google_dialogflow_cx_page
+  - google_dialogflow_cx_playbook
+  - google_dialogflow_cx_security_settings
+  - google_dialogflow_cx_test_case
+  - google_dialogflow_cx_tool
+  - google_dialogflow_cx_tool_version
+  - google_dialogflow_cx_version
+  - google_dialogflow_cx_webhook
+  - google_dialogflow_encryption_spec
+  - google_dialogflow_entity_type
+  - google_dialogflow_environment
+  - google_dialogflow_fulfillment
+  - google_dialogflow_intent
+  - google_dialogflow_version
+  - google_dialogflow_tool
+  - google_discovery_engine_acl_config
+  - google_discovery_engine_cmek_config
+  - google_discovery_engine_control
+  - google_discovery_engine_schema
+  - google_discovery_engine_serving_config
+  - google_discovery_engine_sitemap
+  - google_discovery_engine_target_site
+  - google_discovery_engine_user_store
+  - google_discovery_engine_widget_config
+  - google_chronicle_big_query_export
+  - google_chronicle_case_close_definition
+  - google_chronicle_case_stage_definition
+  - google_chronicle_case_tag_definition
+  - google_chronicle_custom_list
+  - google_chronicle_dashboard_chart
+  - google_chronicle_data_access_label
+  - google_chronicle_data_access_scope
+  - google_chronicle_data_table
+  - google_chronicle_data_table_row
+  - google_chronicle_environment
+  - google_chronicle_environment_group
+  - google_chronicle_findings_refinement
+  - google_chronicle_findings_refinement_deployment
+  - google_chronicle_native_dashboard
+  - google_chronicle_parser
+  - google_chronicle_parser_extension
+  - google_chronicle_reference_list
+  - google_chronicle_retrohunt
+  - google_chronicle_rule
+  - google_chronicle_rule_deployment
+  - google_chronicle_soar_domain
+  - google_chronicle_soar_network
+  - google_chronicle_watchlist
+  - google_discovery_engine_assistant
+  - google_discovery_engine_data_connector
+  - google_discovery_engine_document_import
+  - google_discovery_engine_project_provision
+  - google_discovery_engine_user_license
+  - google_contact_center_insights_assessment_rule
+  - google_contact_center_insights_auto_labeling_rule
+  - google_contact_center_insights_encryption_spec
+  - google_contact_center_insights_qa_question
+  - google_contact_center_insights_qa_scorecard
+  - google_contact_center_insights_qa_scorecard_revision
+  - google_contact_center_insights_view
+  - google_biglake_hive_database
+  - google_biglake_hive_table
+  - google_biglake_iceberg_namespace
+  - google_biglake_iceberg_table
+  - google_document_ai_schema
+  - google_document_ai_schema_version
+  - google_gemini_code_repository_index
+  - google_gemini_repository_group
+  - google_vmmigration_group
+  - google_firestore_document
+  - google_compute_cross_site_network
+  - google_edgecontainer_vpn_connection
+  - google_edgenetwork_interconnect_attachment
+  - google_edgenetwork_network
+  - google_edgenetwork_subnet
+  - google_ces_agent
+  - google_ces_app_root_agent_association
+  - google_ces_app_version
+  - google_ces_deployment
+  - google_ces_evaluation
+  - google_ces_example
+  - google_ces_guardrail
+  - google_ces_security_settings
+  - google_ces_tool
+  - google_ces_toolset
+  - google_saas_runtime_release
+  - google_saas_runtime_rollout_kind
+  - google_saas_runtime_saas
+  - google_saas_runtime_tenant
+  - google_saas_runtime_unit
+  - google_saas_runtime_unit_kind
+  - google_saas_runtime_unit_operation

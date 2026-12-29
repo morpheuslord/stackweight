@@ -1,0 +1,43 @@
+# google_dataproc_batch: a serverless Spark workload, billed in compute units while it runs, with
+# its shuffle disks and GPUs. The size comes from the Spark properties: one driver and two
+# executors of 4 cores and 16 GB each unless they say otherwise. A core with its 4 GB is one unit.
+# Executors that Spark adds while it runs are not known from the code.
+type: google_dataproc_batch
+provider: gcp
+references:
+  - https://cloud.google.com/products/managed-service-for-apache-spark/pricing
+tables:
+  gpu:
+    "l4": "L4"
+    "a100-40": "A100-40"
+    "a100-80": "A100-80"
+components:
+  - id: compute_units
+    unit: milli-DCU-hour
+    quantity: &cores "1000.0 * usage.job_hours_per_month * (double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.driver.cores' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.driver.cores'] : 4) + double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.executor.instances' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.executor.instances'] : 2) * double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.executor.cores' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.executor.cores'] : 4))"
+    usage_keys: [job_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Dataproc
+      filters:
+        description_prefix: "Data Compute Unit ${has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.dataproc.executor.compute.tier' in attrs.runtime_config[0].properties && attrs.runtime_config[0].properties['spark.dataproc.executor.compute.tier'] == 'premium' ? 'Premium ' : ''}(milli) Hours - Dataproc Serverless Batch"
+  - id: shuffle_storage
+    unit: GiB-month
+    # 100 GB for each core, for the part of the month the workload runs.
+    quantity: "usage.job_hours_per_month / month_hours * 100.0 * (double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.driver.cores' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.driver.cores'] : 4) + double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.executor.instances' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.executor.instances'] : 2) * double(has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.executor.cores' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.executor.cores'] : 4))"
+    usage_keys: [job_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Dataproc
+      filters:
+        description_prefix: "Dataproc Serverless Shuffle Storage ${has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.dataproc.executor.disk.tier' in attrs.runtime_config[0].properties && attrs.runtime_config[0].properties['spark.dataproc.executor.disk.tier'] == 'premium' ? 'Premium ' : ''}GB-Months"
+  - id: gpus
+    unit: milli-GPU-hour
+    quantity: "1000.0 * usage.job_hours_per_month * double('spark.executor.instances' in attrs.runtime_config[0].properties ? attrs.runtime_config[0].properties['spark.executor.instances'] : 2)"
+    usage_keys: [job_hours_per_month]
+    when: "has(attrs.runtime_config) && size(attrs.runtime_config) > 0 && has(attrs.runtime_config[0].properties) && 'spark.dataproc.executor.resource.accelerator.type' in attrs.runtime_config[0].properties"
+    filters_checked: 2026-12-28
+    price:
+      service: Dataproc
+      filters:
+        description_prefix: "${tables.gpu[attrs.runtime_config[0].properties['spark.dataproc.executor.resource.accelerator.type']]} Accelerator (milli) Hours - Dataproc Serverless Batch"

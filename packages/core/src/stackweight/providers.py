@@ -164,6 +164,7 @@ _RENAMED_PREFIXES: Final = (
     ("cloudflare_tunnel", "cloudflare_zero_trust_tunnel_cloudflared"),
 )
 _AZURE_REGION: Final = re.compile(r"[A-Za-z][A-Za-z0-9 ]*")
+_AZURE_BILLING_ZONE: Final = re.compile(r"(?:[A-Za-z ]+ )?Zone [0-9]+")
 _GOOGLE_REGION: Final = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 _KUBERNETES_VERSION: Final = re.compile(r"_v[0-9]+(?:(?:alpha|beta)[0-9]+)?$")
 _KUBERNETES_RENAMED: Final = {"kubernetes_daemon_set": "kubernetes_daemonset"}
@@ -173,9 +174,11 @@ def region_code(provider: str, name: str) -> str:
     """Return the short name of a region, which prices and sizes are filed under.
 
     Azure takes ``West Europe`` for ``westeurope`` and Google Cloud ``US-CENTRAL1`` for
-    ``us-central1``. Anything that is no plain name, such as a value known only once deployed,
-    comes back as it is.
+    ``us-central1``. Azure's billing zones (``Zone 1``) are filed under the name as it stands.
+    Anything that is no plain name, such as a value known only once deployed, comes back as it is.
     """
+    if provider == "azure" and _AZURE_BILLING_ZONE.fullmatch(name):
+        return name
     if provider == "azure" and _AZURE_REGION.fullmatch(name):
         return name.replace(" ", "").lower()
     if provider == "gcp" and _GOOGLE_REGION.fullmatch(name):

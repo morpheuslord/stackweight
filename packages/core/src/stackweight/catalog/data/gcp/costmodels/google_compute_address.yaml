@@ -1,6 +1,6 @@
-# google_compute_address: an external IPv4 address in use by a virtual machine or a NAT gateway.
-# An address of a forwarding rule or a VPN gateway is free, and a reserved address that nothing
-# uses costs more.
+# google_compute_address: an external IPv4 address, at the price of what uses it: a virtual machine,
+# a Spot machine or a NAT gateway. An address of a forwarding rule or a VPN gateway is free, and a
+# reserved address that nothing in the code uses costs more.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: google_compute_address
 provider: gcp
@@ -11,8 +11,27 @@ components:
   - id: address_hours
     unit: hour
     quantity: "month_hours"
-    when: "attrs.address_type != 'INTERNAL' && !(has(attrs.ip_version) && attrs.ip_version == 'IPV6') && !(has(attrs.purpose) && attrs.purpose in ['IPSEC_INTERCONNECT', 'PRIVATE_SERVICE_CONNECT', 'SHARED_LOADBALANCER_VIP'])"
+    when: "attrs.address_type != 'INTERNAL' && !(has(attrs.ip_version) && attrs.ip_version == 'IPV6') && !(has(attrs.purpose) && attrs.purpose in ['IPSEC_INTERCONNECT', 'PRIVATE_SERVICE_CONNECT', 'SHARED_LOADBALANCER_VIP']) && has(attrs.used_by) && attrs.used_by in ['machine', 'spot']"
+    filters_checked: 2026-12-29
     price:
       service: Compute Engine
       filters:
-        description_prefix: External IP Charge on a Standard VM
+        description: "External IP Charge on a ${attrs.used_by == 'spot' ? 'Spot Preemptible' : 'Standard'} VM"
+  - id: nat_address_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.address_type != 'INTERNAL' && !(has(attrs.ip_version) && attrs.ip_version == 'IPV6') && !(has(attrs.purpose) && attrs.purpose in ['IPSEC_INTERCONNECT', 'PRIVATE_SERVICE_CONNECT', 'SHARED_LOADBALANCER_VIP']) && has(attrs.used_by) && attrs.used_by == 'nat'"
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: Networking Cloud NAT IP Usage
+  - id: unused_address_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "attrs.address_type != 'INTERNAL' && !(has(attrs.ip_version) && attrs.ip_version == 'IPV6') && !(has(attrs.purpose) && attrs.purpose in ['IPSEC_INTERCONNECT', 'PRIVATE_SERVICE_CONNECT', 'SHARED_LOADBALANCER_VIP']) && !has(attrs.used_by)"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: Static Ip Charge

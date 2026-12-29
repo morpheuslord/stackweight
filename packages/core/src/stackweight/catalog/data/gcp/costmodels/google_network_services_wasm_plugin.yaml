@@ -1,0 +1,15 @@
+# google_network_services_wasm_plugin: calls of the plugin; two million a month are free.
+type: google_network_services_wasm_plugin
+provider: gcp
+references:
+  - https://cloud.google.com/service-extensions/pricing
+components:
+  - id: invocations
+    unit: invocation
+    quantity: "usage.invocations_per_month"
+    usage_keys: [invocations_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description_prefix: "Networking Service Extensions Plugin Invocations"

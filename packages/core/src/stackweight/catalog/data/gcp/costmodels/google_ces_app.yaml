@@ -1,0 +1,25 @@
+# google_ces_app: sessions of the app, by voice or by chat, whatever the number of its agents,
+# tools and deployments.
+type: google_ces_app
+provider: gcp
+references:
+  - https://cloud.google.com/products/conversational-agents
+components:
+  - id: chat_sessions
+    unit: session
+    quantity: "usage.chat_sessions_per_month"
+    usage_keys: [chat_sessions_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Customer Engagement Suite
+      filters:
+        description: "Chat sessions for CX Agent Studio"
+  - id: voice_sessions
+    unit: session
+    quantity: "usage.voice_sessions_per_month"
+    usage_keys: [voice_sessions_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Customer Engagement Suite
+      filters:
+        description: "Voice sessions for CX Agent Studio"

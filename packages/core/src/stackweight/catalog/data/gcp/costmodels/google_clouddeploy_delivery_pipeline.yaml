@@ -1,0 +1,16 @@
+# google_clouddeploy_delivery_pipeline: a monthly price for a pipeline with several targets that
+# is used in the month. The first of an account is free.
+type: google_clouddeploy_delivery_pipeline
+provider: gcp
+references:
+  - https://cloud.google.com/deploy/pricing
+components:
+  - id: pipeline
+    unit: pipeline-month
+    quantity: "1"
+    when: "has(attrs.serial_pipeline) && size(attrs.serial_pipeline) > 0 && has(attrs.serial_pipeline[0].stages) && size(attrs.serial_pipeline[0].stages) > 1"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Deploy
+      filters:
+        description: "Active Multiple Target Delivery Pipelines"

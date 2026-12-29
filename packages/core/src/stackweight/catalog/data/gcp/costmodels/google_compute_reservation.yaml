@@ -69,3 +69,4 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)') in tables.local_ssd ? tables.local_ssd[attrs.specific_reservation[0].instance_properties[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')] : 'SSD backed Local Storage'}"
+        description_not_contains: Spot

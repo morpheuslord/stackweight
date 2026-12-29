@@ -1,0 +1,15 @@
+# google_secure_source_manager_instance: a flat monthly price for the instance, whatever the
+# number of repositories and people.
+type: google_secure_source_manager_instance
+provider: gcp
+references:
+  - https://cloud.google.com/products/secure-source-manager
+components:
+  - id: instance
+    unit: instance-month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: Secure Source Manager
+      filters:
+        description_prefix: "Secure Source Manager Fixed Instance Pricing"

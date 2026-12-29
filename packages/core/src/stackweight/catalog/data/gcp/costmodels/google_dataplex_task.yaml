@@ -1,0 +1,12 @@
+# google_dataplex_task: the task runs on Managed Service for Apache Spark and is billed there.
+type: google_dataplex_task
+provider: gcp
+references:
+  - https://cloud.google.com/dataplex/pricing
+components: []
+gaps:
+  - id: spark
+    when: "true"
+    reason: >-
+      the task is billed as Spark batches by the time it runs; add it under services in the load
+      definitions

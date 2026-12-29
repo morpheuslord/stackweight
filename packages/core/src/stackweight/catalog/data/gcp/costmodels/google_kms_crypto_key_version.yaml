@@ -1,0 +1,32 @@
+# google_kms_crypto_key_version: a further version of a key, at the price of the level and purpose
+# of the key. The first version is billed on the key.
+type: google_kms_crypto_key_version
+provider: gcp
+references:
+  - https://cloud.google.com/kms/pricing
+tables:
+  version:
+    "SOFTWARE ENCRYPT_DECRYPT": "Active software symmetric key versions"
+    "SOFTWARE ASYMMETRIC_SIGN": "Active software asymmetric key versions"
+    "SOFTWARE ASYMMETRIC_DECRYPT": "Active software asymmetric key versions"
+    "SOFTWARE MAC": "Active software MAC key versions"
+    "HSM ENCRYPT_DECRYPT": "Active HSM symmetric key versions"
+    "HSM MAC": "Active HSM MAC key versions"
+    "EXTERNAL ENCRYPT_DECRYPT": "Active external symmetric key versions"
+    "EXTERNAL ASYMMETRIC_SIGN": "Active external asymmetric key versions"
+components:
+  - id: version
+    unit: version-month
+    quantity: "1"
+    when: "((has(attrs.key_level) ? attrs.key_level : 'SOFTWARE') + ' ' + (has(attrs.key_purpose) ? attrs.key_purpose : 'ENCRYPT_DECRYPT')) in tables.version"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Key Management Service (KMS)
+      filters:
+        description: "${tables.version[(has(attrs.key_level) ? attrs.key_level : 'SOFTWARE') + ' ' + (has(attrs.key_purpose) ? attrs.key_purpose : 'ENCRYPT_DECRYPT')]}"
+gaps:
+  - id: algorithm
+    when: "!(((has(attrs.key_level) ? attrs.key_level : 'SOFTWARE') + ' ' + (has(attrs.key_purpose) ? attrs.key_purpose : 'ENCRYPT_DECRYPT')) in tables.version)"
+    reason: >-
+      the price of an asymmetric version in hardware depends on its algorithm, which is billed on
+      google_kms_crypto_key; set active_key_versions there

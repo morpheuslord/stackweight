@@ -1,0 +1,35 @@
+# google_vmwareengine_cluster: hours of the nodes of the cluster.
+type: google_vmwareengine_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/vmware-engine/pricing
+tables:
+  node:
+    "standard-72": "Standard 72 VCPU Node"
+    "ve2-standard-64": "VMware Engine Gen 2 Standard 64 VCPU Node"
+    "ve2-standard-96": "VMware Engine Gen 2 Standard 96 VCPU Node"
+    "ve2-small-64": "VMware Engine Gen 2 Small 64 VCPU Node"
+    "ve2-small-96": "VMware Engine Gen 2 Small 96 VCPU Node"
+    "ve2-small-128": "VMware Engine Gen 2 Small 128 VCPU Node"
+    "ve2-large-80": "VMware Engine Gen 2 Large 80 VCPU Node"
+    "ve2-large-112": "VMware Engine Gen 2 Large 112 VCPU Node"
+    "ve2-large-128": "VMware Engine Gen 2 Large 128 VCPU Node"
+    "ve2-mega-80": "VMware Engine Gen 2 Mega 80 VCPU Node"
+    "ve2-mega-112": "VMware Engine Gen 2 Mega 112 VCPU Node"
+    "ve2-mega-128": "VMware Engine Gen 2 Mega 128 VCPU Node"
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "month_hours * double(attrs.node_type_configs[0].node_count)"
+    when: "attrs.node_type_configs[0].node_type_id in tables.node"
+    filters_checked: 2026-12-29
+    price:
+      service: VMware Engine
+      filters:
+        description_prefix: "${tables.node[attrs.node_type_configs[0].node_type_id]} ("
+gaps:
+  - id: node_type
+    when: "!(attrs.node_type_configs[0].node_type_id in tables.node)"
+    reason: >-
+      the price of this node type is on the VMware Engine pricing page; add it under services in
+      the load definitions

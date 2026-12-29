@@ -1,0 +1,16 @@
+# google_network_services_lb_edge_extension: calls from the load balancer to the service of the
+# extension. A plugin is billed on google_network_services_wasm_plugin.
+type: google_network_services_lb_edge_extension
+provider: gcp
+references:
+  - https://cloud.google.com/service-extensions/pricing
+components:
+  - id: callouts
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: "Networking Service Extensions Load Balancer Callouts"

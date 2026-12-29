@@ -1,4 +1,5 @@
-# google_cloud_ids_endpoint: endpoint hours. Traffic it inspects is billed by the GiB.
+# google_cloud_ids_endpoint: endpoint hours. Traffic it inspects is billed by the GB, with the
+# packet mirroring that brings it there.
 type: google_cloud_ids_endpoint
 provider: gcp
 references:
@@ -9,5 +10,15 @@ components:
     quantity: "month_hours"
     price:
       service: Cloud IDS
+      unit: h
+      filters:
+        description: Cloud IDS
+  - id: traffic_inspected
+    unit: GB
+    quantity: "usage.bytes_processed_per_month / 1000000000.0"
+    usage_keys: [bytes_processed_per_month]
+    price:
+      service: Cloud IDS
+      unit: GBy
       filters:
         description: Cloud IDS

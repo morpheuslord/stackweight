@@ -51,15 +51,21 @@ class ActivationBuilder:
         paths: The dotted paths the expression reads.
         asked: Those it only asks for with ``has()``. A value known after apply is set, so
             the answer does not wait for it.
+        asked_fields: The same for the names of fields of list items.
     """
 
-    __slots__ = ("_asked", "_paths", "_source")
+    __slots__ = ("_asked", "_asked_fields", "_paths", "_source")
 
     def __init__(
-        self, source: str, paths: frozenset[str], asked: frozenset[str] = frozenset()
+        self,
+        source: str,
+        paths: frozenset[str],
+        asked: frozenset[str] = frozenset(),
+        asked_fields: frozenset[str] = frozenset(),
     ) -> None:
         """Keep the shortest paths: ``attrs`` covers ``attrs.size_gb``."""
         self._source = source
+        self._asked_fields = asked_fields
         self._asked = frozenset(tuple(path.split(".")) for path in asked)
         kept: list[tuple[str, ...]] = []
         for path in sorted(paths, key=lambda p: (p.count("."), p)):
@@ -127,6 +133,9 @@ class ActivationBuilder:
             for key, item in value.items():
                 if not isinstance(key, str):
                     raise ExpressionError(self._source, f"input map key {key!r} is not a string")
+                if key in self._asked_fields and _after_apply(item):
+                    converted[key] = _SET
+                    continue
                 if isinstance(item, Unknown):
                     out.inner = item if out.inner is None else out.inner.merge(item)
                     out.inner_keys.add(key)

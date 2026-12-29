@@ -36,6 +36,8 @@ from stackweight.pricing.lookup import find_price
 from stackweight.pricing.matcher import tiered_cost
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.source import PricePoint, PriceQuery, PriceSelection, PriceSource
+from stackweight.pricing.units import tiers_in_unit
+from stackweight.providers import region_code
 from stackweight.units import HOURS_PER_MONTH, NUMBER_TEXT
 
 __all__ = [
@@ -483,7 +485,7 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
-        filed_under = render_value(component.price.region or "", request.activation)
+        filed_under = _filed_under(component, request)
         never_free = component.without_allowance
         paid = never_free is not None and (
             cached_expression(never_free).evaluate(request.activation) is True
@@ -495,14 +497,14 @@ def price_component(
         return unpriced(UnpricedReason.EXPRESSION_FAILED, str(exc))
     if isinstance(filters, Unknown):
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
+    if isinstance(filed_under, Unknown):
+        return unpriced(UnpricedReason.REGION_UNKNOWN, filed_under.reason_text(), quantity)
     if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
     region = filed_under or request.region
     if isinstance(region, Unknown):
         return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
-    selector = component.price.model_copy(
-        update={"filters": filters, "region": filed_under or None}
-    )
+    selector = component.price.model_copy(update={"filters": filters, "region": filed_under})
     query = PriceQuery(
         provider=request.provider,
         service=service,
@@ -528,6 +530,10 @@ def price_component(
         if isinstance(tiers, str):
             return unpriced(UnpricedReason.PRICE_NOT_FOUND, tiers, quantity)
         selection = selection.model_copy(update={"tiers": tiers})
+    if request.provider == "gcp":
+        hours = Decimal(str(request.activation.get("month_hours", 730)))
+        in_unit = tiers_in_unit(selection.tiers, component.unit, hours)
+        selection = selection.model_copy(update={"tiers": in_unit})
     try:
         monthly = tiered_cost(quantity, selection.tiers)
     except TierError as exc:
@@ -560,6 +566,17 @@ def price_component(
         scalable=scalable,
         no_allowance=paid,
     )
+
+
+def _filed_under(component: CostComponent, request: ComponentRequest) -> str | Unknown | None:
+    """Return the place the catalog files the price under; ``None`` is the resource's region."""
+    template = component.price.region
+    if template is None:
+        return None
+    place = render_value(template, request.activation)
+    if isinstance(place, Unknown) or place == template:
+        return place
+    return region_code(request.provider, place)
 
 
 def _sold_apart(provider: str, region: str) -> str | None:

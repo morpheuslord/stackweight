@@ -1,0 +1,17 @@
+# google_vector_search_index: capacity units of the replicas that serve the index: a unit holds a
+# tebibyte on disk, or two gibibytes in memory. Each replica holds the whole index.
+type: google_vector_search_index
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components:
+  - id: capacity_units
+    unit: unit-hour
+    quantity: "month_hours * (has(attrs.dedicated_infrastructure) && size(attrs.dedicated_infrastructure) > 0 && has(attrs.dedicated_infrastructure[0].autoscaling_spec) && size(attrs.dedicated_infrastructure[0].autoscaling_spec) > 0 && has(attrs.dedicated_infrastructure[0].autoscaling_spec[0].min_replica_count) ? double(attrs.dedicated_infrastructure[0].autoscaling_spec[0].min_replica_count) : 2.0) * ((has(attrs.dedicated_infrastructure) && size(attrs.dedicated_infrastructure) > 0 && has(attrs.dedicated_infrastructure[0].mode) && attrs.dedicated_infrastructure[0].mode == 'STORAGE_OPTIMIZED') ? ((has(usage.stored_bytes) ? usage.stored_bytes : 0.0) / 1099511627776.0 > 1.0 ? double(int((has(usage.stored_bytes) ? usage.stored_bytes : 0.0) / 1099511627776.0 + 0.999999)) : 1.0) : ((has(usage.stored_bytes) ? usage.stored_bytes : 0.0) / 2147483648.0 > 1.0 ? double(int((has(usage.stored_bytes) ? usage.stored_bytes : 0.0) / 2147483648.0 + 0.999999)) : 1.0))"
+    optional_usage_keys: [stored_bytes]
+    when: "has(attrs.dedicated_infrastructure) && size(attrs.dedicated_infrastructure) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Vector Search
+      filters:
+        description: "Vector Search V2 ${(has(attrs.dedicated_infrastructure) && size(attrs.dedicated_infrastructure) > 0 && has(attrs.dedicated_infrastructure[0].mode) && attrs.dedicated_infrastructure[0].mode == 'STORAGE_OPTIMIZED') ? 'Storage' : 'Performance'} Optimized Capacity Unit"

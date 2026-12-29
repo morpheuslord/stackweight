@@ -88,6 +88,22 @@ def test_gcp_unknown_service(recorded, fake_time):
 
 
 @respx.mock
+def test_gcp_unknown_service_is_named_and_the_others_are_read(recorded, fake_time):
+    respx.get(SERVICES).mock(
+        return_value=httpx.Response(200, content=(recorded / "gcp/services.json").read_bytes())
+    )
+    respx.get(SKUS).mock(
+        return_value=httpx.Response(200, content=(recorded / "gcp/skus-page2.json").read_bytes())
+    )
+    with httpx.Client() as client:
+        prices = fetcher(client, fake_time)
+        rows = list(prices.fetch({"Compute Engine", "Nope"}, None))
+    assert rows
+    assert {r.service for r in rows} == {"Compute Engine"}
+    assert prices.problems == ["GCP services not found in the billing catalog: Nope"]
+
+
+@respx.mock
 def test_gcp_error_hides_key_and_gives_resume_point(recorded, fake_time):
     respx.get(SERVICES).mock(
         return_value=httpx.Response(200, content=(recorded / "gcp/services.json").read_bytes())
@@ -180,10 +196,11 @@ def test_gcp_prices_that_hold_everywhere_are_always_read(fake_time):
             ],
         }
 
-    page = {"skus": [sku("everywhere", "global"), sku("here", "us-east1"), sku("there", "asia")]}
+    places = {"everywhere": "global", "here": "us-east1", "wide": "asia", "there": "asia-east1"}
+    page = {"skus": [sku(name, region) for name, region in places.items()]}
     respx.get(SKUS).mock(return_value=httpx.Response(200, json=page))
     with httpx.Client() as client:
         rows = list(
             fetcher(client, fake_time).resume("FIX0-0000-0001", "Compute Engine", {"us-east1"})
         )
-    assert [(r.sku, r.region) for r in rows] == [("everywhere", "global"), ("here", "us-east1")]
+    assert [r.sku for r in rows] == ["everywhere", "here", "wide"]

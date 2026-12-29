@@ -23,6 +23,8 @@ HAS_A_MINIMUM: Final = (
     *("aws_lb.", "aws_elb.", "azurerm_application_gateway."),
     *("azurerm_data_protection_backup_instance_", "azurerm_backup_protected_file_share."),
     "azurerm_storage_sync.",
+    "google_dataflow_flex_template_job.",  # each job has its own share of cheaper shuffling
+    "google_vector_search_index",
 )
 """Types that bill each resource at least so much, by steps of its size, or not at first."""
 SPLITTABLE: Final = [

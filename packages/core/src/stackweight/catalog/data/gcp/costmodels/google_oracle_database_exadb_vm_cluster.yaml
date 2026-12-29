@@ -1,0 +1,12 @@
+# google_oracle_database_exadb_vm_cluster: Oracle sells the cluster through the marketplace.
+type: google_oracle_database_exadb_vm_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/solutions/oracle
+components: []
+gaps:
+  - id: oracle
+    when: "true"
+    reason: >-
+      Oracle sells its databases on Google Cloud through the marketplace at its own prices; add
+      what you pay under services in the load definitions

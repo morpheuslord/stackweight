@@ -1,0 +1,71 @@
+# google_vertex_ai_endpoint_with_model_garden_deployment: the machines a Model Garden model is
+# deployed on, at the prices of online prediction. The least number of machines is counted.
+type: google_vertex_ai_endpoint_with_model_garden_deployment
+provider: gcp
+references:
+  - https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+tables:
+  family:
+    "e2": "E2 "
+    "n1": "N1 "
+    "n2": "N2 "
+    "n2d": "N2D "
+    "c2": "C2 "
+    "c2d": "C2D "
+    "c3": "C3 "
+    "c4": "C4 "
+    "c4d": "C4D "
+    "n4": "N4 "
+    "n4a": "N4A "
+    "a2": "A2 "
+    "a3": "A3 Predefined"
+    "a3-mega": "A3 Mega"
+    "a3-ultra": "A3 Ultra"
+    "g2": "G2 "
+  gpus:
+    "NVIDIA_TESLA_T4": "Nvidia Tesla T4"
+    "NVIDIA_TESLA_V100": "Nvidia Tesla V100"
+    "NVIDIA_TESLA_P100": "Nvidia Tesla P100"
+    "NVIDIA_TESLA_P4": "Nvidia Tesla P4"
+    "NVIDIA_TESLA_A100": "Nvidia Tesla A100"
+    "NVIDIA_A100_80GB": "Nvidia A100 80gb"
+    "NVIDIA_L4": "Nvidia L4"
+    "NVIDIA_H100_80GB": "Nvidia H100 80gb"
+    "NVIDIA_H100_MEGA_80GB": "Nvidia H100 Mega"
+    "NVIDIA_H200_141GB": "NVIDIA H200"
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * double(has(attrs.deploy_config[0].dedicated_resources[0].min_replica_count) ? attrs.deploy_config[0].dedicated_resources[0].min_replica_count : 1) * double(spec.vcpu)"
+    when: "has(attrs.deploy_config) && size(attrs.deploy_config) > 0 && has(attrs.deploy_config[0].dedicated_resources) && size(attrs.deploy_config[0].dedicated_resources) > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Online/Batch Prediction ${tables.family[attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_contains: "Core"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * double(has(attrs.deploy_config[0].dedicated_resources[0].min_replica_count) ? attrs.deploy_config[0].dedicated_resources[0].min_replica_count : 1) * spec.memory_gib"
+    when: "has(attrs.deploy_config) && size(attrs.deploy_config) > 0 && has(attrs.deploy_config[0].dedicated_resources) && size(attrs.deploy_config[0].dedicated_resources) > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Online/Batch Prediction ${tables.family[attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_not_contains: "Core"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * double(has(attrs.deploy_config[0].dedicated_resources[0].min_replica_count) ? attrs.deploy_config[0].dedicated_resources[0].min_replica_count : 1) * double(has(attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].accelerator_count) ? attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].accelerator_count : 1)"
+    when: "(has(attrs.deploy_config) && size(attrs.deploy_config) > 0 && has(attrs.deploy_config[0].dedicated_resources) && size(attrs.deploy_config[0].dedicated_resources) > 0) && (has(attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].accelerator_type))"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: Online/Batch Prediction ${tables.gpus[attrs.deploy_config[0].dedicated_resources[0].machine_spec[0].accelerator_type]}"
+gaps:
+  - id: machines
+    when: "!(has(attrs.deploy_config) && size(attrs.deploy_config) > 0 && has(attrs.deploy_config[0].dedicated_resources) && size(attrs.deploy_config[0].dedicated_resources) > 0)"
+    reason: >-
+      the code leaves the machine to the model; set dedicated_resources in deploy_config to
+      price it

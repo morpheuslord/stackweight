@@ -1,0 +1,16 @@
+# google_network_security_dns_threat_detector: units of DNS Armor: a machine or node that looks up
+# internet names in an hour is one unit, up to 150 lookups.
+type: google_network_security_dns_threat_detector
+provider: gcp
+references:
+  - https://cloud.google.com/dns/pricing
+components:
+  - id: units
+    unit: unit
+    quantity: "usage.monitored_instances * month_hours"
+    usage_keys: [monitored_instances]
+    filters_checked: 2026-12-29
+    price:
+      service: Network Security
+      filters:
+        description: "Networking Security DNS Armor Advanced Threat Detection"
