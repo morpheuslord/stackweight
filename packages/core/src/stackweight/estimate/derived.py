@@ -16,7 +16,8 @@ except that stored data grows from the figure given.
   ``retention_in_days`` keeps (for ever when 0), on average over month N, compressed to
   :data:`LOG_COMPRESSION_RATIO` of the ingested size. The ratio is an assumption.
 - **Logs are paid for once.** What a Lambda function or a flow log writes goes to one log
-  group: the one its settings name, or ``/aws/lambda/<name>`` for a function. With a figure for
+  group: the one its settings name, or ``/aws/lambda/<name>`` for a function. So does what
+  the containers of a task or a stage of an API write. With a figure for
   what the group ingests, the function or flow log is charged nothing for it. With a figure for
   each that writes there and none for the group, the group stores that much and is charged
   nothing for taking it in; that nothing else writes there is an assumption.
@@ -39,7 +40,8 @@ except that stored data grows from the figure given.
   of the time profile (:attr:`UsageContext.time_profile`): figures from the load follow the
   hour's multiplier, figures given by hand (:attr:`UsageContext.fixed`) stay as given. With
   no ``new_connections_per_s``, the load's requests open one new connection per
-  ``1 / NEW_CONNECTION_RATIO`` requests (keep-alive; an assumption). With no
+  ``1 / NEW_CONNECTION_RATIO`` requests (keep-alive; an assumption), and with no
+  ``active_connections`` each stays open for the idle timeout (:data:`CONNECTION_SECONDS`). With no
   ``rule_evaluations_per_s``, each request is checked against the listener rules the code
   holds beyond the first :data:`FREE_LISTENER_RULES`, which AWS does not bill.
 - **Machines behind a Cloud NAT.** The gateway's hourly price counts the virtual machines that
@@ -62,6 +64,7 @@ Figures that rest on an assumption (log compression, backup size) are returned i
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections.abc import Mapping
@@ -131,6 +134,9 @@ NEW_CONNECTIONS_KEY: Final = "new_connections_per_s"
 LB_REQUESTS_KEY: Final = "requests_per_month"
 NEW_CONNECTION_RATIO: Final = 0.1
 """New connections per request at a load balancer: clients and CDNs keep connections open."""
+ACTIVE_CONNECTIONS_KEY: Final = "active_connections"
+CONNECTION_SECONDS: Final[dict[str, float]] = {"application": 60, "gateway": 350, "network": 350}
+"""How long a connection counts as active: the idle timeout a load balancer starts with."""
 RULES_KEY: Final = "rule_evaluations_per_s"
 FREE_LISTENER_RULES: Final = 10
 """Listener rules a load balancer checks each request against without charge."""
@@ -176,6 +182,11 @@ _DB_CLUSTER: Final = "aws_rds_cluster"
 
 _FUNCTION: Final = "aws_lambda_function"
 _FLOW_LOG: Final = "aws_flow_log"
+_LOG_WRITERS: Final = frozenset(
+    {_FUNCTION, _FLOW_LOG, "aws_ecs_task_definition", "aws_api_gateway_stage"}
+)
+"""What pays for the logs it sends itself, so that its log group does not."""
+_TASK_LOG_GROUP: Final = re.compile(r'"awslogs-group"\s*:\s*"([^"]+)"')
 _GROUP_REFERENCE: Final = re.compile(r"\$\{(aws_cloudwatch_log_group\.[^}]+)\.(?:arn|name|id)\}")
 
 LOG_COMPRESSION_RATIO: Final = 0.15
@@ -289,7 +300,7 @@ class UsageTargets:
             named.setdefault(key, []).append(address)
         groups = {address for address, _ in self.logs}
         for address, resource in graph.resources.items():
-            if resource.type not in (_FUNCTION, _FLOW_LOG) or resource.mode == "data":
+            if resource.type not in _LOG_WRITERS or resource.mode == "data":
                 continue
             wanted = _log_group(resource)
             if wanted is None:
@@ -382,6 +393,16 @@ def _log_group(resource: Resource) -> str | None:
         if given is None or given.value is None:
             given = resource.attributes.get("log_group_name")
         return given.value if given is not None and isinstance(given.value, str) else None
+    if resource.type == "aws_ecs_task_definition":
+        tasks = resource.attributes.get("container_definitions")
+        text = tasks.value if tasks is not None else None
+        found = _TASK_LOG_GROUP.findall(text if isinstance(text, str) else json.dumps(text))
+        return found[0] if len(set(found)) == 1 else None
+    if resource.type == "aws_api_gateway_stage":
+        access = resource.attributes.get("access_log_settings")
+        first = access.value[0] if access is not None and isinstance(access.value, list) else None
+        group = first.get("destination_arn") if isinstance(first, dict) else None
+        return group if isinstance(group, str) else None
     settings = resource.attributes.get("logging_config")
     if settings is not None:
         blocks = settings.value if isinstance(settings.value, list) else [None]
@@ -512,6 +533,11 @@ def _capacity_units(
         if NEW_CONNECTIONS_KEY not in figures and per_s is not None:
             figures[NEW_CONNECTIONS_KEY] = per_s * NEW_CONNECTION_RATIO
             assumed.add((address, NEW_CONNECTIONS_KEY))
+        opened = as_number(figures.get(NEW_CONNECTIONS_KEY))
+        if ACTIVE_CONNECTIONS_KEY not in figures and per_s is not None and opened is not None:
+            kind = str(attribute(resource, "load_balancer_type"))
+            figures[ACTIVE_CONNECTIONS_KEY] = opened * CONNECTION_SECONDS[kind]
+            assumed.add((address, ACTIVE_CONNECTIONS_KEY))
         if RULES_KEY not in figures:
             billed = (as_number(attribute(resource, LISTENER_RULES)) or 0.0) - FREE_LISTENER_RULES
             if billed <= 0 or per_s is not None:
