@@ -20,15 +20,16 @@ PyPI uploads use Trusted Publishing.
 
 ### The Homebrew tap
 
-`brew install morpheuslord/tap/stackweight` reads the public repository `morpheuslord/homebrew-tap`. Everything
-in it is in `packaging/homebrew/tap`, apart from the formula, which the tap takes from each release by itself. Make it
-once, from the folder that holds your clone of this repository:
+`brew install morpheuslord/stackweight-tap/stackweight` reads the public repository
+`morpheuslord/homebrew-stackweight-tap`. Homebrew leaves the `homebrew-` out of the name. Everything in the repository is in
+`packaging/homebrew/tap`, apart from the formula, which the tap takes from each release by itself. Make it once, from the
+folder that holds your clone of this repository:
 
 ```sh
-gh repo create morpheuslord/homebrew-tap --public --clone \
+gh repo create morpheuslord/homebrew-stackweight-tap --public --clone \
   --description "Homebrew tap of Stackweight"
-cp -R stackweight/packaging/homebrew/tap/. homebrew-tap/
-cd homebrew-tap
+cp -R stackweight/packaging/homebrew/tap/. homebrew-stackweight-tap/
+cd homebrew-stackweight-tap
 git add --all
 git commit -S -m "feat: add the tap"
 git push -u origin HEAD
@@ -39,6 +40,9 @@ The tap needs no secret. Its workflow **Update the formula** looks for a release
 build provenance of the release's `stackweight.rb`, installs it on an Apple silicon and an Intel Mac, and commits
 it. GitHub stops scheduled workflows in a public repository after 60 days without a commit. Starting it by hand after a
 release (below) works then too, and **Enable workflow** on its page turns the schedule on again.
+
+A branch rule on the tap may block force pushes and deletions. It must not ask for pull requests or status checks,
+because the workflow commits the formula to `main`. Change the tap's files in `packaging/homebrew/tap` and copy them over.
 
 ## Dependency licences
 
@@ -74,6 +78,9 @@ script's list and to the notices.
    - the commands in `docs/verifying-releases.md` and `docs/index.md`;
    - the line in `ci/gitlab.yml` that installs it. A test compares it.
 
+   For a pre-release, leave the Komodo files and the commands in the docs on the last full release, so that nobody
+   gets a test build by copying them.
+
    Commit everything to `main`.
 2. Wait for CI on that commit to pass. Start the workflow **Test matrices** on it too, and wait
    for it: it runs every named combination, most of which also run with each build.
@@ -96,7 +103,7 @@ script's list and to the notices.
    `docker buildx imagetools inspect ghcr.io/morpheuslord/stackweight-server:X.Y.Z` lists `linux/amd64`
    and `linux/arm64`; do the same for `stackweight-web`.
 6. Bring the release to Homebrew now, or leave it to the tap, which looks every six hours:
-   `gh workflow run update.yml --repo morpheuslord/homebrew-tap`. It takes no pre-releases.
+   `gh workflow run update.yml --repo morpheuslord/homebrew-stackweight-tap`. It takes no pre-releases.
 
 The workflow runs these jobs, and each one waits for the jobs it depends on:
 

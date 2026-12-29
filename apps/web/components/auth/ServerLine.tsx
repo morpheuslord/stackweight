@@ -8,7 +8,7 @@ export function ServerLine() {
   const config = useAuthConfig();
   const state = config.isSuccess ? "ok" : config.isError ? "down" : "wait";
   return (
-    <p className="absolute bottom-6 flex items-center gap-2.5 text-caption text-ink-3">
+    <p className="absolute inset-x-0 bottom-6 flex items-center justify-center gap-2.5 text-caption text-ink-3">
       <span
         aria-hidden
         className={

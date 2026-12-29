@@ -764,7 +764,7 @@ record:
 On a Mac, install it with [Homebrew](https://brew.sh):
 
 ```sh
-brew install morpheuslord/tap/stackweight
+brew install morpheuslord/stackweight-tap/stackweight
 ```
 
 Anywhere, install the Python package (Python 3.12 or later):
@@ -788,7 +788,7 @@ Python and has all the commands:
 make it executable with `chmod +x`, and call it `stackweight`. macOS stops a file that came through a browser;
 [On a Mac](../verifying-releases.md#on-a-mac) has the command for it.
 
-The macOS files and Homebrew work from the first release after 1.0.2. With 1.0.2 and older, use `pip` on a Mac.
+The macOS files and Homebrew start with 1.1.0. For an older version, use `pip` on a Mac.
 
 ### Tab completion
 

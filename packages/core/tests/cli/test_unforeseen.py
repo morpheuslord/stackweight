@@ -55,3 +55,18 @@ def test_parse_names_a_file_with_values_that_is_not_used(tmp_path: Path) -> None
     result = CliRunner().invoke(app, [*given, "--out", str(tmp_path / "out.json")])
     assert result.exit_code == 0
     assert "values in variable file prod.json is used: expected an object" in result.stderr
+
+
+def test_scan_names_a_file_with_values_that_is_not_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "main.tf").write_text('variable "a" {}\nresource "aws_sqs_queue" "q" {}\n')
+    (tmp_path / "bad.tfvars.json").write_text("{")
+    (tmp_path / "good.tfvars").write_text('a = "x"\n')
+    monkeypatch.chdir(tmp_path)
+    assert CliRunner().invoke(app, ["init", "--name", "Shop"]).exit_code == 0
+    good = CliRunner().invoke(app, ["scan", "--offline", "-f", "good.tfvars"])
+    assert "warning" not in good.stderr
+    result = CliRunner().invoke(app, ["scan", "--offline", "-f", "bad.tfvars.json", "--json"])
+    assert result.exit_code == 0
+    assert result.stderr.count("values in variable file bad.tfvars.json is used") == 1

@@ -9,11 +9,20 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.1.0.dev1] - 2026-12-29
+
+A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
+Homebrew starts with 1.1.0.
+
+Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
+it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs nothing but the new version. See
+[From 1.0.2 to 1.1.0](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-110).
+
 ### Added
 
 - macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
   others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
-- `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
+- `brew install morpheuslord/stackweight-tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
 - A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
   or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
   the new command `stackweight ci`, which finds out by itself what the build is for.
@@ -21,8 +30,9 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
-- [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
-  deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
+- An early version of [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), for
+  AWS and on the command line only. It is an optional step after a deployment, and nothing else in Stackweight uses it or
+  needs access to an account: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
   code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
   listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
   cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
@@ -54,7 +64,7 @@ came before it are summed up in its entry.
 - A file with values (`--var-file`) goes only to the code that it is for, in every format: a parameter file for
   Azure is no longer a mistake to Terraform, nor a Helm values file one to CloudFormation. One that is for nothing
   in the project is named in a warning, and so is one that no reader can read, once and with what was expected.
-  `stackweight parse` prints these warnings.
+  `stackweight parse`, `scan` and `push` print these warnings.
 - An error that a command did not expect ends in one line that says what was being read, not in a page of
   traceback. `stackweight --traceback` or `STACKWEIGHT_TRACEBACK=1` shows the traceback for a bug report.
 - Objects or lists nested thousands deep in a variable file, or in Terraform's list of modules, stopped a scan.
@@ -65,6 +75,8 @@ came before it are summed up in its entry.
   it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
   already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
   peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
+- The line with the version under the sign-in form started in the middle of the page. It is centred now, and a long
+  version no longer makes the page scroll sideways on a phone.
 
 ## [1.0.2] - 2026-12-28
 
