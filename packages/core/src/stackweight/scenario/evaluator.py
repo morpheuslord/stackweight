@@ -16,7 +16,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -66,7 +66,7 @@ from stackweight.pricing.missing import MissingPrices, missing_prices
 from stackweight.pricing.source import PriceSource
 from stackweight.progress import ProgressCallback, ProgressStage, StageReporter
 from stackweight.scenario.apply import apply_scenario
-from stackweight.scenario.costing import RunCosting
+from stackweight.scenario.costing import RunCosting, with_requests
 from stackweight.scenario.model import Scenario, ScenarioError
 from stackweight.timeline.at_rest import scales_of
 from stackweight.timeline.nodes import with_nodes
@@ -334,7 +334,7 @@ class Evaluator:
                 with_saturation=with_saturation,
                 on_step=step,
             )
-        context = usage_context(scenario, definitions, graph, usage)
+        context = self._context(scenario, definitions, graph, excluded, usage)
         memo = PricingMemo()  # for this evaluation only: its graph and prices do not change
         estimate = self._estimate.estimate(
             graph,
@@ -458,7 +458,7 @@ class Evaluator:
             load.routing.flows if load is not None else (),
             excluded,
             memo=memo_for(graph) if memo_for is not None else None,
-            context=usage_context(scenario, definitions, graph, usage),
+            context=self._context(scenario, definitions, graph, excluded, usage),
             offers=False,
         )
         runtime = definitions.doc.runtime if definitions is not None else ()
@@ -629,7 +629,7 @@ class Evaluator:
                     if entry.ready_after is not None
                     for address in resolve_target(entry.target, graph.resources)
                 }
-                model = with_nodes(model, fitter, base, highest, starts)
+                model = with_nodes(model, fitter, base, highest, starts, context.steady)
             return play_profile(
                 profile,
                 model,
@@ -640,6 +640,23 @@ class Evaluator:
             )
         except ProfileError as exc:
             raise ScenarioError(str(exc)) from exc
+
+    def _context(
+        self,
+        scenario: Scenario,
+        definitions: CompiledDefinitions | None,
+        graph: StackGraph,
+        excluded: frozenset[str],
+        by_hand: UsageMap | None,
+    ) -> UsageContext:
+        """Return the settings for derived usage, with what of the load is always there."""
+        context = usage_context(scenario, definitions, graph, by_hand)
+        if definitions is None:
+            return context
+        inputs = scenario.load_inputs
+        calm = self._load.steady_usage(graph, definitions, inputs, excluded)
+        rates = self._load.action_rates(definitions, inputs)
+        return replace(with_requests(context, rates), steady=calm)
 
     def _sweep(
         self,
@@ -667,9 +684,11 @@ class Evaluator:
 
         def at(scale: float) -> tuple[Decimal | None, dict[str, float], int]:
             scaled = inputs.model_copy(update={"scale": inputs.scale * scale})
-            peaks, usage, flows = basis.at(self._load.action_rates(definitions, scaled))
+            rates = self._load.action_rates(definitions, scaled)
+            peaks, usage, flows = basis.at(rates)
             usage = with_definition_usage(usage, definitions, graph)
-            peaks |= clusters.peaks(usage, peak, peaks)
+            calm = self._load.steady_usage(graph, definitions, scaled, excluded)
+            peaks |= clusters.peaks(usage, peak, peaks, calm)
             total, unpriced = self._estimate.total(
                 graph,
                 merge_usage(usage, by_hand),
@@ -677,7 +696,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo,
-                context,
+                replace(with_requests(context, rates), steady=calm),
             )
             return total, peaks, unpriced
 

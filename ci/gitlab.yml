@@ -1,0 +1,17 @@
+# Stackweight for GitLab CI/CD. Take it in with "include: remote:", at the tag of a release:
+# https://morpheuslord.github.io/stackweight/getting-started/pull-requests/#gitlab
+#
+# On a merge request it comments on what the change does to cost and load, and fails over your
+# limits or when a resource misses a tag. On the default branch it records the scan.
+#
+# Variables: STACKWEIGHT_AGENT_URL (the server), STACKWEIGHT_AGENT_KEY and
+# STACKWEIGHT_COMMENT_TOKEN (masked, in the project's settings), STACKWEIGHT_FAIL_IF and
+# STACKWEIGHT_REQUIRE_TAGS (limits and tags, with ; between them).
+stackweight:
+  image: python:3.13-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - python -m pip install --quiet --root-user-action ignore "stackweight==1.0.2"
+    - stackweight ci

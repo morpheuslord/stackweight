@@ -191,12 +191,11 @@ stackweight evaluate infra --prices aws.jsonl.gz --definitions load.yaml
 
 ```text
 Scenario: baseline
-Total: 315.53 USD per month
-Range: 287.99 to 361.42 USD per month
-Coverage: 93% of resources (1 priced, 3 with assumptions, 3 free, 0 not priced, 0 excluded)
-Not in the total: 2 charges have no price, on resources that are priced otherwise
+Total: 323.68 USD per month
+Range: 293.70 to 373.65 USD per month
+Coverage: 96% of resources (1 priced, 3 with assumptions, 1 of them only in part, 3 free, 0 not priced, 0 excluded)
+Not in the total: 1 charge has no price, on resources that are priced otherwise
 Not priced:
-  aws_lb.web (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set for aws_lb.web
   aws_lb.web (aws.public_ipv4): unknown_input: the code does not say its subnets
 
 Bottlenecks (5 of 5, the first to be full on top):
@@ -208,19 +207,18 @@ RANK  RESOURCE              DIMENSION     PEAK USE  SATURATION SCALE
 ```
 
 Your prices may be newer, so your total can differ. The 30 KB of each page are in it, as 83 USD of data
-out: an [estimate](estimate.md) without a load has 232.74 USD for the same stack.
+out: an [estimate](estimate.md) without a load has 232.86 USD for the same stack.
 
-Two parts are not in it, and `Not priced:` names them. AWS charges for the load balancer's public
-addresses, one for each subnet, and this short example has no subnets. It also charges for the connections
-the load balancer holds open, which nothing in the file says. Add those, and the total is 323.68 USD:
+One part is not in it, and `Not priced:` names it. AWS charges for the load balancer's public
+addresses, one for each subnet, and this short example has no subnets. What nothing in the file says is
+assumed: each connection to the load balancer stays open for its idle timeout. Give your own figure
+when you know it:
 
 ```yaml
 usage:
   - target: aws_lb.web
-    figures: {active_connections: 500, rule_evaluations_per_s: 0}
+    figures: {active_connections: 500}
 ```
-
-The name of the figure to give is in the line under `Not priced:`.
 
 `SATURATION SCALE` is a multiple of today's users, with the peak in it: 5.33 is the 16 of
 `HOLDS UNTIL` divided by the peak factor of 3.
@@ -825,11 +823,14 @@ The output starts with the cost summary that `estimate` prints, then the load re
 warning: the aws price file has no prices of AWSDataTransfer, so 7 charges are not in the total; add --service AWSDataTransfer to stackweight prices fetch aws
 warning: the aws price file has no prices of AWSSecretsManager, so 1 charge is not in the total; add --service AWSSecretsManager to stackweight prices fetch aws
 Scenario: baseline
-Total: 338.10 USD per month
-Range: 326.43 to 357.56 USD per month
-Coverage: 93% of resources (6 priced, 4 with assumptions, 26 free, 1 not priced, 0 excluded)
+Total: 338.60 USD per month
+Range: 326.78 to 358.32 USD per month
+  of which worked out: $0.50, between $0.00 and $10.04
+Coverage: 95% of resources (6 priced, 5 with assumptions, 4 of them only in part, 26 free, 0 not priced, 0 excluded)
 Not in the total: 11 charges have no price, on resources that are priced otherwise
 Could save 8.00 USD per month: CloudFront Pro flat-rate plan for aws_cloudfront_distribution.media (15.00 instead of 23.00; not in the total)
+Worked out, as nobody gave the figure:
+  ...
 Not priced:
   ...
 
@@ -938,7 +939,7 @@ aws_instance.api      bandwidth     0.2%   0.6%         469x
 ...
 ```
 
-`stackweight evaluate` with the same file says that it costs 563.53 USD a month instead of 315.53.
+`stackweight evaluate` with the same file says that it costs 579.84 USD a month instead of 323.68.
 
 A scenario can have these fields. All are optional:
 

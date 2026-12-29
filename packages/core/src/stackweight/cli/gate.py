@@ -36,7 +36,7 @@ __all__ = [
 ]
 
 EXIT_LIMIT: Final = 5
-"""Exit code when a ``--fail-if`` limit is passed. Everything else went well."""
+"""Exit code when a ``--fail-if`` limit is passed or a ``--require-tag`` tag is missing."""
 
 type Metric = Literal["cost", "users"]
 
@@ -210,17 +210,22 @@ def figures_of(change: Change) -> Figures:
     )
 
 
-def end_if_broken(gates: Sequence[Gate], figures: Figures) -> None:
+def end_if_broken(gates: Sequence[Gate], figures: Figures, *, already: bool = False) -> None:
     """Print the limits that are not kept and end with :data:`EXIT_LIMIT`; do nothing otherwise.
 
+    Args:
+        gates: The limits.
+        figures: What they are held against.
+        already: Something else is not right, so end in any case.
+
     Raises:
-        typer.Exit: A limit is not kept.
+        typer.Exit: A limit is not kept, or ``already`` is set.
     """
     lines = broken(gates, figures)
     if gates and figures.unpriced and any(g.metric == "cost" for g in gates):
         missing = ", ".join(figures.unpriced[:5]) + (" ..." if len(figures.unpriced) > 5 else "")
         typer.echo(f"note: the cost leaves out what has no price: {missing}", err=True)
-    if not lines:
+    if not lines and not already:
         return
     for line in lines:
         typer.echo(f"limit passed: {line}", err=True)

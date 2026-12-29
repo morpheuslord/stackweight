@@ -140,7 +140,7 @@ describe("pull requests on the agent page", () => {
     expect(place).toHaveTextContent("pull-requests: write");
     await user.click(within(place).getByRole("tab", { name: "GitLab" }));
     expect(place).toHaveTextContent("STACKWEIGHT_COMMENT_TOKEN");
-    expect(place).toHaveTextContent("merge_request_event");
+    expect(place).toHaveTextContent("STACKWEIGHT_REQUIRE_TAGS");
     expect(await serious(container)).toEqual([]);
   });
 });

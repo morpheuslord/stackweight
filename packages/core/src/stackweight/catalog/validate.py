@@ -9,7 +9,7 @@ from typing import Final
 
 from stackweight.catalog.content import CatalogContent, CatalogIssue, Located
 from stackweight.catalog.filters import cached_expression, filter_problem, template_sources
-from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent
+from stackweight.catalog.schema import PROVIDER_PREFIXES, CostComponent, UsageAssumption
 from stackweight.expr import ExpressionError
 from stackweight.kubernetes.describe import WORKLOAD_TYPES
 from stackweight.kubernetes.replicas import SCALING_KEYS
@@ -41,6 +41,23 @@ SWAP_ROOTS: Final = frozenset({"attrs", "tables", "priced_on"})
 """Names a swap's ``when`` may read."""
 LINK_ROOTS: Final = frozenset({"attrs"})
 """Names a link rule's ``value`` may read."""
+USAGE_ASSUMPTION_ROOTS: Final = frozenset({"attrs", "region", "usage", "month_hours", "stack"})
+"""Names a rule that works out a usage figure may read."""
+STACK_FACTS: Final = frozenset(
+    {"resources", "types", "vcpus", "requests_per_month", "bytes_out_per_month"}
+)
+"""What such a rule may read of ``stack``."""
+LINKED_KEYS: Final = frozenset(
+    {
+        "delivered_log_bytes_per_month",
+        "delivered_log_objects_per_month",
+        "sent_log_bytes_per_month",
+    }
+)
+"""What a resource writes to a bucket or a log group, which no charge of its own reads.
+
+The estimate adds it up at the other end (``estimate/usage_links``).
+"""
 EXPANSION_ROOTS: Final = frozenset({"attrs", "region", "zone"})
 """Names an expansion rule's ``when`` may read."""
 
@@ -345,6 +362,11 @@ def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
         a = assumption.item
         issues += _type_issue(assumption, a.type)
         once(assumption.path, ("assumption", a.type), f"assumption for {a.type}")
+    for worked in content.usage_assumptions:
+        issues += _check_usage_assumption(worked)
+        for type_name in worked.item.types:
+            label = f"usage assumption {type_name} {worked.item.usage_key}"
+            once(worked.path, ("worked", type_name, worked.item.usage_key, worked.item.when), label)
     for free in content.free:
         for type_name in free.item.types:
             issues += _type_issue(free, type_name)
@@ -354,11 +376,44 @@ def _check_rules(content: CatalogContent) -> list[CatalogIssue]:
     return issues
 
 
+def _check_usage_assumption(located: Located[UsageAssumption]) -> list[CatalogIssue]:
+    rule = located.item
+    where = f"usage assumption {rule.types[0]} {rule.usage_key}"
+    issues = [i for type_name in rule.types for i in _type_issue(located, type_name)]
+    for part, source in (("value", rule.value), ("when", rule.when)):
+        if source is None:
+            continue
+        found = list(_cel(located.path, f"{where} {part}", source, USAGE_ASSUMPTION_ROOTS))
+        issues += found
+        if found:
+            continue
+        for path in sorted(cached_expression(source).references):
+            root, _, name = path.partition(".")
+            if root == "stack" and name.split(".")[0] not in STACK_FACTS:
+                message = f"{where} {part} reads {path}, which no stack has"
+                issues.append(CatalogIssue(located.path, message))
+    return issues
+
+
+def _figures_read(rule: UsageAssumption) -> Iterator[str]:
+    """Yield the usage figures a rule works its own out from."""
+    for source in (rule.value, rule.when or "true"):
+        try:
+            paths = cached_expression(source).references
+        except ExpressionError:
+            continue  # reported with the rule
+        for path in paths:
+            root, _, name = path.partition(".")
+            if root == "usage" and name:
+                yield name.split(".")[0]
+
+
 def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
-    """Every usage key a type reads needs a mapping for that type or a manual entry."""
+    """Every usage key a type reads needs a mapping or rule for that type or a manual entry."""
     issues: list[CatalogIssue] = []
     manual = {m.item.key for m in content.manual_keys}
     mapped = {(m.item.type, m.item.usage_key) for m in content.usage_maps}
+    mapped |= {(t, a.item.usage_key) for a in content.usage_assumptions for t in a.item.types}
     read: set[tuple[str, str]] = set()
     for located in content.cost_models:
         for component in located.item.components:
@@ -382,6 +437,17 @@ def _check_usage_keys(content: CatalogContent) -> list[CatalogIssue]:
                     issues.append(CatalogIssue(hidden.path, msg))
     read |= {(t, key) for t in WORKLOAD_TYPES for key in SCALING_KEYS}
     read |= {(t, "cpu_ms_per_s") for t in BURSTABLE_TYPES}
+    for worked in content.usage_assumptions:
+        read |= {(t, key) for t in worked.item.types for key in _figures_read(worked.item)}
+    for worked in content.usage_assumptions:
+        for type_name in worked.item.types:
+            key = worked.item.usage_key
+            if key not in LINKED_KEYS and (type_name, key) not in read:
+                msg = (
+                    f"usage assumption for {type_name} fills {worked.item.usage_key}, "
+                    "which nothing reads"
+                )
+                issues.append(CatalogIssue(worked.path, msg))
     for mapping in content.usage_maps:
         m = mapping.item
         if (m.type, m.usage_key) not in read:

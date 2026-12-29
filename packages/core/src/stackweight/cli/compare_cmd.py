@@ -5,7 +5,7 @@ same price files unless the later side has its own, so the difference is what th
 The Markdown is short enough for a comment on a pull request.
 
 Exit codes: 0 on success, 1 when an input cannot be used, 2 for a usage error, 5 when a
-``--fail-if`` limit is passed.
+``--fail-if`` limit is passed or the later version misses a tag of ``--require-tag``.
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ from stackweight.cli.stack_inputs import (
     load_system,
     write_output,
 )
+from stackweight.cli.tag_rules import RequireTag, parse_tag_rules, tell_untagged
 from stackweight.errors import StackweightError
 from stackweight.history.explain import explain
 from stackweight.history.markdown import change_markdown, headline
@@ -200,6 +201,7 @@ def compare_cmd(
     also_after: AlsoAfter = None,
     copy: CopyNames = None,
     fail_if: FailIf = None,
+    require_tag: RequireTag = None,
     quiet: Quiet = False,
 ) -> None:
     """Show what changed between two versions of a system, and why its cost and load moved."""
@@ -211,7 +213,7 @@ def compare_cmd(
     flags_given = bool(var_file or var or extra_var or cluster) or workspace != "default"
     flags_given = flags_given or any(environments)
     try:
-        gates = parse_gates(fail_if)
+        gates, tags = parse_gates(fail_if), parse_tag_rules(require_tag)
         shipped = load_catalog(catalog)
         library = read_benchmarks(benchmarks)
         looked_at = read_scenario(scenario, None)
@@ -257,7 +259,7 @@ def compare_cmd(
     for missing in change.missing_prices:
         typer.echo(f"warning: {missing.said}", err=True)
     write_output(_render(change, output_format, title), out, headline(change))
-    end_if_broken(gates, figures_of(change))
+    end_if_broken(gates, figures_of(change), already=tell_untagged(tags, stacks[1]))
 
 
 def _render(change: Change, output_format: CompareFormat, title: str) -> str:

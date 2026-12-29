@@ -261,7 +261,7 @@ def _small(other: Path, names: Mapping[str, str]) -> Twin:
         other,
         fixtures.parity_snapshot,
         names,
-        Decimal("371.03"),
+        Decimal("371.49"),
         SMALL_USAGE,
     )
 
@@ -272,7 +272,7 @@ def _realistic(other: Path, names: Mapping[str, str]) -> Twin:
         other,
         fixtures.realistic_snapshot,
         names,
-        Decimal("1255.47"),
+        Decimal("1255.93"),
         REALISTIC_USAGE,
     )
 

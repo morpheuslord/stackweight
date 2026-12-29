@@ -98,6 +98,7 @@ manual_usage_keys.yaml        usage figures entered by hand
     free.yaml                 types with no charge of their own
     edges.yaml                network relationships declared through attributes
     usage_map.yaml            load dimensions turned into usage figures
+    usage_assumptions.yaml    usage figures worked out from the stack when nobody gave them (optional)
     links.yaml                attributes a resource takes from another one (optional)
     tables.yaml               lookup tables shared by the provider's rules (optional)
     assumptions.yaml          assumed values for data sources (optional)
@@ -339,6 +340,55 @@ A mapping whose dimension the load engine does not produce, such as `queries_per
 the usage key to manual input. A resource that data passes through as a `via` (a NAT
 gateway) also gets `bytes_processed_per_month` from those flows, unless a mapping already
 fills that key.
+
+### Figures nobody gave
+
+Some charges depend on a figure that no load brings and people seldom know: how many changes AWS
+Config records, how many bytes a flow log writes. `usage_assumptions.yaml` says how to work them
+out from the stack, so that the charge has a price with a range and a reason instead of a gap:
+
+```yaml
+- types: [aws_config_configuration_recorder]
+  usage_key: configuration_items_per_month
+  value: "stack.resources * 6.0"
+  range: [0.3, 3]
+  reason: "Assumed: each resource of the stack is recorded six times a month, for deployments and daily changes"
+  reference: https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html
+```
+
+| Field | Meaning |
+| --- | --- |
+| `types` | The resource types it fills the figure for |
+| `usage_key` | The figure; a charge of the type, or another rule, must read it |
+| `value` | The monthly figure, an expression |
+| `range` | The lowest and highest figure to expect, as multiples of the value |
+| `when` | Optional condition; the rule applies when it is true |
+| `reason` | Where the figure comes from, shown to people. Start it with "Assumed:" when a number in it is not the provider's |
+| `reference` | The page that says what is counted |
+
+Expressions read `attrs`, `region`, `month_hours`, `usage` (the figures of the same resource known
+so far) and `stack`:
+
+| Name | Value |
+| --- | --- |
+| `stack.resources` | Resources in the code of the same provider, instances counted |
+| `stack.types['aws_s3_bucket']` | How many of them have that type, 0 when none |
+| `stack.vcpus` | vCPUs of its virtual machines and node groups; two for a size with no published figure |
+| `stack.requests_per_month` | Requests the load brings; not there without a load, so test it with `has()` |
+| `stack.bytes_out_per_month` | Bytes the load sends out of the stack; not there without a load |
+
+- A figure from the load, the load definitions or the usage file always wins.
+- Rules of a type are tried in the order of the file, and the first that gives a figure is used.
+- Rules run again until nothing new is found, so one may use the figure of another. Its low and
+  high end start from the other's low and high, so doubts add up. A rule that tests for a figure
+  with `has(usage.…)` waits until no other rule can still give it.
+- A rule that reads something the resource or the stack does not have gives nothing, and the
+  figure is asked for as before. So does a value below 0 or one that is no number.
+- What follows from the links between resources is worked out by Stackweight itself: logs go to
+  their log group or bucket, and stay there for its retention.
+
+A usage key with a rule needs no entry in `manual_usage_keys.yaml`, but one still helps: its
+description is what people see when they enter their own figure.
 
 ## Provider defaults
 

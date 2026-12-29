@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from decimal import Decimal
@@ -32,8 +33,9 @@ from stackweight.timeline.play import CapacityCost, hourly_shape
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.result import CostSeries
 from stackweight.timeline.simulate import Run
+from stackweight.units import SECONDS_PER_MONTH
 
-__all__ = ["RunCosting"]
+__all__ = ["RunCosting", "with_requests"]
 
 _TARGET = 0.8
 
@@ -113,7 +115,7 @@ class RunCosting:
             routed.flows,
             self._excluded,
             memo=memo,
-            context=context,
+            context=with_requests(context, averages.rates),
         )
 
     def _total(self, estimate: Estimate, averages: Averages) -> Decimal:
@@ -126,7 +128,7 @@ class RunCosting:
         """Return the cost over the profile, or None when nothing that costs money has a price."""
         averages = averages_of(model, run, self._graph)
         shape = hourly_shape(curve)
-        context = replace(self._context, time_profile=shape) if shape else self._context
+        context = replace(self._context, time_profile=shape, steady={}) if shape else self._context
         estimate = self._estimate(averages, context)
         items = estimate.line_items
         if not any(i.monthly_usd for i in items) and (
@@ -174,3 +176,10 @@ class RunCosting:
             asked.append(util.model_copy(update={"demand": demand, "util_peak": times * _TARGET}))
         found = self._suggest(address, asked, _TARGET).suggested
         return (found.instance_class, found.delta_usd) if found is not None else None
+
+
+def with_requests(context: UsageContext, rates: Mapping[str, float]) -> UsageContext:
+    """Return the context with the requests a month that the actions' average rates come to."""
+    if not rates:
+        return context
+    return replace(context, requests_per_month=math.fsum(rates.values()) * SECONDS_PER_MONTH)

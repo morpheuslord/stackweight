@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from textwrap import dedent
 
 import pytest
 from support.fixture_snapshot import PHOTO_SHOP
-from support.history import assert_adds_up, shop_evaluator, version
+from support.history import GIVEN_ONLY, assert_adds_up, shop_evaluator, version
 
 from stackweight.catalog.loader import Catalog
 from stackweight.graph.build import StackGraph, build_graph
@@ -26,6 +26,7 @@ from stackweight.history.system import (
     live_stack,
     short_names,
     suggest_copies,
+    with_roots,
 )
 from stackweight.kubernetes.pools import Cluster, find_clusters
 from stackweight.models.parsed_stack import ParsedStack
@@ -479,7 +480,7 @@ def test_marking_a_deployment_as_a_copy_takes_it_out_of_the_price(tmp_path: Path
     nat = '\nresource "aws_eip" "nat" { domain = "vpc" }\n'
     stack = parse(tmp_path, {"envs/prod/main.tf": BASE, "envs/staging/main.tf": BASE + nat})
     marked = arrange(stack, SystemSettings(roles={"staging": "copy"}))
-    change = explain(version(stack), version(marked))
+    change = explain(version(stack, scenario=GIVEN_ONLY), version(marked, scenario=GIVEN_ONLY))
     assert_adds_up(change)
     assert {s.kind for s in change.steps} == {"remove"}
 
@@ -491,7 +492,7 @@ def test_a_second_deployment_only_adds(tmp_path: Path) -> None:
     """A second root puts a prefix on every address; nothing that was there was edited."""
     alone = parse(tmp_path / "a", {"infra/main.tf": BASE})
     together = parse(tmp_path / "b", {"infra/main.tf": BASE, "photos/main.tf": PHOTOS})
-    change = explain(version(alone), version(together))
+    change = explain(version(alone, scenario=GIVEN_ONLY), version(together, scenario=GIVEN_ONLY))
     assert_adds_up(change)
     assert change.match.only_before == 0
     moved = [r for r in change.resources if r.status == "same"]
@@ -654,3 +655,24 @@ def test_another_deployment_that_comes_first_is_not_taken_for_the_one_before(
         "added",
         "same",
     ]
+
+
+@pytest.mark.parametrize("kind", [PurePosixPath, PureWindowsPath])
+def test_each_template_has_its_resources_on_every_system(
+    tmp_path: Path, kind: type[PurePosixPath] | type[PureWindowsPath]
+) -> None:
+    template = """\
+        Resources:
+          Data:
+            Type: AWS::EC2::Volume
+            Properties: {Size: 100, AvailabilityZone: ap-south-1a}
+    """
+    names = ("stacks/a/one.yaml", "stacks/b/two.yaml")
+    for name in names:
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).write_text(dedent(template), encoding="utf-8")
+    stack = parse_stack(tmp_path, ParseOptions())
+    # The roots as pathlib gives them on Linux and macOS, and on Windows.
+    found = with_roots(stack, {"cloudformation": [kind(n) for n in names]}, SystemSettings())
+    assert sorted(d.root for d in found.deployments) == list(names)
+    assert {r.deployment for r in found.resources} == {d.name for d in found.deployments}

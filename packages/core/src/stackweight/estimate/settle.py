@@ -19,7 +19,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from decimal import Decimal
 
 from stackweight.estimate.account import (
@@ -30,11 +30,19 @@ from stackweight.estimate.account import (
     Allowances,
 )
 from stackweight.estimate.adjustments import DisplayCurrency, PricingAdjustments, multiplier
-from stackweight.estimate.components import PricedComponent
+from stackweight.estimate.components import PricedComponent, with_item
 from stackweight.estimate.model import DisplayTotal, LineItem
+from stackweight.pricing.errors import TierError
+from stackweight.pricing.matcher import tiered_cost
 from stackweight.providers import provider_label
 
-__all__ = ["cost_range", "credit_components", "discount_components", "display_total"]
+__all__ = [
+    "cost_range",
+    "credit_components",
+    "discount_components",
+    "display_total",
+    "total_without",
+]
 
 _HUNDRED = Decimal(100)
 DISCOUNT_ID = "adjustment:discount"
@@ -118,21 +126,59 @@ def cost_range(
     Returns:
         ``(low, high)``, or ``None`` when a scaled quantity runs past a price's last tier.
     """
+    account = _unsettled(components, allowances, plan_credits)
+    low = _total_at(account, multiplier(adjustments.range_low), adjustments)
+    high = _total_at(account, multiplier(adjustments.range_high), adjustments)
+    return (low, high) if low is not None and high is not None else None
+
+
+def total_without(
+    left_out: Container[int],
+    components: Sequence[PricedComponent],
+    adjustments: PricingAdjustments,
+    allowances: Allowances = (),
+    plan_credits: Sequence[AccountCredit] = (),
+) -> Decimal | None:
+    """Return the monthly total without the components at the indexes in ``left_out``."""
+    try:
+        kept = [_alone(pc) for index, pc in enumerate(components) if index not in left_out]
+    except TierError:
+        return None
+    account = _unsettled(kept, allowances, plan_credits)
+    return _total_at(account, Decimal(1), adjustments)
+
+
+def _alone(priced: PricedComponent) -> PricedComponent:
+    """Return a line item that shares volume tiers with others at what it costs by itself."""
+    item = priced.item
+    if item.tier_pool is None or item.quantity is None:
+        return priced
+    return with_item(priced, {"monthly_usd": tiered_cost(item.quantity, priced.tiers)})
+
+
+def _unsettled(
+    components: Iterable[PricedComponent],
+    allowances: Allowances,
+    plan_credits: Sequence[AccountCredit],
+) -> AccountPricing:
+    """Return what the account pays for, before allowances, credits and discounts."""
     recomputed = {DISCOUNT_ID, CREDIT_ID, FREE_ALLOWANCE_ID, ACCOUNT_CREDIT_ID}
     kept = [pc for pc in components if pc.item.component_id not in recomputed]
-    account = AccountPricing(kept, allowances, plan_credits)
-    ends: list[Decimal] = []
-    for factor in (adjustments.range_low, adjustments.range_high):
-        scaled = account.provider_totals(multiplier(factor), adjustments.free_allowances)
-        if scaled is None:
-            return None
-        total = sum(scaled.values(), Decimal(0))
-        for provider, amount in scaled.items():
-            off = amount * adjustments.discount_pct.get(provider, Decimal(0)) / _HUNDRED
-            left = max(amount - off, Decimal(0))
-            total -= off + min(adjustments.credits_usd.get(provider, Decimal(0)), left)
-        ends.append(total)
-    return ends[0], ends[1]
+    return AccountPricing(kept, allowances, plan_credits)
+
+
+def _total_at(
+    account: AccountPricing, factor: Decimal, adjustments: PricingAdjustments
+) -> Decimal | None:
+    scaled = account.provider_totals(factor, adjustments.free_allowances)
+    if scaled is None:
+        return None
+    total = sum(scaled.values(), Decimal(0))
+    for provider, amount in scaled.items():
+        off = amount * adjustments.discount_pct.get(provider, Decimal(0)) / _HUNDRED
+        left = max(amount - off, Decimal(0))
+        total -= off + min(adjustments.credits_usd.get(provider, Decimal(0)), left)
+    return total
 
 
 def display_total(

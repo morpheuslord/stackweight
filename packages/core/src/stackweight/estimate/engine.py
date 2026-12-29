@@ -5,8 +5,10 @@ and no line items; a derived node whose cost is carried by its parent is ``free`
 with no cost model is ``free`` when the catalog lists it as free and ``unpriced``
 (``no_cost_model``) otherwise. Every other resource has each cost component priced by
 :func:`~stackweight.estimate.components.price_component`. A resource is ``unpriced`` when any
-component is, ``priced_with_assumptions`` when a priced component read an assumed input, and
-``priced`` otherwise. Data sources are not resources that cost money and are left out.
+component is and none costs anything, ``priced_with_assumptions`` when a priced component read
+an assumed input, and ``priced`` otherwise. One with a charge that has a price and another that
+has none counts as priced in part (:attr:`~stackweight.estimate.model.Coverage.partly_priced`).
+Data sources are not resources that cost money and are left out.
 
 Hidden-cost rules (:mod:`stackweight.estimate.hidden`) then add their line items. They do
 not change resource states: a resource's state describes its own cost model. Plan fees
@@ -43,7 +45,12 @@ from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.alternatives import alternatives
 from stackweight.estimate.automatic import automatic_discounts
 from stackweight.estimate.commitments import commitment_components
-from stackweight.estimate.components import ComponentRequest, Outcomes, PricedComponent
+from stackweight.estimate.components import (
+    ComponentRequest,
+    Outcomes,
+    PricedComponent,
+    with_item,
+)
 from stackweight.estimate.coverage import compute_coverage, compute_totals
 from stackweight.estimate.derived import CREDITS_KEY, UsageContext, derive_usage, node_credits
 from stackweight.estimate.hidden import hidden_components, resource_hidden_components
@@ -66,14 +73,19 @@ from stackweight.estimate.model import (
     ResourceState,
     UnpricedReason,
     UsageMap,
+    WorkedOutCost,
+    WorkedOutTotal,
 )
 from stackweight.estimate.settle import (
     cost_range,
     credit_components,
     discount_components,
     display_total,
+    total_without,
 )
 from stackweight.estimate.storage_growth import grown_disks
+from stackweight.estimate.usage_links import usage_links
+from stackweight.estimate.worked_out import Finding, StackFacts, work_out
 from stackweight.expr import ExpressionError
 from stackweight.graph.outside import DECLARED_PRICE, OUTSIDE_TYPE
 from stackweight.kubernetes.fitting import NODE_FEES, FitGraph, Fitted, Fitter, with_costs
@@ -101,12 +113,35 @@ class _Bill:
     assumed: dict[str, frozenset[str]]
     states: dict[str, ResourceState]
     reasons: dict[str, str]
+    partly: list[str]
+    """Resources of which one charge has a price and another has none."""
     allowances: Allowances
     plan_credits: list[AccountCredit]
     graph: EstimateGraph
     """The stack with its pods fitted onto nodes."""
     fitter: Fitter | None
     fitted: Fitted | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Figures:
+    """The usage a bill is worked out from.
+
+    Attributes:
+        given: What the load and the person gave.
+        usage: What is priced, at each of :data:`~stackweight.estimate.worked_out.ENDS`.
+        assumed: The usage keys that rest on an assumption, by address.
+        found: The figures that were worked out.
+    """
+
+    given: UsageMap
+    usage: Mapping[str, UsageMap]
+    assumed: dict[str, frozenset[str]]
+    found: Mapping[tuple[str, str], Finding]
+
+    def at(self, end: str) -> tuple[UsageMap, UsageMap, dict[str, frozenset[str]]]:
+        """Return the figures given, those to price at ``end``, and the assumed ones."""
+        return self.given, dict(self.usage[end]), dict(self.assumed)
 
 
 class EstimateEngine:
@@ -157,9 +192,20 @@ class EstimateEngine:
         """
         context = replace(context or UsageContext(), month_hours=adjustments.month_hours)
         memo = memo if memo is not None else PricingMemo()
-        bill = self._bill(graph, usage, adjustments, flows, excluded, on_resource, memo, context)
-        components, usage, assumed = bill.components, bill.usage, bill.assumed
-        graph = bill.graph
+        figures = self._figures(graph, usage, adjustments, flows, excluded, memo, context)
+
+        def bill_at(end: str, report: Callable[[int, int], None] | None = None) -> _Bill:
+            return self._bill(
+                graph, figures.at(end), adjustments, flows, excluded, report, memo, context
+            )
+
+        bill = bill_at("mid", on_resource)
+        components, worked_out = bill.components, None
+        if figures.found:
+            components, worked_out = _with_ends(
+                bill, bill_at("low"), bill_at("high"), figures.found, adjustments
+            )
+        usage, assumed, graph = bill.usage, bill.assumed, bill.graph
         line_items = [pc.item for pc in components]
 
         def reprice(resource: Resource) -> list[LineItem]:
@@ -202,6 +248,7 @@ class EstimateEngine:
             resource_states=bill.states,
             resource_reasons=bill.reasons,
             totals=totals,
+            worked_out=worked_out,
             coverage=compute_coverage(bill.states, bill.reasons, line_items, graph.left_out),
             range_usd=usd_range,
             snapshot_ids=dict(sorted(snapshot_ids.items())),
@@ -224,9 +271,14 @@ class EstimateEngine:
         are left out. The total is ``None`` when nothing that costs money has a price.
         """
         context = replace(context, month_hours=adjustments.month_hours)
-        bill = self._bill(graph, usage, adjustments, flows, excluded, None, memo, context)
+        figures = self._figures(
+            graph, usage, adjustments, flows, excluded, memo, context, ends=False
+        )
+        bill = self._bill(
+            graph, figures.at("mid"), adjustments, flows, excluded, None, memo, context
+        )
         states = list(bill.states.values())
-        unpriced = states.count(ResourceState.UNPRICED)
+        unpriced = states.count(ResourceState.UNPRICED) + len(bill.partly)
         if unpriced and not (
             ResourceState.PRICED in states or ResourceState.PRICED_WITH_ASSUMPTIONS in states
         ):
@@ -235,10 +287,47 @@ class EstimateEngine:
         amounts = (pc.item.monthly_usd for pc in bill.components)
         return sum((usd for usd in amounts if usd is not None), ZERO), unpriced
 
-    def _bill(
+    def _figures(
         self,
         graph: EstimateGraph,
         usage: UsageMap,
+        adjustments: PricingAdjustments,
+        flows: Sequence[Flow],
+        excluded: frozenset[str],
+        memo: PricingMemo,
+        context: UsageContext,
+        *,
+        ends: bool = True,
+    ) -> _Figures:
+        """Return the usage to price: what is given, what follows from it and what is worked out."""
+        targets = memo.targets_in(graph)
+        derived = derive_usage(graph, usage, context, targets)
+        assumed = assumed_keys(derived.assumed)
+        if not adjustments.worked_out_usage:
+            return _Figures(usage, {"mid": derived.usage}, assumed, {})
+        if memo.stack_facts is None:
+            links = usage_links(graph, targets, context.month)
+            memo.stack_facts = StackFacts(graph, self._catalog, self._prices, excluded, links)
+        out = work_out(
+            memo.stack_facts,
+            derived.usage,
+            requests_per_month=context.requests_per_month,
+            bytes_out_per_month=(
+                sum(f.bytes_per_month for f in flows if f.target not in graph.resources)
+                if flows
+                else None
+            ),
+            month_hours=context.month_hours,
+            ends=ends,
+        )
+        for address, keys in assumed_keys(out.found).items():
+            assumed[address] = assumed.get(address, _NONE_ASSUMED) | keys
+        return _Figures(usage, out.usage, assumed, out.found)
+
+    def _bill(
+        self,
+        graph: EstimateGraph,
+        figures: tuple[UsageMap, UsageMap, dict[str, frozenset[str]]],
         adjustments: PricingAdjustments,
         flows: Sequence[Flow],
         excluded: frozenset[str],
@@ -248,11 +337,12 @@ class EstimateEngine:
     ) -> _Bill:
         """Price every resource and settle what the account as a whole pays."""
         month_hours = adjustments.month_hours
-        derived = derive_usage(graph, usage, context, memo.targets_in(graph))
-        given, usage, assumed = usage, derived.usage, assumed_keys(derived.assumed)
+        given, usage, assumed = figures
         graph = with_resources(graph, grown_disks(graph, usage))
         fitter = self._fitter(graph, excluded, memo)
-        fitted = fitter.fit(usage, context.time_profile) if fitter is not None else None
+        fitted = (
+            fitter.fit(usage, context.time_profile, context.steady) if fitter is not None else None
+        )
         if fitted is not None:
             graph = with_resources(graph, fitted.resources)
             flows = through_nodes(flows, graph.resources, fitted.hosts)
@@ -266,6 +356,7 @@ class EstimateEngine:
         components: list[PricedComponent] = []
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}
+        partly: list[str] = []
         addresses = sorted(a for a, r in graph.resources.items() if r.mode != "data")
         total = len(addresses)
         stride = max(1, total // _PROGRESS_REPORTS)
@@ -285,6 +376,8 @@ class EstimateEngine:
             if reason is not None:
                 reasons[address] = reason
             components.extend(priced)
+            if state is not ResourceState.UNPRICED and any(not p.item.priced for p in priced):
+                partly.append(address)
             if on_resource is not None and (done % stride == 0 or done == total):
                 on_resource(done, total)
         components.extend(
@@ -326,6 +419,7 @@ class EstimateEngine:
             assumed,
             states,
             reasons,
+            partly,
             allowances,
             plan_credits,
             graph,
@@ -371,7 +465,7 @@ class EstimateEngine:
         state, reason, priced = self._resource(
             resource, graph, usage, frozenset(), memo or PricingMemo()
         )
-        if state is ResourceState.UNPRICED:
+        if state is ResourceState.UNPRICED or any(not pc.item.priced for pc in priced):
             return state, None, reason
         total = sum((pc.item.monthly_usd or ZERO for pc in priced), ZERO)
         return state, total, reason
@@ -429,13 +523,13 @@ class EstimateEngine:
             lambda: self._price_model(model, facts, figures, memo.outcomes, assumed, month_hours),
         )
         unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
-        if unpriced:
+        if unpriced and not any(pc.item.monthly_usd for pc in priced):
             return ResourceState.UNPRICED, unpriced[0], priced
         with_assumptions = any(
             src is Source.ASSUMED for pc in priced for src in pc.item.input_sources.values()
         )
         state = ResourceState.PRICED_WITH_ASSUMPTIONS if with_assumptions else ResourceState.PRICED
-        return state, None, priced
+        return state, unpriced[0] if unpriced else None, priced
 
     def _price_model(
         self,
@@ -518,6 +612,45 @@ def _gaps(
         )
         out.append(PricedComponent(item, resource.provider, model.type))
     return out
+
+
+def _with_ends(
+    bill: _Bill,
+    low: _Bill,
+    high: _Bill,
+    found: Mapping[tuple[str, str], Finding],
+    adjustments: PricingAdjustments,
+) -> tuple[list[PricedComponent], WorkedOutTotal | None]:
+    """Mark the line items that rest on worked-out figures, and add up what those cost.
+
+    ``low`` and ``high`` are the bill at the lowest and highest figures, with their own volume
+    tiers and free allowances.
+    """
+    ends = [{pc.order: pc.item.monthly_usd or ZERO for pc in b.components} for b in (low, high)]
+    out, worked = list(bill.components), set()
+    for index, pc in enumerate(bill.components):
+        names = (n.removeprefix("usage.") for n in pc.item.input_sources if n.startswith("usage."))
+        figures = [found[pc.item.address, n] for n in names if (pc.item.address, n) in found]
+        if not figures or pc.item.monthly_usd is None:
+            continue
+        costs = (*(end.get(pc.order, ZERO) for end in ends), pc.item.monthly_usd)
+        cost = WorkedOutCost(
+            low_usd=min(costs), high_usd=max(costs), figures=[f.figure() for f in figures]
+        )
+        out[index] = with_item(pc, {"worked_out": cost})
+        worked.add(index)
+    if not worked:
+        return out, None
+    rest = total_without(worked, bill.components, adjustments, bill.allowances, bill.plan_credits)
+    totals = [
+        sum((pc.item.monthly_usd or ZERO for pc in b.components), ZERO) for b in (bill, low, high)
+    ]
+    if rest is None:  # a volume past the last price tier: the lines as they are
+        rest = totals[0] - sum((out[i].item.monthly_usd or ZERO for i in worked), ZERO)
+    usd, least, most = (total - rest for total in totals)
+    return out, WorkedOutTotal(
+        usd=usd, low_usd=min(least, usd), high_usd=max(most, usd), lines=len(worked)
+    )
 
 
 def _node_costs(items: Sequence[LineItem]) -> dict[str, dict[str, Decimal | None]]:

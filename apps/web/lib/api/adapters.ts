@@ -519,6 +519,13 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
           note: e.display.note,
         }
       : null,
+    worked_out: e.worked_out
+      ? {
+          total: num(e.worked_out.usd) ?? 0,
+          low: num(e.worked_out.low_usd) ?? 0,
+          high: num(e.worked_out.high_usd) ?? 0,
+        }
+      : null,
     totals_by_provider: Object.fromEntries(
       Object.entries(e.totals.by_provider).map(([k, v]) => [k, num(v) ?? 0]),
     ),
