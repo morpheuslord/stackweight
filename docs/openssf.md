@@ -69,7 +69,7 @@ releases and fuzzing on 2026-12-25. Every passing criterion is met.
 | `delivery_mitm` | Met | Source, docs and packages are delivered only over HTTPS; commits are signed |
 | `delivery_unsigned` | Met | No hash is fetched over HTTP anywhere. CI tools are installed from hash-pinned requirement files (`tools/ci/`) with `--require-hashes`; the Gitleaks image is pinned by digest; actions are pinned by commit SHA. Container base images and the third-party images in the Compose stack (PostgreSQL, Redis, Caddy) are pinned by digest. Releases ship `SHA256SUMS` only next to Sigstore signature bundles, build provenance and PyPI attestations, and images are signed with cosign (`docs/verifying-releases.md`) |
 | `vulnerabilities_fixed_60_days`, `vulnerabilities_critical_fixed` | Met | No open vulnerabilities: on 2026-12-21 pip-audit (every Python package in `uv.lock`, all groups) and `pnpm audit --prod` reported no known vulnerabilities. `SECURITY.md` commits to fixes within 60 days; pip-audit, `pnpm audit` and Dependabot run continuously, and CI checks every runtime dependency's licence (`THIRD_PARTY_NOTICES.md`) |
-| `no_leaked_credentials` | Met | Gitleaks in pre-commit and CI over the full history (findings in `.gitleaksignore` are reviewed test tokens); `.gitignore` excludes env files and keys |
+| `no_leaked_credentials` | Met | Gitleaks before each commit and push, and in CI over the full history of the commit under test (findings in `.gitleaksignore` are reviewed test tokens); `.gitignore` excludes env files and keys |
 
 ## Analysis
 

@@ -23,7 +23,7 @@ repos:
         args: [--fix]
       - id: ruff-format
   - repo: https://github.com/gitleaks/gitleaks
-    # The version that CI runs. Change it in .github/workflows/ci.yml and .githooks/scan-secrets too.
+    # The version that CI runs. Change it in .githooks/scan-secrets too.
     rev: v8.30.1
     hooks:
       - id: gitleaks
