@@ -23,7 +23,7 @@ came before it are summed up in its entry.
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
   lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
-- Every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the stack,
+- Nearly every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the stack,
   Microsoft Sentinel, ExpressRoute by billing zone, backups, DocumentDB, Service Fabric, OpenShift machines, DevTest labs and
   more.
 

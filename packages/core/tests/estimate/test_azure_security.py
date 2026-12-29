@@ -1,7 +1,6 @@
 """What Azure's security services bill: how many of what a stack has, and on which resource.
 
-The prices are made up, round ones that tell the meters apart. The names of the meters are the
-ones Microsoft bills under.
+The prices are made up. The names of the meters were not compared with a price list yet.
 """
 
 from __future__ import annotations
