@@ -32,17 +32,13 @@ came before it are summed up in its entry.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
-  lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
+  lowest and highest cost, and why. Azure and Google Cloud have the same. Your own figure or a load definition always wins;
+  `worked_out_usage: false` switches it off.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
-- More than 120 more AWS types are priced or say why they are not: Bedrock agents and AgentCore, AppStream, SageMaker jobs, DynamoDB
-  indexes, CodeBuild fleets, snapshots, Lightsail, Location, and mail and media services. Shield Advanced, MSK private
-  connections, DynamoDB Contributor Insights and S3 Transfer Acceleration now have their price.
-- Nearly every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the
-  stack, Microsoft Sentinel, ExpressRoute by billing zone, backups, DocumentDB, Service Fabric, OpenShift machines, DevTest
-  labs and more.
-- Most Google Cloud types that had no price have one, among them Security Command Center, Model Armor, NetApp Volumes, TPUs
-  and Vertex AI Search.
-- Usage figures that nobody gave are worked out for Azure and Google Cloud too.
+- Few types are left without a price. Of those that the Terraform providers document, the catalog does not know 112 on AWS
+  (266 before), 1 on Azure (162) and 81 on Google Cloud (707). Every other one has a price, is free, or says what to add. New
+  ones are Bedrock agents, AppStream and Shield Advanced, Defender for Cloud, Microsoft Sentinel and DocumentDB, and Security
+  Command Center, NetApp Volumes and TPUs.
 - Twingate and Tailscale are read from their Terraform providers and priced: one account for the whole stack, on the lowest
   plan with room for its people, with prices from their pricing pages.
 - `stackweight access` and the Access tab show the ways in that are not open to the internet: who gets in through Twingate,
@@ -51,6 +47,9 @@ came before it are summed up in its entry.
 - A price pull reads each service on its own: one that fails keeps its last prices, with their age, while the others are
   updated, and files that did not change are not downloaded again. `PRICING_SCHEDULES` gives a provider a time of its own.
 - AWS Compute Savings Plans are priced from the rates AWS publishes, for shared machines and Fargate, without a `discount_pct`.
+- A page that says [what is missing](https://morpheuslord.github.io/stackweight/benchmarks/missing/): types and charges without a
+  price, and what is known to be off. `stackweight catalog missing` writes the part about prices.
+- Google Cloud's costs are in the [benchmarks](https://morpheuslord.github.io/stackweight/benchmarks/), against a separate bill.
 - A scenario takes monthly usage figures in `usage`, by address and usage key. The Coverage page and drawer give them for all
   resources at once or one by one.
 
@@ -67,6 +66,8 @@ came before it are summed up in its entry.
 - Google Cloud prices are matched by their real names, units and regions: a price per second or per GiB hour is turned into
   the unit that is counted, and a region's own price goes before one for a whole continent. An unknown service no longer
   stops the download of the others.
+- The runs of CloudFront Functions had no price with a real price list, because a price pull left out their row.
+- Members, bindings and policies of IAM on many Google Cloud resources were shown as not priced. They are free.
 - A resource with a price for some of its charges, such as the hours of an interface endpoint, was counted as not priced. It
   is counted as priced, and as one of those priced only in part, which take their share off the coverage.
 - A load balancer under a load had no price for its capacity units until someone gave its open connections.

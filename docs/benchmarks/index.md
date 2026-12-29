@@ -6,7 +6,8 @@ simulators that play every single request, load tests that others published, and
 
 **Before** is the program before a piece of the accuracy work of 1.0.2 and **now** is the program after it, on 27
 December 2026 unless a table names another day. Each table names its commits. Where two columns are not a clean
-comparison, or where nobody wrote down a "before", the page says so.
+comparison, or where nobody wrote down a "before", the page says so. [What is missing](missing.md) lists what has no
+price and what is known to be off.
 
 ## In short
 
@@ -20,6 +21,7 @@ comparison, or where nobody wrote down a "before", the page says so.
 | Named combinations of loads, systems, formats, failures and versions | simulators, hand calculations, rules | 283 of 346 | 346 of 346 |
 | Named stacks that scale and share their load | simulators, hand calculations | 10 of 60 | 60 of 60 |
 | Random AWS and Azure systems with a total within 2% | a separate bill | 958 of 1,143 | 1,141 of 1,143 |
+| Random Google Cloud systems with a total within 2% | a separate bill | 486 of 600 | 600 of 600 |
 | Random groups that scale, every check right | simulators | 28 of 60 | 55 of 60 |
 | Random whole systems under load, every check right | simulators | 28 of 52 | 64 of 88 |
 
@@ -27,8 +29,8 @@ The named combinations were used to find faults, so passing them all is what the
 honest test: nobody had looked at them while the program was being corrected. In the last row the two columns are
 [not the same systems](#the-last-large-round).
 
-**Which clouds.** The costs of AWS and Azure were tested against a separate bill. Those of Google Cloud were not, because
-its price list needs a key. For Google Cloud, only the 35 price examples from its own pages were checked.
+**Which clouds.** The costs of AWS, Azure and Google Cloud were tested against a separate bill, those of Google Cloud on 29
+December. Nothing was compared with a whole invoice.
 
 **What you can rely on.** The prices of resources, and nearly always what breaks first and at which load. **What to
 treat as a warning and not as a promise.** Response times above 80 to 90% load, the share of requests that fail in an
@@ -111,7 +113,7 @@ the result with the page. On 29 December the lists were AWS's as pulled that day
 | Figures read from the provider's pages | Cases compared | Same before | Same now |
 | --- | ---: | ---: | ---: |
 | AWS, worked examples read on 24 December | 65 | 65 | 65 |
-| Azure, worked examples read on 24 and 25 December | 21 | 21 | 21 |
+| Azure, worked examples and amounts worked out from its rates | 68 | 22 | 68 |
 | Google Cloud, 54 single prices read on 29 December | 42 | 37 | 42 |
 
 "Before" is the main branch of that day. It took a thirtieth of the price of three storage classes and twice the price of a
@@ -125,9 +127,13 @@ three regions of each cloud:
 
 | Provider | Lookups | Found one price | Several prices, the lowest that charges taken | Not found |
 | --- | ---: | ---: | ---: | ---: |
-| AWS | 1,195 | 1,180 | 9 | 6 |
-| Azure | 367 | 359 | 0 | 8 |
-| Google Cloud | 913 | 886 | 9 | 18 |
+| AWS | 1,985 | 1,912 | 9 | 64 |
+| Azure | 636 | 632 | 0 | 4 |
+| Google Cloud | 913 | 887 | 9 | 17 |
+
+What was not found is not sold in that region: each of these filters found its price in another one. For Azure, 43 lookups of
+Defender for Cloud and Microsoft Sentinel are not in the table, because that copy of the list doesn't hold these services.
+[What is missing](missing.md#where-prices-come-from) says what that means for an estimate.
 
 What this doesn't show: the pages of AWS and Azure could not be read again on 29 December, so their figures are the ones
 recorded with the cases, for one region each. The figures of Google Cloud are those of Iowa. Its list came from the public
@@ -190,8 +196,9 @@ Often it was a value that Stackweight said it did not know. Of the 45 that are l
 traffic to a gateway in another zone, [fixed since](#the-nat-gateway-fix), 10 are ways in which Helm prints a number,
 which change no price, and in one the test itself stopped. How many version 1.0.1 failed was not recorded.
 
-The AWS prices are the public lists of three regions, fetched on 26 December. The Azure prices are of 24 December. For
-Google Cloud, only what is read from the code was checked, not what it costs. No real invoice was compared.
+The AWS prices are the public lists of three regions, fetched on 26 December. The Azure prices are of 24 December. In this
+round only what is read from the code was checked for Google Cloud. [Its costs](#google-cloud) had a round of their own. No
+real invoice was compared.
 
 The totals, against the separate bill:
 
@@ -203,6 +210,36 @@ The totals, against the separate bill:
 
 The two that are left are off by up to 3.4%. Both hold a Kinesis stream, for which the separate bill had missed a rule
 of AWS that Stackweight follows.
+
+### Google Cloud
+
+The same idea, on 29 December: a number draws a random system of 29 resource types in Iowa, Belgium or Mumbai, a writer turns
+it into Terraform, and a second program works out the bill. That program imports nothing from Stackweight and reads none of
+its catalog. The systems hold machines of ten families with Spot, GPUs and local disks, groups and disks in one zone
+or several, Cloud SQL, Memorystore, clusters of both kinds, load balancers, networks, Cloud Storage in every class,
+Pub/Sub, BigQuery, Cloud Run, functions, Filestore, Spanner, Bigtable and smaller services. A charge has to agree within 0.2%
+or half a cent, a total within 2% or two cents, and one wrong charge fails the whole system. The systems had not been used
+to find a fault, and both versions got the same ones.
+
+| Systems | Number | Failed before, `a445a95e` | Failed now, `d12cf551` | Total within 2%, before | Total within 2%, now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Only what the code alone costs | 300 | 140 | 0 | 272 | 300 |
+| With usage figures, tiers and free amounts | 300 | 182 | 0 | 214 | 300 |
+
+The largest causes: prices listed per second in one region and per hour in another, which made the memory of functions 3,600 times
+too dear; the colder storage classes at a thirtieth of their price; every regional Spanner instance in Europe left out without a
+word; and the price of a whole continent where a region has its own. All of them are fixed.
+
+After more types were added, 300 other systems were tried on commit `f1fca869`, and none failed. The types added later are
+checked by worked examples and are not in this round.
+
+What it doesn't show:
+
+- Both programs read the same price rows, from Google's public SKU list. A mistake in that list would not show.
+- Traffic between places, discounts for committed use, groups that scale and the lower price of data that BigQuery keeps for long
+  are not in it.
+- Machines of the C3 and C3D families with local disks, and the G4, A4 and X4 families, are shown as unknown. Spanner in several regions
+  and the data cache of Cloud SQL have no price, with the reason.
 
 ### The NAT gateway fix
 
@@ -228,8 +265,7 @@ Azure was checked with tests by hand and with this example, not with random syst
 
 ### What the cost checks don't cover
 
-- **Google Cloud.** Its price list needs a key, which the tests didn't have. So no system on Google Cloud was compared with
-  a separate bill. The 35 examples above take their prices from Google's pages.
+- **Google Cloud** as its Billing API gives it. The tests use the public SKU list, because the API needs a key.
 - **Scaling costs** were compared with a range and not with one figure, because a group follows its load with a delay.
 - **Your own bill** also has taxes, support plans and private terms. [Pricing gaps](../reference/pricing-gaps.md)
   lists what stays open.
@@ -541,12 +577,16 @@ decide whether a queue grows. This is not solved.
 
 ## Where it is still off
 
+What each of these looks like in the program, and what you can do about it, is on the page
+[What is missing](missing.md#costs-of-a-load).
+
 Costs of a load:
 
 - **SQS messages over 64 KB** count as one request each.
 - **DynamoDB and Keyspaces with a scheduled change of their limits**: 3 cases were off, in one the cost was less than half
   of what it should be.
-- **An S3 lifecycle rule that deletes data** doesn't stop the growth, so later months come out too dear.
+- **An S3 lifecycle rule that deletes data** stops the growth only for logs that the stack itself writes, so for other data later
+  months come out too dear.
 - **Cross-zone balancing that is set on the target group** and not on the load balancer isn't seen.
 
 Load and scaling:
