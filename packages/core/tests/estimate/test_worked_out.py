@@ -163,6 +163,26 @@ def test_what_a_free_first_tier_covers_is_not_counted_as_worked_out() -> None:
     assert (total.usd, total.low_usd, total.high_usd) == (3, Decimal("1.5"), 6)
 
 
+def test_the_range_holds_the_worked_out_part_at_its_ends_and_counts_no_line_twice() -> None:
+    other = "aws_config_configuration_recorder.other"
+    resources = [item(RECORDER), item(other)]
+    found = _estimate([_rule("300")], {other: {"events": 200}}, resources=resources)
+    # $2.00 is given, so 0.7 to 1.5 times that; $3.00 is worked out, from $1.50 to $6.00.
+    assert found.totals.total_usd == 5
+    assert found.range_usd == (Decimal("2.90"), Decimal("9.00"))
+
+
+def test_a_discount_and_a_free_first_tier_reach_the_worked_out_part_of_the_range() -> None:
+    prices = MemoryPrices()
+    prices.add("event", "0", usagetype="BoxUsage", tier_end="100")
+    prices.add("event", "0.01", usagetype="BoxUsage", tier_start="100")
+    found = _estimate([_rule("300")], prices=prices, discount_pct={"aws": 10})
+    # Nothing is given, so both ends are the worked-out ones: 50 and 500 events are paid for.
+    assert found.worked_out is not None
+    assert found.range_usd == (Decimal("0.45"), Decimal("4.50"))
+    assert found.range_usd == (found.worked_out.low_usd, found.worked_out.high_usd)
+
+
 def test_a_sweep_gets_the_same_total() -> None:
     catalog = make_catalog(
         [_metered("aws_config_configuration_recorder")], worked_out=[_rule("stack.resources * 100")]

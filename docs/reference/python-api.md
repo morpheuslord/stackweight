@@ -341,7 +341,8 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
   (`stackweight.estimate.account`); such items carry `tier_pool`. Where a free allowance
   replaces a free first tier of the price list, its line items show the price before the
   allowance.
-- `range_usd` is the total with usage-driven items at the low and high multipliers.
+- `range_usd` is the total with usage-driven items at the low and high multipliers. Items on
+  worked-out figures count at the lowest and highest of those figures instead (`worked_out`).
   `display` holds the total and range in the display currency with the note
   `converted at <rate> on <date>`; USD figures are unchanged.
 - `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`. A priced

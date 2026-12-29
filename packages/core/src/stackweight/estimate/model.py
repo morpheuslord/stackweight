@@ -312,8 +312,8 @@ class Estimate(_Model):
             Resources priced in full have no entry.
         totals: The expected monthly totals.
         coverage: Coverage counts and score.
-        range_usd: Totals at the low and high usage multipliers, or ``None`` when not
-            computed.
+        range_usd: Totals at the low and high usage multipliers, with the worked-out part at
+            its lowest and highest, or ``None`` when not computed.
         snapshot_ids: The price snapshot used per provider.
         display: The total in the display currency, when one is set.
         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway

@@ -32,7 +32,8 @@ came before it are summed up in its entry.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
-  lowest and highest cost, and why. Your own figure or a load definition always wins; `worked_out_usage: false` switches it off.
+  lowest and highest cost, and why, and its range includes that. Your own figure or a load definition always wins;
+  `worked_out_usage: false` switches it off.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
 - Twingate and Tailscale are read from their Terraform providers and priced: one account for the whole stack, on the lowest
   plan with room for its people, with prices from their pricing pages.

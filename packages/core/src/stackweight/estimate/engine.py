@@ -225,7 +225,9 @@ class EstimateEngine:
             else []
         )
         totals = compute_totals(components)
-        usd_range = cost_range(components, adjustments, bill.allowances, bill.plan_credits)
+        usd_range = cost_range(
+            components, adjustments, bill.allowances, bill.plan_credits, worked_out
+        )
         display = (
             display_total(totals.total_usd, usd_range, adjustments.display)
             if adjustments.display is not None

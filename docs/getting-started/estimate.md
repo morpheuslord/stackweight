@@ -48,7 +48,7 @@ module.logs.aws_cloudwatch_log_group.this["api"]  ingestion                     
 ...
 
 Total: 338.60 USD per month
-Range: 326.78 to 358.32 USD per month
+Range: 326.43 to 367.61 USD per month
   of which worked out: $0.50, between $0.00 and $10.04
 Coverage: 99% of resources (6 priced, 5 with assumptions, 1 of them only in part, 26 free, 0 not priced, 0 excluded)
 Not in the total: 1 charge has no price, on resources that are priced otherwise
@@ -270,11 +270,11 @@ A figure that nobody gave comes from what the stack holds (Amazon Macie watches 
 security service checks its resources), from what one resource writes to another (a trail's logs
 to their bucket and log group, for as long as those keep them), or else from a stated light use. Under the
 total stands what rests on such figures, with the lowest and highest cost to expect, and below that each
-figure with its reason:
+figure with its reason. The range of the total holds that lowest and highest cost:
 
 ```text
 Total: 271.35 USD per month
-Range: 267.13 to 278.40 USD per month
+Range: 262.85 to 440.54 USD per month
   of which worked out: $14.09, between $5.59 and $183.28
 ...
 Worked out, as nobody gave the figure:

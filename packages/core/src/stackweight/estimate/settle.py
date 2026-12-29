@@ -12,7 +12,8 @@
   account-wide tiers and free allowances are settled again on the scaled quantities, so
   pooled items cross tiers and allowances cover them as they do at the expected quantities;
   fixed items and commitment lines stay as they are, and discounts are recomputed on the
-  scaled totals.
+  scaled totals. Items that rest on usage figures nobody gave are left out of this and add
+  what they cost at the lowest and highest of those figures.
 - Display currency: the expected total and range times the manual rate, with the note
   ``converted at <rate> on <date>``. USD figures are never changed.
 """
@@ -31,7 +32,7 @@ from stackweight.estimate.account import (
 )
 from stackweight.estimate.adjustments import DisplayCurrency, PricingAdjustments, multiplier
 from stackweight.estimate.components import PricedComponent, with_item
-from stackweight.estimate.model import DisplayTotal, LineItem
+from stackweight.estimate.model import DisplayTotal, LineItem, WorkedOutTotal
 from stackweight.pricing.errors import TierError
 from stackweight.pricing.matcher import tiered_cost
 from stackweight.providers import provider_label
@@ -113,8 +114,12 @@ def cost_range(
     adjustments: PricingAdjustments,
     allowances: Allowances = (),
     plan_credits: Sequence[AccountCredit] = (),
+    worked_out: WorkedOutTotal | None = None,
 ) -> tuple[Decimal, Decimal] | None:
     """Return the monthly totals at the low and high usage multipliers.
+
+    A line that rests on worked-out figures has its own range, so the multipliers leave it
+    alone and ``worked_out`` is added at its lowest and highest.
 
     Args:
         components: Every component of the estimate, discount and allowance lines included.
@@ -122,14 +127,26 @@ def cost_range(
             switch.
         allowances: The catalog's free allowances, with their provider.
         plan_credits: The credits of the plans the stack uses.
+        worked_out: What the lines on worked-out figures add to the total.
 
     Returns:
         ``(low, high)``, or ``None`` when a scaled quantity runs past a price's last tier.
     """
-    account = _unsettled(components, allowances, plan_credits)
+    if worked_out is None:
+        account = _unsettled(components, allowances, plan_credits)
+    else:
+        try:
+            kept = [_alone(pc) for pc in components if pc.item.worked_out is None]
+        except TierError:
+            return None
+        account = _unsettled(kept, allowances, plan_credits)
     low = _total_at(account, multiplier(adjustments.range_low), adjustments)
     high = _total_at(account, multiplier(adjustments.range_high), adjustments)
-    return (low, high) if low is not None and high is not None else None
+    if low is None or high is None:
+        return None
+    if worked_out is None:
+        return low, high
+    return low + worked_out.low_usd, high + worked_out.high_usd
 
 
 def total_without(

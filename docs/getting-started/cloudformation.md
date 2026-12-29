@@ -133,7 +133,7 @@ cloudformation.aws_lb.LoadBalancer       application_lcu               hidden   
 cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden         1460 hour         7.30
 
 Total: 161.14 USD per month
-Range: 161.10 to 161.20 USD per month
+Range: 161.02 to 163.36 USD per month
   of which worked out: $0.12, between $0.00 and $2.34
 Coverage: 100% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
 Worked out, as nobody gave the figure:
@@ -172,7 +172,7 @@ cloudformation.aws_lb.LoadBalancer       application_lcu               hidden   
 cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden         1460 hour         7.30
 
 Total: 470.07 USD per month
-Range: 470.04 to 470.13 USD per month
+Range: 469.95 to 472.29 USD per month
   of which worked out: $0.12, between $0.00 and $2.34
 Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
 Worked out, as nobody gave the figure:
