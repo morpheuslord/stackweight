@@ -1,7 +1,8 @@
 """``stackweight prices``: build and check price snapshot files.
 
 ``fetch`` reads a provider's public price list or pricing pages over HTTPS and writes a
-snapshot file; ``check-pages`` reads every pricing page and lists what it could not find;
+snapshot file; ``check`` compares a snapshot with figures read from the providers' pricing
+pages; ``check-pages`` reads every pricing page and lists what it could not find;
 ``import`` builds a snapshot from a JSON Lines file of price rows; ``verify`` checks
 snapshot files and describes them. ``stackweight estimate --prices`` reads the snapshots.
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import difflib
 import os
+from collections import Counter
 from collections.abc import Iterator
 from enum import StrEnum
 from itertools import chain
@@ -20,6 +22,7 @@ import httpx
 import typer
 
 from stackweight.catalog import Catalog
+from stackweight.estimate.page_check import STATES, CaseError, check_case, read_cases
 from stackweight.graph.distance import known_regions
 from stackweight.pricing.errors import PricingError
 from stackweight.pricing.fetchers.aws import AwsBulkFetcher
@@ -33,7 +36,7 @@ from stackweight.pricing.snapshot_file import (
     read_snapshot,
     write_snapshot,
 )
-from stackweight.pricing.snapshot_source import snapshot_id
+from stackweight.pricing.snapshot_source import SnapshotPriceSource, snapshot_id
 from stackweight.providers import PLATFORMS, provider_label
 
 prices_app = typer.Typer(help="Fetch, import and check price snapshot files.", no_args_is_help=True)
@@ -208,6 +211,50 @@ def check_pages_cmd(
                 typer.echo(f"  {problem}")
             failed = failed or bool(problems) or count == 0
     if failed:
+        raise typer.Exit(code=EXIT_ERROR)
+
+
+@prices_app.command("check")
+def check_cmd(
+    cases: Annotated[
+        list[Path],
+        typer.Argument(help="YAML files of figures read from pricing pages.", dir_okay=False),
+    ],
+    prices: Annotated[
+        list[Path],
+        typer.Option("--prices", help="Price snapshot file, one per provider. Repeat."),
+    ],
+    show_all: Annotated[
+        bool, typer.Option("--all", help="List the figures that agree as well.")
+    ] = False,
+) -> None:
+    """Compare what a price file gives with the figures on the providers' pricing pages.
+
+    Each case is a small stack, what its page says it costs, the page's address and the day
+    somebody read it. The repository keeps its cases in packages/core/tests/realism/cases. A
+    difference means a price that was picked wrongly, or a page that has changed since.
+    """
+    catalog = Catalog.load_builtin()
+    counts: Counter[str] = Counter()
+    try:
+        source = SnapshotPriceSource.load(prices)
+        read = [case for path in cases for case in read_cases(path)]
+    except (PricingError, CaseError) as exc:
+        raise _fail(str(exc)) from None
+    for case in read:
+        done = check_case(case, catalog, source)
+        counts[done.state] += 1
+        if done.state in {"same", "skipped"} and not show_all:
+            continue
+        typer.echo(f"{case.id}: {done.state} ({case.source}, read {case.read})")
+        for figure in done.figures:
+            if show_all or not figure.same:
+                typer.echo(f"  {figure.name}: page {figure.page:f}, estimate {figure.ours:f}")
+        if done.why:
+            typer.echo(f"  {done.why}")
+    told = ", ".join(f"{counts[state]} {state}" for state in STATES if counts[state])
+    typer.echo(f"{len(read)} cases: {told or 'nothing to compare'}")
+    if counts["differs"] or counts["no price"]:
         raise typer.Exit(code=EXIT_ERROR)
 
 
