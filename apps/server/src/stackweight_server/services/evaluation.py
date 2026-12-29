@@ -572,12 +572,12 @@ def _worth(items: list[dict[str, Any]] | None, load: dict[str, Any] | None) -> d
         if item.get("monthly_usd") is not None:
             address = item["address"]
             monthly[address] = monthly.get(address, Decimal(0)) + Decimal(str(item["monthly_usd"]))
-    requests: dict[str, float] = {}
+    rates: dict[str, float] = {}
     if load is not None:
         for row in load["ops_per_s"]:
             for address, rate in zip(load["resources"], row, strict=True):
-                requests[address] = requests.get(address, 0.0) + rate
-    return {a: Worth(monthly.get(a), requests.get(a)) for a in monthly.keys() | requests.keys()}
+                rates[address] = rates.get(address, 0.0) + rate
+    return {a: Worth(monthly.get(a), rates.get(a)) for a in monthly.keys() | rates.keys()}
 
 
 def evaluation_body(result: Evaluated, unpriced: list[UnpricedNote]) -> dict[str, Any]:
