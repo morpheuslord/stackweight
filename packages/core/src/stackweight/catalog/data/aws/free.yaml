@@ -27,6 +27,8 @@ references:
   - https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
   - https://aws.amazon.com/workmail/pricing/
   - https://aws.amazon.com/network-firewall/pricing/
+  - https://aws.amazon.com/security-lake/pricing/
+  - https://aws.amazon.com/route53/pricing/
 types:
   - aws_accessanalyzer_archive_rule
   - aws_account_alternate_contact
@@ -947,6 +949,7 @@ types:
   - aws_route53_vpc_association_authorization
   - aws_route53_zone_association
   - aws_route53domains_delegation_signer_record
+  - aws_route53profiles_association
   - aws_route53profiles_resource_association
   - aws_route53recoverycontrolconfig_control_panel
   - aws_route53recoverycontrolconfig_routing_control
@@ -1050,6 +1053,8 @@ types:
   - aws_securityhub_standards_control
   - aws_securityhub_standards_control_association
   - aws_securityhub_standards_subscription
+  - aws_securitylake_aws_log_source
+  - aws_securitylake_custom_log_source
   - aws_securitylake_subscriber
   - aws_securitylake_subscriber_notification
   - aws_serverlessapplicationrepository_cloudformation_stack

@@ -1,13 +1,29 @@
-# aws_s3_bucket_accelerate_configuration: data sent through the edge network costs more for each
-# GB.
+# What acceleration adds to the price of the transfer, for edge locations in the US, Europe and
+# Japan. Uploads through others cost twice as much.
 type: aws_s3_bucket_accelerate_configuration
 provider: aws
 references:
   - https://aws.amazon.com/s3/pricing/
-components: []
-gaps:
-  - id: accelerated_transfer
+components:
+  - id: accelerated_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.accelerated_bytes_in_per_month / unit_bytes"
+    usage_keys: [accelerated_bytes_in_per_month]
     when: "attrs.status == 'Enabled'"
-    reason: >-
-      accelerated uploads and downloads pay a surcharge that depends on the edge location; add
-      the GB you expect as an outside service
+    filters_checked: 2026-12-29
+    price:
+      service: AWSDataTransfer
+      filters:
+        usagetype_name: DataTransfer-In-ABytes-T1
+  - id: accelerated_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.accelerated_bytes_out_per_month / unit_bytes"
+    usage_keys: [accelerated_bytes_out_per_month]
+    when: "attrs.status == 'Enabled'"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSDataTransfer
+      filters:
+        usagetype_name: DataTransfer-Out-ABytes-T1

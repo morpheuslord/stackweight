@@ -1,0 +1,12 @@
+type: aws_medialive_channel
+provider: aws
+references:
+  - https://aws.amazon.com/medialive/pricing/
+components: []
+gaps:
+  - id: inputs_and_outputs
+    when: "true"
+    reason: >-
+      a running channel is billed by the hour for each input and output, by codec, size,
+      bit rate and frame rate, with hundreds of prices; look its inputs and outputs up
+      on the MediaLive page and add the hours as an outside service

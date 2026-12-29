@@ -402,3 +402,13 @@
   via: [image_arn]
   target: aws_lambdamicrovms_image
   value: "attrs.cpu_configuration[0].architecture"
+- type: aws_acmpca_certificate
+  attribute: usage_mode
+  via: [certificate_authority_arn]
+  target: aws_acmpca_certificate_authority
+  value: "attrs.usage_mode"
+- type: aws_dynamodb_contributor_insights
+  attribute: has_sort_key
+  via: [table_name]
+  target: aws_dynamodb_table
+  value: "has(attrs.range_key)"

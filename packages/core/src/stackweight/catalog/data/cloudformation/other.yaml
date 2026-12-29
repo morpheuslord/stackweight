@@ -636,13 +636,66 @@ types:
     type: aws_timestreamquery_scheduled_query
     name_from: [ScheduledQueryName]
     attributes: {name: ScheduledQueryName}
+  AWS::AppConfig::Deployment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appconfig-deployment.html
+    type: aws_appconfig_deployment
+    attributes: {application_id: ApplicationId}
+  AWS::MediaPackage::Channel:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-mediapackage-channel.html
+    type: aws_media_package_channel
+    name_from: [Id]
+    attributes: {channel_id: Id}
+  AWS::MediaStore::Container:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-mediastore-container.html
+    type: aws_media_store_container
+    name_from: [ContainerName]
+    attributes: {name: ContainerName}
+  AWS::CleanRooms::Membership:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cleanrooms-membership.html
+    type: aws_cleanrooms_membership
+  AWS::RDS::DBShardGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rds-dbshardgroup.html
+    type: aws_rds_shard_group
+    name_from: [DBShardGroupIdentifier]
+    attributes: {db_shard_group_identifier: DBShardGroupIdentifier, max_acu: {from: MaxACU, as: number}, min_acu: {from: MinACU, as: number}, compute_redundancy: {from: ComputeRedundancy, as: number}}
+  AWS::Chime::VoiceConnector:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-chime-voiceconnector.html
+    type: aws_chime_voice_connector
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::SES::ReceiptRule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-receiptrule.html
+    type: aws_ses_receipt_rule
+    name_from: [Rule.Name]
+    attributes: {name: Rule.Name, rule_set_name: RuleSetName}
+  AWS::SES::VdmAttributes:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-vdmattributes.html
+    type: aws_sesv2_account_vdm_attributes
+    attributes: {vdm_enabled: {value: ENABLED}}
+  AWS::Timestream::InfluxDBBackup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-influxdbbackup.html
+    type: aws_timestreaminfluxdb_db_backup
+  AWS::Lambda::MicrovmImage:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-microvmimage.html
+    type: aws_lambdamicrovms_image
+    name_from: [Name]
+    attributes: {name: Name, cpu_configuration: {each: CpuConfigurations, object: {architecture: Architecture}}}
+  AWS::ServiceCatalog::CloudFormationProvisionedProduct:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicecatalog-cloudformationprovisionedproduct.html
+    type: aws_servicecatalog_provisioned_product
+    name_from: [ProvisionedProductName]
+    attributes: {name: ProvisionedProductName}
+  AWS::EMR::InstanceFleetConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-emr-instancefleetconfig.html
+    type: aws_emr_instance_fleet
+    name_from: [Name]
+    attributes: {name: Name, cluster_id: ClusterId, target_on_demand_capacity: {from: TargetOnDemandCapacity, as: number}, target_spot_capacity: {from: TargetSpotCapacity, as: number}, instance_type_configs: {each: InstanceTypeConfigs, object: {instance_type: InstanceType, weighted_capacity: {from: WeightedCapacity, as: number}}}}
 
 free:
   - AWS::Amplify::Branch
   - AWS::Amplify::Domain
   - AWS::AppConfig::Application
   - AWS::AppConfig::ConfigurationProfile
-  - AWS::AppConfig::Deployment
   - AWS::AppConfig::DeploymentStrategy
   - AWS::AppConfig::Environment
   - AWS::AppConfig::Extension

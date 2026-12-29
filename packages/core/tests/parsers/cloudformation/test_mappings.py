@@ -218,7 +218,7 @@ NO_CLOUDFORMATION_TYPE: Final = {
     *("aws_cloudsearch_domain", "aws_cloudwatch_contributor_managed_insight_rule"),
     *("aws_devicefarm_project", "aws_devicefarm_test_grid_project", "aws_swf_domain"),
     *("aws_directory_service_region", "aws_directory_service_shared_directory"),
-    "aws_elastictranscoder_pipeline",
+    *("aws_elastictranscoder_pipeline", "aws_cloudfront_multitenant_distribution"),
     # Written inside AWS::DynamoDB::Table.
     "aws_dynamodb_global_secondary_index",
     # Older forms that AWS has ended.
@@ -249,6 +249,10 @@ NEVER_SET: Final = {
     ("aws_elasticsearch_domain", "ebs_options.throughput"): "only OpenSearch domains take gp3",
     ("aws_elasticache_cluster", "replication_group_id"): "members come with the group itself",
     ("aws_bedrockagentcore_agent_runtime", "x86"): "worked out from the processors it is given",
+    (
+        "aws_media_convert_queue",
+        "reservation_plan_settings.reserved_slots",
+    ): "only Terraform has it",
     ("aws_ecs_express_gateway_service", "cpu_architecture"): "only Terraform has it",
     ("aws_rekognition_project", "feature"): "a template can only make custom labels",
     ("aws_appstream_fleet", "operating_system"): "worked out from the name of the image",

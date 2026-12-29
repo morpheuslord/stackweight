@@ -365,7 +365,7 @@
   range: [0, 10]
   reason: "Assumed: queries run for 40 hours a month, two each working day"
   reference: https://aws.amazon.com/redshift/pricing/
-- types: [aws_cloudfront_distribution]
+- types: [aws_cloudfront_distribution, aws_cloudfront_multitenant_distribution]
   usage_key: bytes_out_per_month
   value: "10.0 * 1073741824.0"
   range: [0, 50]
@@ -876,7 +876,7 @@
   range: [0, 50]
   reason: "Assumed, light use: 100,000 requests a month"
   reference: https://aws.amazon.com/appsync/pricing/
-- types: [aws_cloudfront_distribution]
+- types: [aws_cloudfront_distribution, aws_cloudfront_multitenant_distribution]
   usage_key: requests_per_month
   value: "100000"
   range: [0, 50]
@@ -2144,3 +2144,132 @@
   range: [0, 100]
   reason: "Assumed, light use: 1,000 calls a month of five minutes"
   reference: https://aws.amazon.com/chime/chime-sdk/pricing/
+- types: [aws_msk_vpc_connection]
+  usage_key: bytes_processed_per_month
+  value: "20.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 20 GB a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_dynamodb_contributor_insights]
+  usage_key: events_per_month
+  value: "1200000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads and 200,000 writes a month, as assumed for the table"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+- types: [aws_s3_bucket_accelerate_configuration]
+  usage_key: accelerated_bytes_in_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB uploaded a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3_bucket_accelerate_configuration]
+  usage_key: accelerated_bytes_out_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB downloaded a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_bedrockagent_agent]
+  usage_key: input_tokens_per_month
+  value: "10000.0 * 3000.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls of the model a month that read 3,000 tokens each"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_agent]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.1"
+  range: [0.1, 5]
+  reason: "Assumed: an answer has a tenth of the tokens the model reads"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_appconfig_deployment]
+  usage_key: configuration_requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 requests a month, one about every half minute"
+  reference: https://aws.amazon.com/systems-manager/pricing/
+- types: [aws_appconfig_deployment]
+  usage_key: configurations_received_per_month
+  value: "100"
+  range: [0, 100]
+  reason: "Assumed: ten clients that get ten new configurations a month"
+  reference: https://aws.amazon.com/systems-manager/pricing/
+- types: [aws_media_convert_queue]
+  usage_key: normalized_minutes_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 normalized minutes a month"
+  reference: https://aws.amazon.com/mediaconvert/pricing/
+- types: [aws_media_package_channel]
+  usage_key: received_bytes_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0, 30]
+  reason: "Assumed, light use: 100 GB of video taken in a month, about forty hours at 5 Mbit/s"
+  reference: https://aws.amazon.com/mediapackage/pricing/
+- types: [aws_media_package_channel]
+  usage_key: bytes_out_per_month
+  when: "has(usage.received_bytes_per_month)"
+  value: "usage.received_bytes_per_month * 3.0"
+  range: [0.3, 20]
+  reason: "Assumed: sent on three times, a cache answers the rest"
+  reference: https://aws.amazon.com/mediapackage/pricing/
+- types: [aws_cleanrooms_membership]
+  usage_key: capacity_unit_hours_per_month
+  value: "20"
+  range: [0, 50]
+  reason: "Assumed, light use: 20 hours of one unit a month"
+  reference: https://aws.amazon.com/clean-rooms/pricing/
+- types: [aws_chime_voice_connector]
+  usage_key: outbound_call_minutes_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 calls a month of five minutes"
+  reference: https://aws.amazon.com/chime/chime-sdk/pricing/
+- types: [aws_ses_receipt_rule]
+  usage_key: messages_received_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 mails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_ses_receipt_rule]
+  usage_key: received_bytes_per_month
+  when: "has(usage.messages_received_per_month)"
+  value: "usage.messages_received_per_month * 262144.0"
+  range: [0.1, 20]
+  reason: "Assumed: a mail fits in one part of 256 KB"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_sesv2_account_vdm_attributes]
+  usage_key: messages_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 mails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_route53_resolver_query_log_config]
+  usage_key: log_ingested_bytes_per_month
+  value: "(stack.types['aws_instance'] + stack.types['aws_ecs_service'] * 2.0 + stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_autoscaling_group'] * 2.0 + stack.types['aws_lambda_function'] + 1.0) * month_hours * 60.0 * 600.0"
+  range: [0.05, 20]
+  reason: "Assumed: each machine or service of the stack asks for one name a minute, in lines of 600 bytes"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_timestreaminfluxdb_db_backup]
+  usage_key: backup_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.05, 100]
+  reason: "Assumed, light use: 20 GB kept"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_lambdamicrovms_image]
+  usage_key: snapshot_stored_bytes
+  value: "2.0 * 1073741824.0"
+  range: [0.2, 10]
+  reason: "Assumed: 2 GB for the image and its memory"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_servicecatalog_provisioned_product]
+  usage_key: api_requests_per_month
+  value: "100"
+  range: [0, 100]
+  reason: "Assumed, light use: 100 requests a month, which are free"
+  reference: https://aws.amazon.com/servicecatalog/pricing/
+- types: [aws_cloud9_environment_ec2]
+  usage_key: running_hours_per_month
+  value: "160"
+  range: [0.1, 4.6]
+  reason: "Assumed: open during the working hours of a month; the machine stops when nobody uses it"
+  reference: https://aws.amazon.com/cloud9/pricing/

@@ -1,6 +1,2 @@
 # Terraform types the mappings give that have no cost model yet, so they show as not priced.
 # Each was checked against the resource pages of the Terraform AWS provider (website/docs/r).
-aws_cloud9_environment_ec2
-aws_media_convert_queue
-aws_medialive_channel
-aws_route53_resolver_query_log_config

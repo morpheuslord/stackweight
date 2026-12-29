@@ -129,6 +129,7 @@ types:
       read_capacity: {from: ProvisionedThroughput.ReadCapacityUnits, as: number}
       write_capacity: {from: ProvisionedThroughput.WriteCapacityUnits, as: number}
       table_class: TableClass
+      range_key: KeySchema.1.AttributeName
       global_secondary_index:
         each: GlobalSecondaryIndexes
         object:
@@ -149,6 +150,7 @@ types:
       - type: aws_dynamodb_contributor_insights
         when: ContributorInsightsSpecification.Enabled
         link: table_name
+        attributes: {mode: ContributorInsightsSpecification.Mode}
       - type: aws_dynamodb_kinesis_streaming_destination
         when: KinesisStreamSpecification.StreamArn
         link: table_name

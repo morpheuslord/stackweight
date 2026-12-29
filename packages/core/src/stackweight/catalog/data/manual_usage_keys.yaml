@@ -471,3 +471,15 @@
   description: Data delivered to subscribers a month, in bytes
 - key: started_workflows_per_month
   description: Workflows started a month
+- key: configuration_requests_per_month
+  description: Requests for a configuration a month
+- key: configurations_received_per_month
+  description: Times a month that a client gets a new configuration
+- key: normalized_minutes_per_month
+  description: Minutes of video made a month, times the factor for size, frame rate and codec
+- key: messages_received_per_month
+  description: Messages received a month
+- key: accelerated_bytes_in_per_month
+  description: Data uploaded through S3 Transfer Acceleration a month, in bytes
+- key: accelerated_bytes_out_per_month
+  description: Data downloaded through S3 Transfer Acceleration a month, in bytes

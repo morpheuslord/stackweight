@@ -1,13 +1,109 @@
-# aws_bedrockagent_agent: an agent is free; the model it uses is billed by the tokens it reads
-# and writes.
+# An agent is free. The model it calls is billed by the tokens it reads and writes, at the on-demand
+# rate, without a prompt cache.
 type: aws_bedrockagent_agent
 provider: aws
 references:
   - https://aws.amazon.com/bedrock/pricing/
-components: []
+tables:
+  claude:
+    claude-haiku-4-5: Claude Haiku 4.5
+    claude-sonnet-4-5: Claude Sonnet 4.5
+    claude-sonnet-4-6: Claude Sonnet 4.6
+    claude-sonnet-5-6: Claude Sonnet 5.6
+    claude-opus-4-5: Claude Opus 4.5
+    claude-opus-4-6: Claude Opus 4.6
+    claude-opus-5: Claude Opus 5
+    claude-opus-5-6: Claude Opus 5.6
+  models:
+    nova-micro: NovaMicro
+    nova-lite: NovaLite
+    nova-pro: NovaPro
+    nova-premier: NovaPremier
+    nova-2-lite: Nova2.0Lite
+    gpt-oss-120b: gpt-oss-120b
+    gpt-oss-20b: gpt-oss-20b
+    llama3-1-8b: Llama3-1-8B
+    llama3-1-70b: Llama3-1-70B
+    llama3-1-405b: Llama3-1-405B
+    llama3-3-70b: Llama3-3-70B
+    llama4-scout-17b: Llama4-Scout-17B
+    llama4-maverick-17b: Llama4-Maverick-17B
+components:
+  - id: input_tokens_global
+    unit: 1M tokens
+    quantity: "usage.input_tokens_per_month / 1000000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)') in tables.claude && attrs.foundation_model.contains('global.')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrockFoundationModels
+      filters:
+        feature: On-demand Inference
+        inferenceType: Input tokens
+        model: "${tables.claude[attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)')]}"
+        usagetype_contains: lobal
+  - id: input_tokens_regional
+    unit: 1M tokens
+    quantity: "usage.input_tokens_per_month / 1000000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)') in tables.claude && !attrs.foundation_model.contains('global.')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrockFoundationModels
+      filters:
+        feature: On-demand Inference
+        inferenceType: Input tokens
+        model: "${tables.claude[attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)')]}"
+        usagetype_not_contains: lobal
+  - id: output_tokens_global
+    unit: 1M tokens
+    quantity: "usage.output_tokens_per_month / 1000000.0"
+    usage_keys: [output_tokens_per_month]
+    when: "attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)') in tables.claude && attrs.foundation_model.contains('global.')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrockFoundationModels
+      filters:
+        feature: On-demand Inference
+        inferenceType: Output tokens
+        model: "${tables.claude[attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)')]}"
+        usagetype_contains: lobal
+  - id: output_tokens_regional
+    unit: 1M tokens
+    quantity: "usage.output_tokens_per_month / 1000000.0"
+    usage_keys: [output_tokens_per_month]
+    when: "attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)') in tables.claude && !attrs.foundation_model.contains('global.')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrockFoundationModels
+      filters:
+        feature: On-demand Inference
+        inferenceType: Output tokens
+        model: "${tables.claude[attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)')]}"
+        usagetype_not_contains: lobal
+  - id: input_tokens
+    unit: 1K tokens
+    quantity: "usage.input_tokens_per_month / 1000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "attrs.foundation_model.capture('(nova-micro|nova-lite|nova-pro|nova-premier|nova-2-lite|gpt-oss-120b|gpt-oss-20b|llama3-1-8b|llama3-1-70b|llama3-1-405b|llama3-3-70b|llama4-scout-17b|llama4-maverick-17b)') in tables.models"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: "${tables.models[attrs.foundation_model.capture('(nova-micro|nova-lite|nova-pro|nova-premier|nova-2-lite|gpt-oss-120b|gpt-oss-20b|llama3-1-8b|llama3-1-70b|llama3-1-405b|llama3-3-70b|llama4-scout-17b|llama4-maverick-17b)')]}-input-tokens"
+  - id: output_tokens
+    unit: 1K tokens
+    quantity: "usage.output_tokens_per_month / 1000.0"
+    usage_keys: [output_tokens_per_month]
+    when: "attrs.foundation_model.capture('(nova-micro|nova-lite|nova-pro|nova-premier|nova-2-lite|gpt-oss-120b|gpt-oss-20b|llama3-1-8b|llama3-1-70b|llama3-1-405b|llama3-3-70b|llama4-scout-17b|llama4-maverick-17b)') in tables.models"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: "${tables.models[attrs.foundation_model.capture('(nova-micro|nova-lite|nova-pro|nova-premier|nova-2-lite|gpt-oss-120b|gpt-oss-20b|llama3-1-8b|llama3-1-70b|llama3-1-405b|llama3-3-70b|llama4-scout-17b|llama4-maverick-17b)')]}-output-tokens"
 gaps:
   - id: model_tokens
-    when: "true"
+    when: "!(attrs.foundation_model.capture('(claude-[a-z]+-[0-9]+(?:-[0-9])?)(?:[^0-9]|$)') in tables.claude) && !(attrs.foundation_model.capture('(nova-micro|nova-lite|nova-pro|nova-premier|nova-2-lite|gpt-oss-120b|gpt-oss-20b|llama3-1-8b|llama3-1-70b|llama3-1-405b|llama3-3-70b|llama4-scout-17b|llama4-maverick-17b)') in tables.models)"
     reason: >-
-      the cost is the tokens of the model it calls, which depends on the model and the length
-      of each conversation; add the model as an outside service with your price per request
+      the price of a token depends on the model, and this one is not in the catalog's list; add
+      the model as an outside service with your price per request
