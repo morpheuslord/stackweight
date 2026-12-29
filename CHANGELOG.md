@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Added
 
+- macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
+  others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
+- `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
 - A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
   or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
   the new command `stackweight ci`, which finds out by itself what the build is for.
