@@ -57,6 +57,7 @@ MARK: Final = "<!-- stackweight report check -->"
 GUIDE: Final = "https://morpheuslord.github.io/stackweight/catalog/fix-a-price/"
 _FACTORS: Final = (1, 1_000, 10_000, 1_000_000)
 _LONGEST: Final = 60_000
+_SHOWN: Final = 5
 _NO_PRICE: Final = frozenset({"no price", "none", "unknown", "not priced", "-", "nothing", "n/a"})
 
 
@@ -279,31 +280,26 @@ def _without_price(report: _Report, chosen: list[LineItem], official: Official) 
                 "with these settings."
             ],
         )
-    what = "this charge" if report.problem == CHARGE_MISSING else "it"
-    if official.like:
+    if report.problem == CHARGE_MISSING:
+        listed = "The official list has the price you found. " if official.like else ""
         return _Found(
-            Verdict.CONFIRMED,
-            [f"Stackweight has no price for {what}, and the official list has the one you found."],
+            Verdict.REPRODUCED,
+            [f"Stackweight has no such charge. {listed}A person reads the page to settle it."],
         )
     unknown = any(
         r.startswith(UnpricedReason.NO_COST_MODEL.value)
         for r in official.estimate.resource_reasons.values()
     )
     if unknown or UnpricedReason.NO_COST_MODEL in reasons:
+        why = "doesn't know how this is billed yet, so it needs a cost model"
+    elif UnpricedReason.PRICE_NOT_FOUND in reasons:
+        why = "looks for a row that the official list doesn't have"
+    else:
         return _Found(
-            Verdict.CONFIRMED,
-            [
-                "Stackweight doesn't know how this is billed yet, so it shows no price. It needs a "
-                "cost model."
-            ],
+            Verdict.NEEDS_A_PERSON,
+            ["Stackweight counts this as free, or as part of another resource's price."],
         )
-    return _Found(
-        Verdict.NEEDS_A_PERSON,
-        [
-            f"Stackweight finds no price for {what}, and the price on your page isn't in the part "
-            "of the official list that was read."
-        ],
-    )
+    return _Found(Verdict.CONFIRMED, [f"Stackweight has no price for it: it {why}."])
 
 
 def _with_price(report: _Report, ours: Decimal, official: Official) -> _Found:
@@ -484,6 +480,7 @@ def check_price(answers: dict[str, str], catalog: Catalog, read: ReadRows) -> An
         )
         lines = [f"{what} Name one of these under **{PRICE['charge']}**:", "", *_table(items)]
         return _answer(Verdict.NEEDS_MORE, [*warning, *lines])
+    official.like = official.like_those_of(sku for i in chosen for sku in i.price_skus)[:_SHOWN]
     ours = _figure(chosen, report.monthly)
     found = (
         _without_price(report, chosen, official)

@@ -20,6 +20,7 @@ current version, with its options and exit codes. The guides show how to use the
 | Comment on pull requests | [`scan --comment`](#stackweight-scan-and-push-in-a-build) | [Comment on pull requests](../getting-started/pull-requests.md) |
 | Sign in to a server | [`login`](#stackweight-login-logout-and-whoami) | [Sign in from a terminal](../getting-started/sign-in.md) |
 | Send one scan with a project id and an agent key | [`agent`](#stackweight-agent-login) | [The earlier commands](../getting-started/agent.md#the-earlier-commands) |
+| Report a wrong price, or check a report or a fix | [`report`](#stackweight-report-price) | [Report a wrong price](../catalog/report-a-price.md) |
 | Work on Stackweight itself | [`schema`](#stackweight-schema-export-path), [`catalog`](#stackweight-catalog-validate), [`benchmarks`](#stackweight-benchmarks-validate) | [Contributing to the catalog](../catalog/CONTRIBUTING-CATALOG.md) |
 
 Each command also prints its options with `--help`.
@@ -331,6 +332,76 @@ record in `snapshot_ids`.
 
 Exit code 0 when every file is valid, 1 when any file is damaged or does not match its
 header (the others are still described), 2 when a file does not exist.
+
+## `stackweight report price`
+
+```text
+stackweight report price PATH --resource ADDRESS --prices FILE... [--charge ID] [--usage FILE]
+                              [--region PROVIDER=REGION] [--catalog DIRECTORY]
+```
+
+Writes a [report of a wrong price](../catalog/report-a-price.md) for one resource of a stack and prints it, without names,
+addresses, accounts and secrets. Sends nothing.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | Stack directory, `.zip` archive, or ParsedStack JSON file |
+| `--resource ADDRESS` | yes | The resource, from the RESOURCE column of `estimate` |
+| `--prices FILE` | yes | Price snapshot file. Repeat for several providers |
+| `--charge ID` | no | The charge that is wrong, from the COMPONENT column. Needed when there are several |
+| `--usage FILE` | no | Usage figures, as for `estimate` |
+| `--region PROVIDER=REGION` | no | Region where the code says none |
+| `--catalog DIRECTORY` | no | Catalog to use instead of the shipped one |
+
+The report is on standard output. What was left out, and the address of the filled-in form, are on standard error. Exit
+code 0 when written, 1 when the stack, a file, the resource or the charge cannot be used.
+
+## `stackweight report bill`
+
+```text
+stackweight report bill PATH --prices FILE... [--usage FILE] [--region PROVIDER=REGION] [--catalog DIRECTORY]
+```
+
+Writes a [comparison with a real bill](../benchmarks/take-part.md): one line for each service with Stackweight's total, for you
+to complete. The options are those of `report price`. Sends nothing.
+
+## `stackweight report check`
+
+```text
+stackweight report check REPORT [--json FILE] [--fix FILE] [--catalog DIRECTORY]
+```
+
+Checks a report, the text of an issue written with one of the two forms, and prints the answer. For a price, it reads the
+parts of the provider's official list that the case needs, over HTTPS. Google Cloud needs an API key in
+`GCP_PRICING_API_KEY`. No address in the report is opened.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `REPORT` | yes | File with the text of the issue |
+| `--json FILE` | no | Also write the answer and the label it gives the issue |
+| `--fix FILE` | no | Write a [correction file](../catalog/fix-a-price.md#the-correction-file) to start from, when there is enough for one |
+| `--catalog DIRECTORY` | no | Catalog to use instead of the shipped one |
+
+Exit code 0 whatever the answer is, 1 when a file cannot be used, 3 when the text is not a report.
+
+## `stackweight report fix`
+
+```text
+stackweight report fix PATH... [--official] [--uncorrected] [--changed-since DIRECTORY] [--catalog DIRECTORY]
+```
+
+Checks [correction files](../catalog/fix-a-price.md#the-correction-file): this version has to give the right amount from the
+rows in each file.
+
+| Argument or option | Required | Meaning |
+|---|---|---|
+| `PATH` | yes | Correction files, or a directory of them |
+| `--official` | no | Also compare with the whole official price list of today |
+| `--uncorrected` | no | This version lacks the fix, so it has to give the wrong amount that the file names |
+| `--changed-since DIRECTORY` | no | Leave out files that are the same in this directory |
+| `--catalog DIRECTORY` | no | Catalog to use instead of the shipped one |
+
+Exit code 0 when every file is as it says, 1 when one is not.
 
 ## `stackweight estimate`
 
@@ -947,8 +1018,8 @@ The message is on standard error. Each command's section says exactly when.
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`) |
+| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`, `report fix`) |
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
-| 3 | `load --check`: something breaks or a goal is missed. Commands that talk to a server: it could not be reached or refused the request |
+| 3 | `load --check`: something breaks or a goal is missed. `report check`: the text is not a report. Commands that talk to a server: it could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |
 | 5 | `compare`, `scan`, `push` and `ci`: a `--fail-if` limit was passed or a `--require-tag` tag is missing |

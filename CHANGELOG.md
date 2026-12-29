@@ -24,6 +24,14 @@ came before it are summed up in its entry.
   listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
   cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
   never as closed. Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
+- Reports of a [wrong or missing price](https://morpheuslord.github.io/stackweight/catalog/report-a-price/). An issue form asks
+  for what decides the price; a program works it out again, compares it with the provider's official list, and answers on
+  the issue. `stackweight report price` fills the form in from your stack and leaves out names, accounts and secrets.
+- [Fixes for a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/) come with a file that proves them and
+  stays as a test. `stackweight report fix` checks it, and so does every pull request: without the change the wrong amount has
+  to come out, with it the right one, also with the whole official list.
+- A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
+  a real load, and `stackweight report bill`, which writes the lines for it.
 
 ### Fixed
 

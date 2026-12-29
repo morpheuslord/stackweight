@@ -7,6 +7,10 @@ environment, the rules every change follows, and how changes get merged.
 
 - Report bugs and request features through GitHub issues. Include the Stackweight version,
   what you ran, what you expected and what happened.
+- Report a price that is wrong or missing with the
+  [form for it](https://github.com/morpheuslord/stackweight/issues/new?template=wrong_price.yml). A program checks it within
+  minutes. To bring the fix as well, see [how to fix a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/).
+- Compare Stackweight with [your own bill](https://morpheuslord.github.io/stackweight/benchmarks/take-part/).
 - Add catalog content: cost models, provider defaults, hidden-cost rules and benchmark entries.
   See `docs/catalog/CONTRIBUTING-CATALOG.md`. Every entry needs a source URL.
 - Fix bugs or build features. For anything larger than a small fix, open an issue first so

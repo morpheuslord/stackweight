@@ -20,6 +20,9 @@ from stackweight.reports.check import MARK, Answer, Verdict, check_price
 from stackweight.reports.correction import read_correction
 from stackweight.reports.forms import CHARGE_MISSING, NO_PRICE, PER_MONTH
 
+SNAPSHOTS = Path(__file__).parents[1] / "fixtures" / "pricing" / "snapshots"
+AZURE = SNAPSHOTS / "azure_stacks.rows.jsonl"
+
 
 @pytest.fixture(scope="module")
 def catalog() -> Catalog:
@@ -74,9 +77,48 @@ def test_a_type_without_a_cost_model_is_confirmed(catalog: Catalog) -> None:
     assert "needs a cost model" in answer.text
 
 
-def test_a_missing_charge_that_the_list_does_not_show_needs_a_person(catalog: Catalog) -> None:
+def test_a_missing_charge_is_settled_by_a_person(catalog: Catalog) -> None:
     answer = check(catalog, problem=CHARGE_MISSING, stackweight="no price", provider="0.77")
+    assert answer.verdict is Verdict.REPRODUCED
+    assert "Stackweight has no such charge. A person reads the page" in answer.text
+
+
+def test_a_free_type_needs_a_person(catalog: Catalog) -> None:
+    answer = check(catalog, type="aws_iam_role", problem=NO_PRICE, stackweight="no price")
     assert answer.verdict is Verdict.NEEDS_A_PERSON
+
+
+def test_a_row_of_another_product_with_the_same_price_is_no_evidence(catalog: Catalog) -> None:
+    other = [
+        row("METRIC", "0.30", "EU-CW:MetricMonitorUsage", unit="Metrics"),
+        row("STANDARD", "0.10", "EU-CW:AlarmMonitorUsage"),
+    ]
+    answer = check(catalog, other)
+    assert answer.verdict is Verdict.REPRODUCED
+    assert "METRIC" not in answer.text
+    assert "The list alone can't settle" in answer.text
+
+
+def test_an_azure_region_can_be_written_as_people_write_it(catalog: Catalog) -> None:
+    def rows(_: str, services: set[str], regions: set[str] | None) -> list[PriceRow]:
+        assert regions == {"westeurope"}
+        return [
+            PriceRow.model_validate(r)
+            for r in map(json.loads, AZURE.read_text(encoding="utf-8").splitlines())
+            if r["service"] in services
+        ]
+
+    answers = price_report(
+        cloud="Azure",
+        type="azurerm_nat_gateway",
+        region="West Europe",
+        stackweight="0.045",
+        provider="0.09",
+        charge="gateway_hours",
+        page="https://azure.microsoft.com/en-us/pricing/details/azure-nat-gateway/",
+    )
+    answer = check_price(answers, catalog, rows)
+    assert answer.verdict is Verdict.REPRODUCED, answer.text
 
 
 def test_monthly_amounts_are_compared_as_a_whole(catalog: Catalog) -> None:

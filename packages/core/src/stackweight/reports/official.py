@@ -27,7 +27,9 @@ type ReadRows = Callable[[str, set[str], set[str] | None], Iterable[PriceRow]]
 """Reads the price rows of a provider's services in some regions."""
 
 _MOST_PASSES: Final = 4
-_MOST_ROWS: Final = 5
+_MOST_ROWS: Final = 200
+_KINDS: Final = ("productFamily", "productName", "resourceGroup")
+"""What AWS, Azure and Google Cloud call the kind of product that a price is for."""
 _FACTORS: Final = (1, 1_000, 10_000, 1_000_000)
 """Pages give some prices per thousand, ten thousand or million; lists often per one."""
 
@@ -75,7 +77,7 @@ class Official:
     Attributes:
         estimate: The estimate.
         services: The services that were read, or that the case asked for.
-        like: Rows of the list with the price that the report names, the first few.
+        like: Rows of the list with the price that the report names.
     """
 
     def __init__(
@@ -86,6 +88,18 @@ class Official:
         self.services = services
         self.like = like
         self._given = given
+
+    def like_those_of(self, skus: Iterable[str]) -> list[PriceRow]:
+        """Return the rows with the named price that could stand in for the prices of ``skus``.
+
+        They have the same unit and are of the same kind of product. Without a price to compare
+        with, every row with the named price counts.
+        """
+        used = self.rows_of(skus)
+        if not used:
+            return self.like
+        kinds = {(row.unit, *(row.attributes.get(k) for k in _KINDS)) for row in used}
+        return [r for r in self.like if (r.unit, *(r.attributes.get(k) for k in _KINDS)) in kinds]
 
     def rows_of(self, skus: Iterable[str]) -> list[PriceRow]:
         """Return the rows of the prices that the estimate used, every tier of them."""
