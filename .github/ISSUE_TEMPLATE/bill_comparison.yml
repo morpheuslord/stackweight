@@ -1,0 +1,109 @@
+name: Compare with a real bill
+description: You ran Stackweight on a real stack and can say how close it came to the bill or to the real load.
+title: "Bill: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The best test of Stackweight is a real month. This needs totals for each service and nothing
+        else: no code, no account numbers, no names of your own. `stackweight report bill STACK --prices FILE`
+        writes the lines with Stackweight's figures, and you add those of the bill.
+        [How to take part](https://morpheuslord.github.io/stackweight/benchmarks/take-part/).
+
+        This page is public. If your bill is confidential, please don't send it.
+  - type: input
+    id: clouds
+    attributes:
+      label: Clouds on the bill
+      placeholder: AWS, Cloudflare
+    validations:
+      required: true
+  - type: input
+    id: month
+    attributes:
+      label: Month of the bill
+      description: A whole month in which the stack didn't change much.
+      placeholder: "2026-11"
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size of the stack
+      options:
+        - Up to 10 resources
+        - 11 to 50 resources
+        - 51 to 200 resources
+        - More than 200 resources
+    validations:
+      required: true
+  - type: textarea
+    id: costs
+    attributes:
+      label: Costs
+      description: |
+        One service on each line: its name, what Stackweight says, what the bill says. Before tax. Round as
+        much as you like.
+      placeholder: |
+        AmazonEC2, 412.50, 431.10
+        AmazonRDS, 198.00, 197.62
+    validations:
+      required: true
+  - type: dropdown
+    id: usage
+    attributes:
+      label: Where the usage figures came from
+      description: Traffic, requests and stored data that you gave Stackweight.
+      options:
+        - From the bill or from monitoring
+        - Some measured, some guessed
+        - Guessed, or left as they were
+    validations:
+      required: true
+  - type: dropdown
+    id: discounts
+    attributes:
+      label: Discounts on the bill
+      description: Savings plans, reserved capacity, credits or a contract.
+      options:
+        - None
+        - Yes, and I gave them to Stackweight too
+        - Yes, and Stackweight doesn't know them
+    validations:
+      required: true
+  - type: dropdown
+    id: currency
+    attributes:
+      label: Currency
+      options:
+        - US dollars
+        - Another one
+    validations:
+      required: true
+  - type: textarea
+    id: load
+    attributes:
+      label: Load
+      description: |
+        If you compared this too, one measure on each line: what it is, what Stackweight says, what you
+        measured.
+      placeholder: |
+        requests a second at the peak, 240, 225
+        95th percentile response time in ms, 180, 210
+  - type: input
+    id: version
+    attributes:
+      label: Stackweight version
+      placeholder: "output of `stackweight --version`, or a commit"
+    validations:
+      required: true
+  - type: input
+    id: prices_from
+    attributes:
+      label: Date of your price file
+      placeholder: "2026-12-28"
+  - type: textarea
+    id: more
+    attributes:
+      label: What explains a difference
+      description: For example something on the bill that isn't in the code. A person reads this part.

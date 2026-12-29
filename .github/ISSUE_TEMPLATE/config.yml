@@ -3,6 +3,9 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/morpheuslord/stackweight/security/advisories/new
     about: Report security problems privately. Do not open a public issue for them.
+  - name: Bring the fix for a wrong price
+    url: https://morpheuslord.github.io/stackweight/catalog/fix-a-price/
+    about: How to correct a price in the catalog and prove it with a file that stays as a test.
   - name: Documentation
     url: https://morpheuslord.github.io/stackweight/
     about: Read the documentation before opening an issue.

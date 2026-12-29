@@ -1,5 +1,5 @@
 name: Catalog or benchmark entry
-description: A missing or wrong cost model, provider default, hidden-cost rule or benchmark.
+description: A missing or wrong provider default, hidden-cost rule or benchmark. For a price, use the form above.
 labels: ["catalog", "triage"]
 body:
   - type: input
