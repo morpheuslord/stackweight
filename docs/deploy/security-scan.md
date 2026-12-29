@@ -33,46 +33,41 @@ could not.
     In Komodo, add `COMPOSE_PROFILES=security-scan` to the Environment box and deploy. When you use another profile already, put
     a comma between them. The first start downloads about 700 MB.
 
-4. **Switch the map on for the project.** It takes somebody who may change the project's settings:
-
-    ```sh
-    curl -X PATCH "$SERVER/api/v1/projects/$PROJECT" -H "Authorization: Bearer $KEY" \
-      -H "Content-Type: application/json" \
-      -d '{"settings": {"cloud_security": {"enabled": true}}}'
-    ```
-
-    `KEY` is a personal key with the right to change settings, which `stackweight login --allow-changes` makes.
+4. **Switch the map on for the project.** Open the project, press Ctrl+K and choose **Security map of the running cloud**, then
+   **Switch it on**. It takes a maintainer of the project. From then on the project has a **Security** tab.
 
 ## Scan
 
-A key that may push can also ask for a scan, so a deployment can end with this line:
+![The Security map of a project: how the reading went, then what to fix now, with the cause and the fix.](../assets/screenshots/security-map-light.png)
+
+On the **Security** tab, press **Read the cloud now**. The answer comes at once, and the scanner takes the scan within ten seconds.
+The page says what it does and for how long. You can leave the page; the scan goes on without it, and the result waits for you.
+
+- **Cancel** stops the scanner within half a minute, and what it had read is thrown away.
+- **A scan that fails** says why. You can start another right away.
+- **The last map stays** until a new one is complete: a scan that fails or is cancelled does not take it away.
+
+Everybody who may upload a scan of the code may read the cloud. A project has one scan at a time. Two projects in the same AWS account
+wait for each other, so that they do not use up the account's limit on questions together.
+
+A deployment can end with a look at the cloud. A key that may push can also ask for a scan:
 
 ```sh
 curl -X POST "$SERVER/api/v1/projects/$PROJECT/security/scans" -H "Authorization: Bearer $KEY"
 ```
 
-The answer comes at once, with the scan's `id`. The scanner takes it within ten seconds. Everybody who may
-upload a scan of the code may ask for one of the cloud.
-
-- **How it goes**: `GET /projects/{id}/security` says what the scan does now, and whether a scanner is connected at all.
-- **Cancel**: `POST /projects/{id}/security/scans/{scan}/cancel` stops the scanner within half a minute, and what it had read
-  is thrown away.
-- **The result**: `GET /scans/{id}/security` is the map, over any version of the code. It stays until the next scan is complete:
-  a scan that fails or is cancelled does not take the last map away.
-
-A project has one scan at a time. Two projects in the same AWS account wait for each other, so that they do not use up the
-account's limit on questions together.
+The [HTTP API](../reference/api.md#scans) has the rest: how it goes, cancel, and the map as JSON.
 
 ## Settings
 
-These are in the project's `cloud_security` settings, all of them optional:
+At the end of the **Security** tab, under **How the cloud is read**, all of them optional:
 
-| Setting | Values | Meaning |
+| Setting | In the API, under `cloud_security` | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` (the default), `true` | Whether this project has a security map at all |
-| `depth` | `map` (the default), `full` | `map` has cloudg read the account, which takes minutes. `full` also runs Prowler, Checkov and Trivy, which can take an hour and more, and most of the container's 4 GB of memory |
-| `schedule` | `off` (the default), `daily`, `weekly` | Start a scan by itself, when a scanner is connected |
-| `regions` | a list | Read these regions instead of those the code uses. `["all"]` reads every one |
+| On for this project | `enabled`: `false`, `true` | Whether this project has a security map at all. Off by default |
+| How deep | `depth`: `map`, `full` | **Map**, the default, has cloudg read the account, which takes minutes. **Full scan** also runs Prowler, Checkov and Trivy, which can take an hour and more, and most of the container's 4 GB of memory |
+| By itself | `schedule`: `off`, `daily`, `weekly` | Start a scan by itself, when a scanner is connected. Never, by default |
+| Regions | `regions`: a list | Read these regions instead of those the code uses. `all` reads every one |
 
 In a full scan, Prowler asks the account, Trivy looks at the container images that run, and Checkov looks at Terraform that
 cloudg writes from what runs. When one of them can't look, the map says so.
@@ -116,15 +111,15 @@ STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackwe
 
 ## When something does not work
 
-The reason of a failed scan is in its `error`. The log of the container says the same: `docker compose logs security-scanner`.
+The page shows the reason of a failed scan. The log of the container says the same: `docker compose logs security-scanner`.
 
 | What it says | What to do |
 | --- | --- |
-| No scanner is connected | The container is not running, or its key is not one of this project. Its log says which |
+| No scanner is asking for work | The container is not running, or its key is not one of this project. Its log says which |
 | `no key: set STACKWEIGHT_SCANNER_KEYS` | Fill in `SCANNER_KEYS`, or the file `keys`, and start it again |
 | `cloudg could read nothing of the account` | The first reason is behind it, mostly a sign-in that is missing or has expired |
 | `The code runs on Azure, and the scanner is signed in to AWS` | Add the cloud to `SCANNER_CLOUDS`, with a sign-in |
-| The scanner stopped answering while it read the account, twice | Most often it ran out of memory. Raise `SCANNER_MEM_LIMIT`, or use `depth: map` |
+| The scanner stopped answering while it read the account, twice | Most often it ran out of memory. Raise `SCANNER_MEM_LIMIT`, or choose **Map** |
 | Reading the account took longer than 4 hours | Read fewer regions, or no full scan |
 
 A server or a scanner that starts again in the middle of a scan does no harm. The server keeps the scan, and the scanner begins it
@@ -132,6 +127,6 @@ once more, one time. After that it counts as failed, and you can start another.
 
 ## Switch it off
 
-Set `enabled` to `false`, and scans of the project stop. `DELETE /projects/{id}/live-cloud` deletes what was read. Leave the
+Turn off **On for this project**, and scans of the project stop. **Delete the reading** deletes what was read. Leave the
 profile out of `docker compose up`, and remove the container with
 `docker compose --profile security-scan rm --stop security-scanner`.

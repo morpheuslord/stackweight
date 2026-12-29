@@ -32,6 +32,8 @@ came before it are summed up in its entry.
   has one scan at a time, an account too, and a restart of the server or the scanner loses nothing. The last good map stays
   until a new one is complete. `stackweight security --push` sends a map from a terminal, and `stackweight agent scanner` runs
   the scanner without a container.
+- The security map in the web app: a **Security** tab with what to fix first and why, and a **Security** lens on the diagram
+  that marks what is open now. Both are there once a project has the map on.
 
 ### Fixed
 

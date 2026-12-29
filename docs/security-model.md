@@ -233,6 +233,7 @@ token for your repository.
 - The server names clouds and regions, both checked against a fixed form. It can't send a command or an argument, and cloudg is
   started without a shell.
 - cloudg does not get the scanner's own keys, and what it says when it fails has secrets hidden before it is kept.
+- The running cloud is never sent to an AI provider, also not when AI explanations are on.
 - A result is checked against its schema, limited in size also after unpacking, and kept only when complete.
 - The scanner accepts plain HTTP only to a host name without a dot, which is a container on the same network.
 

@@ -124,7 +124,7 @@ same map again.
 ## Send it to the server
 
 `--push` also sends what the map needs to the project on your server, in place of what was sent before. The security map has to be
-on for the project, and off is what it is until somebody changes that.
+on for the project; it is off until a maintainer switches it on.
 
 ```bash
 stackweight security . --run --push
@@ -132,6 +132,9 @@ stackweight security . --run --push
 
 The server can also have the account read by itself, in the background and on a schedule, without anybody's terminal:
 [Read your running cloud from the server](../deploy/security-scan.md).
+
+Either way, the web app then shows the map on the project's **Security** tab, and the diagram has a
+[Security lens](web.md#what-really-runs).
 
 ## What it does not do yet
 
