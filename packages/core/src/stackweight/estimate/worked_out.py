@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import Any, Final
 
 from stackweight.catalog import Catalog
@@ -144,7 +145,11 @@ class StackFacts:
         self.waiting: list[list[tuple[str, UsageAssumption]]] = []
         """Rules that test for a figure, in the order of the file, each with its resources."""
         self.values: dict[tuple[object, ...], float | None] = {}
+        self.fixed: dict[tuple[str, int, int], Finding | None] = {}
+        """What the rules give that read neither usage nor load, which no point changes, by the
+        resource, the rule and how many ends were worked out."""
         self._stacks: dict[str, dict[str, Any]] = {}
+        self._places: dict[int, dict[str, list[int]]] = {}
         waiting: dict[int, list[tuple[str, UsageAssumption]]] = {}
         named: dict[str, set[str]] = {}
         for located in catalog.content.usage_assumptions:
@@ -190,6 +195,14 @@ class StackFacts:
         for located in catalog.content.usage_assumptions:
             if (applied := waiting.pop(id(located.item), None)) is not None:
                 self.waiting.append(applied)
+
+    def places(self, rules: Sequence[tuple[str, UsageAssumption]]) -> Mapping[str, list[int]]:
+        """Return where the rules of each resource are in one of the lists here."""
+        if id(rules) not in self._places:
+            found = self._places[id(rules)] = {}
+            for index, (address, _) in enumerate(rules):
+                found.setdefault(address, []).append(index)
+        return self._places[id(rules)]
 
     def stack(self, provider: str, load: Mapping[str, float]) -> dict[str, Any]:
         """Return ``stack`` as the rules of ``provider`` read it."""
@@ -240,31 +253,56 @@ class _Run:
     load: dict[str, float]
     month_hours: float
     found: dict[tuple[str, str], Finding] = field(default_factory=dict)
+    seen: dict[int, int] = field(default_factory=dict)
+    """For each list of rules, how many figures there were when it was last gone through."""
 
     def rules(self, rules: Sequence[tuple[str, UsageAssumption]]) -> int:
         """Try rules on the figures that are missing; return how many gave one."""
+        last = self.seen.get(id(rules))
+        self.seen[id(rules)] = len(self.found)
+        again: Iterable[tuple[str, UsageAssumption]] = rules
+        if last is not None:
+            # A rule reads figures of its own resource only: without a new one it gives the same.
+            places = self.facts.places(rules)
+            changed = {address for address, _ in islice(self.found, last, None)}
+            again = [rules[i] for i in sorted(i for a in changed for i in places.get(a, ()))]
         new = 0
-        for address, rule in rules:
-            if _known(self.at["mid"], address, rule.usage_key):
+        usage = self.at["mid"]
+        for address, rule in again:
+            if _known(usage, address, rule.usage_key):
                 continue
-            values = {end: self._value(address, rule, end) for end in self.at}
-            mid = values["mid"]
-            if mid is None:
-                continue
-            low, high = values.get("low"), values.get("high")
-            low, high = (mid if low is None else low), (mid if high is None else high)
-            low, high = min(low, high, mid), max(low, high, mid)
-            finding = Finding(
-                address=address,
-                key=rule.usage_key,
-                mid=mid,
-                low=low * rule.range[0],
-                high=high * rule.range[1],
-                reason=rule.reason,
-                reference=str(rule.reference),
-            )
-            new += self.add([finding])
+            finding = self._finding(address, rule)
+            if finding is not None:
+                new += self.add([finding])
         return new
+
+    def _finding(self, address: str, rule: UsageAssumption) -> Finding | None:
+        """Return what a rule gives for a resource, or ``None`` when it does not apply."""
+        read = _references(rule)
+        if read["usage"] or read["stack"]:
+            return self._work_out(address, rule)
+        key = (address, id(rule), len(self.at))
+        if key not in self.facts.fixed:
+            self.facts.fixed[key] = self._work_out(address, rule)
+        return self.facts.fixed[key]
+
+    def _work_out(self, address: str, rule: UsageAssumption) -> Finding | None:
+        values = {end: self._value(address, rule, end) for end in self.at}
+        mid = values["mid"]
+        if mid is None:
+            return None
+        low, high = values.get("low"), values.get("high")
+        low, high = (mid if low is None else low), (mid if high is None else high)
+        low, high = min(low, high, mid), max(low, high, mid)
+        return Finding(
+            address=address,
+            key=rule.usage_key,
+            mid=mid,
+            low=low * rule.range[0],
+            high=high * rule.range[1],
+            reason=rule.reason,
+            reference=str(rule.reference),
+        )
 
     def add(self, findings: Sequence[Finding]) -> int:
         """Keep what is new among ``findings`` and return how many that is."""
@@ -279,17 +317,17 @@ class _Run:
         return new
 
     def _value(self, address: str, rule: UsageAssumption, end: str) -> float | None:
-        figures = self.at[end].get(address, {})
-        known = {k: v for k, v in figures.items() if not isinstance(v, Unknown)}
+        figures = self.at[end].get(address, _NO_FIGURES)
         read = _references(rule)
         # The same figures give the same result, however often a sweep asks.
-        key = (
-            address,
-            id(rule),
-            tuple((k, known.get(k)) for k in read["usage"]),
-            tuple(self.load.get(k) for k in read["stack"]),
-        )
+        key: tuple[object, ...] = (address, id(rule))
+        if read["usage"]:
+            seen = [figures.get(k) for k in read["usage"]]
+            key += tuple(None if isinstance(v, Unknown) else v for v in seen)
+        if read["stack"]:
+            key += tuple(self.load.get(k) for k in read["stack"])
         if key not in self.facts.values:
+            known = {k: v for k, v in figures.items() if not isinstance(v, Unknown)}
             self.facts.values[key] = self._evaluate(address, rule, known)
         return self.facts.values[key]
 
@@ -333,8 +371,11 @@ def _enabled(graph: EstimateGraph, part: str, name: str, region: str | None) -> 
     )
 
 
+_NO_FIGURES: Final[Mapping[str, float | Unknown]] = {}
+
+
 def _known(usage: UsageMap, address: str, key: str) -> bool:
-    value = usage.get(address, {}).get(key)
+    value = usage.get(address, _NO_FIGURES).get(key)
     return value is not None and not isinstance(value, Unknown)
 
 
