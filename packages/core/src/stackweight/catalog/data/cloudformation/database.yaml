@@ -129,6 +129,7 @@ types:
       read_capacity: {from: ProvisionedThroughput.ReadCapacityUnits, as: number}
       write_capacity: {from: ProvisionedThroughput.WriteCapacityUnits, as: number}
       table_class: TableClass
+      hash_key: KeySchema.0.AttributeName
       range_key: KeySchema.1.AttributeName
       global_secondary_index:
         each: GlobalSecondaryIndexes

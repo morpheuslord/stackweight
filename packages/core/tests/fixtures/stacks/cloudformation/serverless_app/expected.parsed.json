@@ -658,23 +658,23 @@
      "source": "code",
      "value": "PAY_PER_REQUEST"
     },
-    "key_schema": {
+    "hash_key": {
      "origin": {
       "file": "template.yaml",
       "line": 149
      },
      "reason": null,
      "source": "code",
-     "value": [
-      {
-       "attribute_name": "owner",
-       "key_type": "HASH"
-      },
-      {
-       "attribute_name": "taken",
-       "key_type": "RANGE"
-      }
-     ]
+     "value": "owner"
+    },
+    "range_key": {
+     "origin": {
+      "file": "template.yaml",
+      "line": 149
+     },
+     "reason": null,
+     "source": "code",
+     "value": "taken"
     },
     "stream_enabled": {
      "origin": {
