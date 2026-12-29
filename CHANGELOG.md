@@ -29,6 +29,14 @@ came before it are summed up in its entry.
   never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look
   at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet.
   Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
+- Reports of a [wrong or missing price](https://morpheuslord.github.io/stackweight/catalog/report-a-price/). An issue form asks
+  for what decides the price; a program works it out again, compares it with the provider's official list, and answers on
+  the issue. `stackweight report price` fills the form in from your stack and leaves out names, accounts and secrets.
+- [Fixes for a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/) come with a file that proves them and
+  stays as a test. `stackweight report fix` checks it, and so does every pull request: without the change the wrong amount has
+  to come out, with it the right one, also with the whole official list.
+- A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
+  a real load, and `stackweight report bill`, which writes the lines for it.
 
 ### Fixed
 
