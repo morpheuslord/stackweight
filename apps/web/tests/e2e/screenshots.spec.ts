@@ -72,6 +72,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "deployments", path: `${PROJECT}/deployments`, ready: settled("Not part of the live") },
   { name: "request-flow", path: `${PROJECT}/load`, ready: settled("set off") },
   { name: "load-versions", path: `${PROJECT}/load/versions`, ready: settled("The code did") },
+  { name: "security-map", path: `${PROJECT}/security`, ready: settled("Fix now") },
   { name: "alerts", path: `${PROJECT}/alerts`, ready: settled("What to watch") },
   { name: "agent", path: `${PROJECT}/agent`, ready: settled("Ways to sign in") },
   {
@@ -98,6 +99,11 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
   { name: "outside-access", path: SHOP, ready: lens("Access") },
   { name: "outside-requests", path: SHOP, ready: view("Requests") },
   { name: "workspace-access", path: WORKSPACE, ready: lens("Access") },
+  {
+    name: "workspace-security",
+    path: `${WORKSPACE}?lens=security&node=aws_db_instance.main`,
+    ready: lens("Security"),
+  },
   { name: "workspace-requests", path: WORKSPACE, ready: view("Requests") },
   { name: "scaling-map", path: SCALING, ready: atHour("Network", 15.63) },
   { name: "scaling-load-flow", path: SCALING, ready: atHour("Load flow", 18.6) },
