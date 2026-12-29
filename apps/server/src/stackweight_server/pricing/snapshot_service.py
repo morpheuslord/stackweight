@@ -19,7 +19,8 @@ A load runs in this order:
    so prices that were kept are never taken for new ones.
    Prices read from published pages are few and each one is found on its own, so a page that
    changes can lose one price of many. Such a price keeps its last known row, with the date
-   it was read, and the problem is recorded in ``meta``.
+   it was read, and the problem is recorded in ``meta``. So does a price that jumped by more
+   than :data:`MAX_PAGE_JUMP` times, which is more often a rewritten page than a new price.
 5. Snapshots beyond ``keep`` for the provider are deleted with their rows.
 6. After the commit the table is analysed, so the planner knows about the new rows.
 
@@ -70,6 +71,8 @@ MAX_PROBLEMS: Final = 50
 """Most unread prices described in a snapshot's ``meta``."""
 MAX_ROW_DROP: Final = Decimal("0.2")
 """Largest fraction of a service's rows a refresh may lose without ``force``."""
+MAX_PAGE_JUMP: Final = 3
+"""How many times higher or lower a price read from a page may be than the last one read."""
 _COLUMNS: Final = (
     "id",
     "snapshot_id",
@@ -134,6 +137,15 @@ def row_count_problems(previous: dict[str, int], new: dict[str, int]) -> list[st
                 f"more than {int(MAX_ROW_DROP * 100)} percent fewer"
             )
     return problems
+
+
+def _far_apart(before: Decimal, after: Decimal) -> bool:
+    """Whether two readings of a price differ by more than :data:`MAX_PAGE_JUMP`.
+
+    A price that was free or becomes free counts too.
+    """
+    low, high = sorted((before, after))
+    return high > low * MAX_PAGE_JUMP
 
 
 def _by_service(regions: Mapping[tuple[str, str], int]) -> Counter[str]:
@@ -229,6 +241,8 @@ class SnapshotService:
             conn.commit()
             try:
                 regions: Counter[tuple[str, str]] = Counter()
+                if pages is not None and not force:
+                    rows = self._plausible(conn, provider, rows, pages)
                 counts = self._copy(conn, snapshot_id, provider, rows, regions)
                 if pages is not None:
                     kept = self._last_known(conn, provider, pages.unread)
@@ -307,6 +321,50 @@ class SnapshotService:
                     counts[row.service] += 1
                     by_region[row.service, row.region] += 1
         return counts
+
+    @staticmethod
+    def _plausible(
+        conn: psycopg.Connection[Any],
+        provider: str,
+        rows: Iterable[PriceRow],
+        pages: PageFetcher,
+    ) -> list[PriceRow]:
+        """Hold back a price that a page gave and that is far from the last one read there.
+
+        A page that was rewritten can put another figure where the price stood. Such a price
+        counts as unread, so its last known row stays in use, until someone who has looked at
+        the page forces a pull.
+        """
+        type Name = tuple[str, str, str, str]
+        found: dict[Name, list[PriceRow]] = {}
+        for row in rows:
+            source, price = (row.attributes.get(k, "") for k in ("source", "price"))
+            found.setdefault((row.service, row.region, source, price), []).append(row)
+        last = {
+            (tuple(map(str, name)), start): usd
+            for *name, start, usd in conn.execute(
+                "SELECT p.service, p.region, p.attributes ->> 'source', p.attributes ->> 'price', "
+                "p.tier_start, p.usd_per_unit FROM prices p JOIN price_snapshots s "
+                "ON s.id = p.snapshot_id WHERE s.status = 'active' AND p.provider = %s",
+                [provider],
+            ).fetchall()
+        }
+        out: list[PriceRow] = []
+        for name, group in found.items():
+            for row in group:
+                before = last.get((name, row.tier_start))
+                if before is not None and _far_apart(before, row.usd_per_unit):
+                    service, region, source, price = name
+                    pages.unread.append(UnreadPrice(service, source, price, region))
+                    pages.problems.append(
+                        f"{source} {price}: the page now gives ${row.usd_per_unit.normalize():f}, "
+                        f"far from the last ${before.normalize():f}, which stays in use; look at "
+                        "the page and force a pull if it is right"
+                    )
+                    break
+            else:
+                out.extend(group)
+        return out
 
     @staticmethod
     def _last_known(

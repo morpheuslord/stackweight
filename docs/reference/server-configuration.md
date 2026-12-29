@@ -98,6 +98,9 @@ is not downloaded again.
 A service that has more than 20 percent fewer rows than in the active snapshot is treated the
 same way: it keeps its last prices while the other services take their new ones. An
 administrator can take the new rows with `force` in the API or `--force` on the command line.
+A price read from a published page (Cloudflare, Vercel and the other platforms) that is more
+than three times higher or lower than the last one read there is held back as well, since that is
+more often a rewritten page than a new price; the Prices page names it, and `force` takes it.
 A refresh that brings nothing usable at all is refused, and the active prices stay as they were.
 
 ## Single sign-on

@@ -5,12 +5,15 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import httpx
 import psycopg
 import pytest
 
 from stackweight.catalog import Catalog
 from stackweight.pricing.errors import FetchError
 from stackweight.pricing.fetchers.base import PricePart, PriceRow
+from stackweight.pricing.fetchers.pages import PageFetcher
+from stackweight.pricing.pages import PricePage
 from stackweight.pricing.snapshot_file import SnapshotCorrupt, write_snapshot
 from stackweight_server.pricing.snapshot_service import (
     SnapshotRejected,
@@ -317,3 +320,44 @@ def test_asking_for_fewer_regions_is_no_loss(settings: Settings) -> None:
     service.refresh("aws", Regions({}), services={"AmazonEC2"}, regions=everywhere)
     result = service.refresh("aws", Regions({}), services={"AmazonEC2"}, regions={"us-east-1"})
     assert result.services == {"AmazonEC2": 6}
+
+
+def _page(amount: str, builds: str = "2") -> PageFetcher:
+    recipes = [
+        {"sku": "traffic", "unit": "GB", "phrase": "Traffic {amount} per GB"},
+        {"sku": "builds", "unit": "h", "phrase": "Builds {amount} per hour"},
+    ]
+    page = PricePage.model_validate(
+        {
+            "reference": "https://example.com/pricing",
+            "url": "https://example.com/pricing.md",
+            "service": "Platform",
+            "prices": recipes,
+        }
+    )
+    text = f"Traffic ${amount} per GB\n\nBuilds ${builds} per hour\n"
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, text=text)))
+    return PageFetcher("vercel", [page], client)
+
+
+def test_a_page_price_that_jumps_is_held_back_until_a_pull_is_forced(settings: Settings) -> None:
+    service = _service(settings)
+
+    def prices(fetcher: PageFetcher, *, force: bool = False) -> tuple[list[Decimal], Any]:
+        service.refresh("vercel", fetcher, services={"Platform"}, force=force)
+        with psycopg.connect(settings.database_url_sync) as conn:
+            found = conn.execute(
+                "SELECT p.usd_per_unit FROM prices p JOIN price_snapshots s "
+                "ON s.id = p.snapshot_id WHERE s.status = 'active' ORDER BY p.attributes->>'price'"
+            ).fetchall()
+            meta = conn.execute("SELECT meta FROM price_snapshots WHERE status = 'active'")
+            return [usd for (usd,) in found], (meta.fetchone() or ({},))[0]
+
+    assert prices(_page("0.15"))[0] == [2, Decimal("0.15")]
+    # Another price beside it still follows its page.
+    held, meta = prices(_page("20", builds="3"))
+    assert held == [3, Decimal("0.15")]
+    assert meta["kept"] == 1
+    assert "traffic: the page now gives $20, far from the last $0.15" in meta["problems"][0]
+    assert prices(_page("0.40"))[0] == [2, Decimal("0.40")]
+    assert prices(_page("20"), force=True)[0] == [2, 20]
