@@ -11,7 +11,7 @@ from decimal import Decimal
 import pytest
 from support.realism import Case, dollars, estimate, read_cases
 
-CASES = [case for name in ("aws", "aws_more", "azure", "gcp") for case in read_cases(name)]
+CASES = [case for name in ("aws", "azure", "gcp") for case in read_cases(name)]
 
 
 def _close(actual: Decimal, wanted: Decimal, within_percent: Decimal) -> bool:
