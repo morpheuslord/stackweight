@@ -456,7 +456,7 @@ is `dumb`) and is cleared before the result is printed, so standard output stays
 ## `stackweight compare`
 
 ```text
-stackweight compare BEFORE [AFTER] [--env-a NAME] [--env-b NAME] --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--with [NAME=]PATH]... [--with-after [NAME=]PATH]... [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--quiet]
+stackweight compare BEFORE [AFTER] [--env-a NAME] [--env-b NAME] --prices FILE... [--prices-after FILE]... [--load FILE] [--load-after FILE] [--scenario FILE] [--benchmarks DIR] [--with [NAME=]PATH]... [--with-after [NAME=]PATH]... [--copy NAME]... [--format table|json|markdown] [--title TEXT] [--out FILE] [--fail-if LIMIT]... [--require-tag RULE]... [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--region [CLOUD=]REGION]... [--quiet]
 ```
 
 Shows what changed between two versions of a system and why its cost and load moved. See
@@ -478,6 +478,7 @@ Shows what changed between two versions of a system and why its cost and load mo
 | `--format` | no | `table` (default), `json` ([the fields](comparison.md)) or `markdown`, a comment for a pull request |
 | `--title TEXT` | no | Heading of the Markdown (default `Cost and load`) |
 | `--fail-if LIMIT` | no | End with exit code 5 when a limit is passed: `cost` or `users`, then `>`, `>=`, `<` or `<=`, then an amount. With a sign it is a change against the version before (`cost>+10%`, `cost>+50`, `users<-5%`), without one the figure itself (`cost>2500`, `users<1000`). A figure that is not known fails its limit. Repeat for more |
+| `--require-tag RULE` | no | End with exit code 5 when a resource of the later version misses a tag: `owner`, `env=prod\|staging` or `backup=daily for aws_db_*`. See [the rules](../getting-started/pull-requests.md#tags-that-resources-must-have). Repeat for more |
 | `--out`, `--catalog`, `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster`, `--region`, `--quiet` | no | As for `evaluate`; used for both versions |
 
 | Exit code | When |
@@ -485,7 +486,7 @@ Shows what changed between two versions of a system and why its cost and load mo
 | 0 | The comparison was written, whatever it says |
 | 1 | A version, a price file, a definition or the scenario cannot be used, or the output cannot be written |
 | 2 | Usage error, or a limit that cannot be read |
-| 5 | A `--fail-if` limit was passed. The comparison was written |
+| 5 | A `--fail-if` limit was passed or a `--require-tag` tag is missing. The comparison was written |
 
 ## `stackweight define`
 
@@ -520,7 +521,7 @@ fit; 2 when something is missing and there is no terminal to ask on.
 ## `stackweight scan` and `push`
 
 ```text
-stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--markdown FILE] [--comment] [--json] [--quiet] [-C DIR]
+stackweight scan [PATHS]... [--with NAME=PATH]... [--prices FILE]... [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]... [--offline] [--ci] [--fail-if LIMIT]... [--require-tag RULE]... [--markdown FILE] [--comment] [--json] [--quiet] [-C DIR]
 stackweight push [-m MESSAGE] [--commit | --new-scan] [--branch NAME] [--keep NAME]... [--with-code] [the options of scan but --comment]
 ```
 
@@ -559,6 +560,7 @@ only asked on a terminal, on the first branch.
 | --- | --- |
 | `--ci` | Never ask, show no progress, and print JSON |
 | `--fail-if LIMIT` | End with exit code 5 when a limit is passed, as for `compare`. `push` then records nothing. Repeat for more |
+| `--require-tag RULE` | The same when a resource misses a tag: `owner`, `env=prod\|staging` or `backup=daily for aws_db_*`. It needs no server and no prices. See [the rules](../getting-started/pull-requests.md#tags-that-resources-must-have). Repeat for more |
 | `--markdown FILE` | Also write what changed and why to `FILE`, for a comment on a pull request |
 | `--comment` | `scan` only. In a build on GitHub or GitLab, write the same as one comment on the pull request, updated by every later build. A comment that can't be written is a note, not an error. [Comment on pull requests](../getting-started/pull-requests.md) has complete files |
 
@@ -568,7 +570,8 @@ also adds the text to the summary of the build. For a fork's code under `pull_re
 ends with exit code 1 before anything is read.
 
 The JSON has the branch, the scan before (`since`), each deployment with what was added, changed and removed,
-what is still to be filled in, the figures `before` and `after`, and `limits_passed`, one line for each. `push`
+what is still to be filled in, the figures `before` and `after`, `limits_passed`, one line for each, and `tags_to_fix`: the resource, its address, type, file
+and line, and its `problems`. `push`
 adds `saved`: the number, the branch, whether it was sent, and the address of its page. It is `null` when nothing
 was recorded.
 
@@ -579,9 +582,34 @@ command ends with an error instead of keeping the limit.
 | --- | --- |
 | 0 | Done, and every limit was kept |
 | 1 | Something could not be read, so nothing was recorded |
-| 2 | Usage error, or a limit that cannot be read |
+| 2 | Usage error, or a limit or a rule about tags that cannot be read |
 | 3 | The server could not be reached or refused |
-| 5 | A limit was passed |
+| 5 | A limit was passed or a tag is missing |
+
+## `stackweight ci`
+
+```text
+stackweight ci [--fail-if LIMIT]... [--require-tag RULE]... [-C DIR]
+```
+
+What the [GitHub Action and the GitLab template](../getting-started/pull-requests.md) run. It finds out from the
+variables of the host what the build is for:
+
+| The build is for | It does |
+| --- | --- |
+| A pull or merge request | `scan --comment`, held against the limits and the tags |
+| The default branch | `push --commit` with the message of the commit. Limits and tags don't stop it: the change is merged |
+| Anything else | `scan`, held against the limits and the tags |
+| A fork or Dependabot, which get no secrets | Only the rules about tags, and a note that says so |
+
+| Variable | Meaning |
+| --- | --- |
+| `STACKWEIGHT_AGENT_URL`, `STACKWEIGHT_AGENT_KEY` | The server and the key, as for [any build](../getting-started/agent.md#in-a-build). Without them nothing is recorded or compared |
+| `STACKWEIGHT_FAIL_IF` | More limits, one on each line or with `;` between them |
+| `STACKWEIGHT_REQUIRE_TAGS` | More rules about tags, written the same way |
+
+It ends with exit code 1 when there is a server but no key or no `.stackweight/project`, so that a build doesn't pass
+because it had nothing to compare with. Otherwise the exit codes are those of `scan` and `push`.
 
 ## `stackweight status`, `log`, `diff`, `show` and `blame`
 
@@ -677,7 +705,7 @@ These commands, and those in the sections above from `scan` on, end with:
 | 1 | It could not be done; the reason and what to do are printed |
 | 2 | Usage error, no project here, or a setting that is not valid |
 | 3 | The server could not be reached or refused |
-| 5 | `scan` and `push`: a `--fail-if` limit was passed |
+| 5 | `scan` and `push`: a `--fail-if` limit was passed or a `--require-tag` tag is missing |
 
 ## `stackweight completion`
 
@@ -893,4 +921,4 @@ The message is on standard error. Each command's section says exactly when.
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
 | 3 | `load --check`: something breaks or a goal is missed. Commands that talk to a server: it could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |
-| 5 | `compare`, `scan` and `push`: a `--fail-if` limit was passed |
+| 5 | `compare`, `scan`, `push` and `ci`: a `--fail-if` limit was passed or a `--require-tag` tag is missing |

@@ -19,7 +19,7 @@ export const CI_FILES: CiFile[] = [
     steps: [
       "Make a key below that may read results.",
       "Save it as the repository secret STACKWEIGHT_AGENT_KEY.",
-      "Add this file. GitHub gives the build its own token for the comment.",
+      "Add this file and change the limits and the tags to yours. GitHub gives the build its own token for the comment.",
     ],
     text: (origin) => `name: Stackweight
 
@@ -30,51 +30,23 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: stackweight-\${{ github.ref }}
-  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
-
-env:
-  STACKWEIGHT_AGENT_URL: ${origin}
+  pull-requests: write
 
 jobs:
-  check:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: python -m pip install "stackweight==<version>"
-      - name: Cost and load of this change
-        env:
-          STACKWEIGHT_AGENT_KEY: \${{ secrets.STACKWEIGHT_AGENT_KEY }}
-          GITHUB_TOKEN: \${{ github.token }}
-        run: stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"
-
-  record:
-    if: github.event_name == 'push'
+  stackweight:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
+      - uses: morpheuslord/stackweight@v<version>
         with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - run: python -m pip install "stackweight==<version>"
-      - name: Record it
-        env:
-          STACKWEIGHT_AGENT_KEY: \${{ secrets.STACKWEIGHT_AGENT_KEY }}
-          MESSAGE: \${{ github.event.head_commit.message }}
-        run: stackweight push --commit -m "$MESSAGE"
+          server: ${origin}
+          key: \${{ secrets.STACKWEIGHT_AGENT_KEY }}
+          fail-if: |
+            cost>+10%
+            users<100000
+          require-tags: |
+            owner
+            env=prod|staging
 `,
   },
   {
@@ -85,29 +57,15 @@ jobs:
       "Make a key below that may read results.",
       "Save it as the masked variable STACKWEIGHT_AGENT_KEY.",
       "Make a project access token with the role Reporter and the scope api. Save it as the masked variable STACKWEIGHT_COMMENT_TOKEN.",
-      "Add this file.",
+      "Add this file and change the limits and the tags to yours.",
     ],
-    text: (origin) => `.stackweight:
-  image: python:3.13-slim
-  variables:
-    STACKWEIGHT_AGENT_URL: ${origin}
-  before_script:
-    - python -m pip install "stackweight==<version>"
+    text: (origin) => `include:
+  - remote: https://raw.githubusercontent.com/morpheuslord/stackweight/v<version>/ci/gitlab.yml
 
-check:
-  extends: .stackweight
-  interruptible: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - stackweight scan --comment --fail-if "cost>+10%" --fail-if "users<100000"
-
-record:
-  extends: .stackweight
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  script:
-    - stackweight push --commit -m "$CI_COMMIT_TITLE"
+variables:
+  STACKWEIGHT_AGENT_URL: ${origin}
+  STACKWEIGHT_FAIL_IF: "cost>+10%; users<100000"
+  STACKWEIGHT_REQUIRE_TAGS: "owner; env=prod|staging"
 `,
   },
 ];

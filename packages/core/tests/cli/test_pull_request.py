@@ -14,6 +14,8 @@ from support.code_host import CodeHost, serving
 from typer.testing import CliRunner
 
 from stackweight.cli.app import app
+from stackweight.cli.build_cmd import rules_in
+from stackweight.cli.gate import parse_gates
 from stackweight.cli.pull_request import (
     LONGEST,
     CommentError,
@@ -24,6 +26,8 @@ from stackweight.cli.pull_request import (
     publish,
     with_limits,
 )
+from stackweight.cli.tag_rules import parse_tag_rules
+from stackweight.policy.tags import parse_tag_rule
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 TOKEN = "ghs_not-a-real-token"
@@ -282,21 +286,36 @@ def test_a_forks_build_with_secrets_stops_before_it_reads_anything(
 
 
 def test_the_files_in_the_guide_are_whole_and_ask_for_no_more_than_they_need() -> None:
-    guide = Path(__file__).parents[4] / "docs" / "getting-started" / "pull-requests.md"
-    blocks = re.findall(r"(?s)```yaml[^\n]*\n(.*?)```", guide.read_text(encoding="utf-8"))
+    root = Path(__file__).parents[4]
+    guide = (root / "docs" / "getting-started" / "pull-requests.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"(?s)```yaml title=[^\n]*\n(.*?)```", guide)
     hub, lab = (yaml.safe_load(block) for block in blocks)
-    assert hub["permissions"] == {"contents": "read"}
+    assert hub["permissions"] == {"contents": "read", "pull-requests": "write"}
     assert set(hub[True]) == {"pull_request", "push"}  # YAML reads "on" as true
-    check = hub["jobs"]["check"]
-    assert check["permissions"] == {"contents": "read", "pull-requests": "write"}
-    assert "head.repo.full_name == github.repository" in check["if"]
-    assert "permissions" not in hub["jobs"]["record"]
-    runs = [s["run"] for job in hub["jobs"].values() for s in job["steps"] if "run" in s]
-    runs += [line for job in ("check", "record") for line in lab[job]["script"]]
-    ours = [run for run in runs if run.startswith("stackweight ")]
-    assert len(ours) == 4
-    for run in ours:
-        words = shlex.split(run)
+    step = hub["jobs"]["stackweight"]["steps"][-1]
+    assert step["uses"] == "morpheuslord/stackweight@v<version>"
+    action = yaml.safe_load((root / "action.yml").read_text(encoding="utf-8"))
+    assert set(step["with"]) <= set(action["inputs"])
+    assert re.findall(r"(?m)^\| `([a-z-]+)` \|", guide) == list(action["inputs"])
+    template = "https://raw.githubusercontent.com/morpheuslord/stackweight/v<version>/ci/gitlab.yml"
+    assert lab["include"] == [{"remote": template}]
+    given = lab["variables"]
+    limits, tags = given["STACKWEIGHT_FAIL_IF"], given["STACKWEIGHT_REQUIRE_TAGS"]
+    assert rules_in(limits) == rules_in(step["with"]["fail-if"])
+    assert rules_in(tags) == rules_in(step["with"]["require-tags"])
+    assert len(parse_gates(rules_in(limits))) == len(parse_tag_rules(rules_in(tags))) == 2
+    rules = guide.partition("```text\nowner ")[2].partition("```")[0]
+    for line in ("owner " + rules).splitlines():
+        parse_tag_rule(line.partition("   ")[0])
+
+
+def test_every_command_in_the_guide_has_its_options() -> None:
+    guide = Path(__file__).parents[4] / "docs" / "getting-started" / "pull-requests.md"
+    text = guide.read_text(encoding="utf-8")
+    lines = re.findall(r"(?m)^(?:\$ )?(stackweight .*)$", text)
+    assert len(lines) > 1
+    for line in lines:
+        words = shlex.split(line)
         helped = re.sub(r"\x1b\[[0-9;]*m", "", call(words[1], "--help").output)
         for word in words:
-            assert not word.startswith("--") or word in helped, run
+            assert not word.startswith("--") or word in helped, line
