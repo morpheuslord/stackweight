@@ -234,7 +234,7 @@ Exit code 0 on success; 1 when the stack cannot be used, the output cannot be wr
 ## `stackweight security`
 
 ```text
-stackweight security [PATH] (--cloud FOLDER | --run) [--regions LIST] [--profile NAME] [--subscription ID] [--project-id ID] [--state FILE] [--save FILE] [--format table|json] [--out FILE] [--fail-on SEVERITY] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
+stackweight security [PATH] (--cloud FOLDER | --run) [--regions LIST] [--profile NAME] [--subscription ID] [--project-id ID] [--state FILE] [--save FILE] [--all] [--format table|json] [--out FILE] [--fail-on now|soon|look|never] [--catalog DIRECTORY] [--env NAME] [--var-file F]... [--var KEY=VALUE]... [--workspace W] [--extra-var KEY=VALUE]... [--cluster [ROOT:]KEY=VALUE,...]...
 ```
 
 Shows what runs in the cloud over the code: what the internet reaches, and what differs. This is an
@@ -249,11 +249,12 @@ optional step after a deployment, and the only command that needs access to an a
 | `--run` | this or `--cloud` | Have cloudg read the account now, in the clouds and regions of the code. With `--cloud`, its files are kept there |
 | `--regions LIST` | no | With `--run`: read these regions, or `all` |
 | `--profile NAME`, `--subscription ID`, `--project-id ID` | no | With `--run`: the AWS profile, Azure subscription or Google Cloud project |
-| `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which. Only identifiers are read from it |
+| `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which, and what was applied. Only identifiers, the settings that the map compares, firewall rules and policy names are read from it |
 | `--save FILE` | no | Also write what the map needs of the running cloud to this file, without secrets |
 | `--format FORMAT` | no | `table` (the default) or `json` |
 | `--out FILE` | no | Write to this file instead of standard output |
-| `--fail-on SEVERITY` | no | Exit with 1 when a difference, a finding or a path on this code's resources is at least this severe: `critical`, `high`, `medium`, `low` or `never` (the default). What does not hold does not count |
+| `--all` | no | Also list every difference, way and finding that the problems sum up |
+| `--fail-on WHAT` | no | Exit with 1 when there is a problem to fix `now`, to fix `soon` or worse, or to `look` at or worse. `never` is the default |
 | `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
 | `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse` |
 

@@ -57,7 +57,8 @@ class Claims:
         self.to: dict[str, list[Judged]] = {}
         for path in live.paths:
             if path.steps and path.steps[0].id == INTERNET:
-                self.to.setdefault(path.steps[-1].id, []).append(self.paths[path.id])
+                for step in path.steps[1:]:
+                    self.to.setdefault(step.id, []).append(self.paths[path.id])
 
     def finding(self, claim: LiveFinding) -> Judged:
         """Return whether a finding holds, and why it does not."""

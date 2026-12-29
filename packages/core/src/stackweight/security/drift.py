@@ -15,19 +15,21 @@ from stackweight.security.kinds import kinds
 from stackweight.security.match import Matches
 from stackweight.security.model import (
     Difference,
+    LiveApplied,
     LiveCloud,
     LiveResource,
     LiveRule,
     NotInCode,
+    Origin,
     Running,
     Severity,
 )
 
-__all__ = ["ANYONE", "Sides", "differences", "spoken"]
+__all__ = ["ANYONE", "HOLDS_DATA", "Sides", "differences", "older_state", "spoken"]
 
 ANYONE: Final = frozenset({"0.0.0.0/0", "::/0"})
 _INSIDE: Final = frozenset({"network", "closed", "addresses", "cloudflare", "cloudfront"})
-_STORES: Final = frozenset(
+HOLDS_DATA: Final = frozenset(
     {
         *("aws_db_instance", "aws_rds_cluster", "aws_rds_cluster_instance", "aws_s3_bucket"),
         *("aws_redshift_cluster", "aws_docdb_cluster", "aws_neptune_cluster"),
@@ -83,6 +85,7 @@ def differences(
         *_settings(sides),
         *_policies(sides),
     ]
+    found = [_told(d) for d in found]
     order = {s: i for i, s in enumerate(("critical", "high", "medium", "low", "info"))}
     kinds_ = ("exposed", "opened", "not_in_code", "missing", "changed", "closed")
     return sorted(
@@ -96,11 +99,44 @@ def differences(
     )
 
 
+_BY_HAND: Final = {
+    "opened": "It was added by hand.",
+    "closed": "It was taken away by hand.",
+    "missing": "It was deleted by hand.",
+    "changed": "It was changed by hand.",
+}
+_HARMLESS: Final = frozenset({"closed", "missing", "changed"})
+
+
+def _told(found: Difference) -> Difference:
+    """Return a difference that says where it comes from.
+
+    What only waits for the code to be applied is no drift. It is still open until then, so only
+    what lets nobody in loses its severity.
+    """
+    if found.origin == "both":
+        said = "Both changed since the code was applied last."
+    elif found.origin == "not_applied":
+        said = "The code was changed and is not applied yet."
+    elif found.origin == "by_hand":
+        added = found.setting == "policy"
+        said = _BY_HAND["opened" if added else found.kind]
+    else:
+        return found
+    waits = found.origin == "not_applied" and found.kind in _HARMLESS and found.setting != "policy"
+    return found.model_copy(
+        update={
+            "message": f"{found.message} {said}",
+            "severity": "info" if waits else found.severity,
+        }
+    )
+
+
 def _exposed(sides: Sides, running: Iterable[Running]) -> Iterator[Difference]:
     for item in running:
         if item.internet != "yes" or item.code_level not in _INSIDE:
             continue
-        store = sides.reader.graph.resources[item.address].type in _STORES
+        store = sides.reader.graph.resources[item.address].type in HOLDS_DATA
         said = {
             "cloudflare": "only Cloudflare may reach it",
             "cloudfront": "only CloudFront may reach it",
@@ -132,8 +168,9 @@ def _rules(sides: Sides) -> Iterator[Difference]:
             for r in sides.live.resources
             if live.id in (r.groups or ()) and r.id in sides.matches.by_id
         )
-        yield from _opened(address, live, code, there, behind)
-        yield from _closed(address, live, code, there, behind)
+        applied = (sides.live.applied or {}).get(address)
+        yield from _opened(address, live, code, there, behind, applied)
+        yield from _closed(address, live, code, there, behind, applied)
 
 
 def _by_address(sides: Sides, rule: LiveRule) -> LiveRule:
@@ -144,7 +181,12 @@ def _by_address(sides: Sides, rule: LiveRule) -> LiveRule:
 
 
 def _opened(
-    address: str, live: LiveResource, code: CodeRules, there: Sequence[LiveRule], behind: list[str]
+    address: str,
+    live: LiveResource,
+    code: CodeRules,
+    there: Sequence[LiveRule],
+    behind: list[str],
+    applied: LiveApplied | None,
 ) -> Iterator[Difference]:
     for rule in there:
         if any(covers(r, rule) for r in code.rules):
@@ -160,11 +202,19 @@ def _opened(
             message=f"{address} lets in {_short(rule)}. No rule in the code does.",
             running=_short(rule),
             affects=behind,
+            ports=rule.ports if rule.protocol != "udp" else f"udp {rule.ports}",
+            source=rule.source,
+            origin=_who_opened(rule, applied),
         )
 
 
 def _closed(
-    address: str, live: LiveResource, code: CodeRules, there: Sequence[LiveRule], behind: list[str]
+    address: str,
+    live: LiveResource,
+    code: CodeRules,
+    there: Sequence[LiveRule],
+    behind: list[str],
+    applied: LiveApplied | None,
 ) -> Iterator[Difference]:
     for rule in code.rules:
         if any(covers(r, rule) for r in there):
@@ -182,7 +232,30 @@ def _closed(
             message=f"The code lets {_short(rule)} into {address}. The running one does not.",
             in_code=_short(rule),
             affects=behind,
+            ports=rule.ports if rule.protocol != "udp" else f"udp {rule.ports}",
+            source=rule.source,
+            origin=_who_closed(rule, applied),
         )
+
+
+def _who_opened(rule: LiveRule, applied: LiveApplied | None) -> Origin | None:
+    """Return who a running rule comes from that is not in the code.
+
+    One that was applied was taken out of the code since. One that Terraform only came across, on
+    a firewall whose rules are resources of their own, can be from anybody.
+    """
+    if applied is None:
+        return None
+    if any(covers(r, rule) for r in applied.rules):
+        return "not_applied"
+    return None if any(covers(r, rule) for r in applied.inline) else "by_hand"
+
+
+def _who_closed(rule: LiveRule, applied: LiveApplied | None) -> Origin | None:
+    if applied is None:
+        return None
+    known = any(covers(r, rule) for r in (*applied.rules, *applied.inline))
+    return "by_hand" if known else "not_applied"
 
 
 def _short(rule: LiveRule) -> str:
@@ -196,6 +269,9 @@ def _short(rule: LiveRule) -> str:
 def _missing(sides: Sides, running: Iterable[Running]) -> Iterator[Difference]:
     for item in running:
         if item.state == "missing":
+            origin: Origin | None = None
+            if sides.live.applied is not None:
+                origin = "by_hand" if item.address in sides.live.applied else "not_applied"
             names = _name(sides.reader, item.address)
             called = f" ({names})" if names else ""
             yield Difference(
@@ -203,6 +279,7 @@ def _missing(sides: Sides, running: Iterable[Running]) -> Iterator[Difference]:
                 severity="medium",
                 address=item.address,
                 message=f"{item.address}{called} is in the code and does not run.",
+                origin=origin,
             )
 
 
@@ -257,7 +334,38 @@ def _settings(sides: Sides) -> Iterator[Difference]:
                 setting=name,
                 in_code=spoken(wanted),
                 running=spoken(found),
+                origin=_who_set(name, wanted, found, (sides.live.applied or {}).get(address)),
             )
+
+
+def older_state(sides: Sides) -> int:
+    """Return how many settings are the same in code and cloud, and something else in the state."""
+    count = 0
+    for address, applied in (sides.live.applied or {}).items():
+        live, resource = sides.matches.live(address), sides.reader.graph.resources.get(address)
+        kind = kinds().get(live.kind) if live is not None else None
+        if live is None or resource is None or kind is None:
+            continue
+        for name, before in applied.settings.items():
+            wanted, found = (
+                _wanted(sides.reader, resource, name),
+                live.settings.get(kind.same[name]),
+            )
+            if wanted is not None and found is not None and _agree(name, wanted, found):
+                count += not _agree(name, before, found)
+    return count
+
+
+def _who_set(
+    name: str, wanted: object, found: object, applied: LiveApplied | None
+) -> Origin | None:
+    """Return who changed a setting, from what it was when the code was applied last."""
+    before = applied.settings.get(name) if applied is not None else None
+    if before is None:
+        return None
+    if _agree(name, wanted, before):
+        return "by_hand"
+    return "not_applied" if _agree(name, before, found) else "both"
 
 
 def _wanted(reader: GraphReader, resource: Resource, name: str) -> object:
@@ -308,7 +416,14 @@ def _policies(sides: Sides) -> Iterator[Difference]:
                 ),
                 setting="policy",
                 running=name,
+                origin=_who_attached(name, (sides.live.applied or {}).get(role.address)),
             )
+
+
+def _who_attached(name: str, applied: LiveApplied | None) -> Origin | None:
+    if applied is None or name in applied.seen:
+        return None
+    return "not_applied" if name in applied.policies else "by_hand"
 
 
 def _code_policies(reader: GraphReader, role: Resource) -> set[str] | None:

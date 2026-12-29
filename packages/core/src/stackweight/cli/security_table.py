@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Final
 
 from stackweight.history.plain import count_word
 from stackweight.security.model import (
+    ACTIONS,
     SEVERITIES,
+    Action,
     Difference,
     MapFinding,
     MapPath,
-    Running,
+    Problem,
     SecurityMap,
 )
 
@@ -19,6 +21,22 @@ __all__ = ["render_security", "summary_line"]
 
 _MAX_FINDINGS: Final = 20
 _MAX_PATHS: Final = 5
+_HEADS: Final[Mapping[Action, str]] = {
+    "now": "Fix now",
+    "soon": "Fix soon",
+    "look": "Look at it",
+    "fine": "Nothing gets through as it is",
+}
+_COUNTED: Final[Mapping[Action, str]] = {
+    "now": "to fix now",
+    "soon": "to fix soon",
+    "look": "to look at",
+}
+_ORIGINS: Final = {
+    "by_hand": "Changed by hand since the code was applied.",
+    "not_applied": "The code was changed and is not applied yet.",
+    "both": "Both the code and the running cloud changed.",
+}
 _WIDTH: Final = max(len(s) for s in SEVERITIES)
 
 
@@ -27,25 +45,55 @@ def summary_line(found: SecurityMap) -> str:
     counts = found.counts
     return (
         f"{counts.running} of {count_word(counts.in_code, 'resource')} found running, "
-        f"{counts.open} open to the internet, {count_word(counts.differences, 'difference')}"
+        f"{counts.open} open to the internet, {_to_do(counts.problems)}"
     )
 
 
-def render_security(found: SecurityMap) -> str:
-    """Return the whole map as plain text."""
+def _to_do(problems: Mapping[Action, int]) -> str:
+    told = [f"{problems[a]} {_COUNTED[a]}" for a in ACTIONS if a in problems and a != "fine"]
+    return ", ".join(told) or "nothing to do"
+
+
+def render_security(found: SecurityMap, *, everything: bool = False) -> str:
+    """Return the map as plain text.
+
+    Args:
+        found: The map.
+        everything: Whether to list every difference, way and finding as well, which the problems
+            already sum up.
+    """
     lines = [
         f"The running cloud, read by {found.tool} on {found.read_at:%Y-%m-%d %H:%M} UTC",
         f"  {summary_line(found)}",
+        *_problems(found.problems),
         *_open(found),
-        *_not_known(found),
-        *_differences(found.differences),
-        *_paths(found.paths, looked=found.paths_read),
-        *_findings(found.findings),
+        *(_lines(found) if everything else ()),
         *_refuted(found),
         *_unsure(found),
         *_gaps(found),
     ]
     return "\n".join(lines) + "\n"
+
+
+def _problems(rows: Sequence[Problem]) -> Iterator[str]:
+    for action in ACTIONS:
+        for n, row in enumerate(r for r in rows if r.action == action):
+            if n == 0:
+                yield ""
+                yield f"{_HEADS[action]}:"
+            yield f"  {row.title}"
+            origin = _ORIGINS.get(row.origin or "")
+            yield from (f"      {w}" for w in [*([origin] if origin else []), *row.why])
+            if row.missing:
+                yield f"      Not sure: {'; '.join(row.missing)}."
+            if row.fix:
+                yield f"      Fix: {row.fix}"
+
+
+def _lines(found: SecurityMap) -> Iterator[str]:
+    yield from _differences(found.differences)
+    yield from _paths(found.paths, looked=found.paths_read)
+    yield from _findings(found.findings)
 
 
 def _open(found: SecurityMap) -> Iterator[str]:
@@ -67,23 +115,6 @@ def _open(found: SecurityMap) -> Iterator[str]:
         elif row.code_level not in ("unknown", None):
             note = "closed in the code"
         yield f"  {row.address:<{width}}  {ports:<14}  {note}".rstrip()
-
-
-def _not_known(found: SecurityMap) -> Iterator[str]:
-    rows = [r for r in found.resources if r.internet == "unknown" and r.state == "running"]
-    if not rows:
-        return
-    yield ""
-    yield "Not known whether the internet reaches it:"
-    for why, same in _by_reason(rows).items():
-        yield f"  {', '.join(same)}: {why}"
-
-
-def _by_reason(rows: Iterable[Running]) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
-    for row in rows:
-        out.setdefault(row.because or "nothing says so", []).append(row.address)
-    return out
 
 
 def _differences(rows: Sequence[Difference]) -> Iterator[str]:

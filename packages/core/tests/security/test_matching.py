@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from support.running import asset, code, edge, told, write
 
-from stackweight.security import SecurityMap, read_cloudg, security_map, with_state
+from stackweight.security import SecurityMap, State, read_cloudg, security_map, with_state
 
 EC2 = "arn:aws:ec2:eu-west-1:123456789012"
 AWS = 'provider "aws" { region = "eu-west-1" }\n'
@@ -39,7 +39,7 @@ def test_two_that_have_the_same_name_are_not_guessed_at(tmp_path: Path) -> None:
 def test_the_state_settles_what_a_name_cannot(tmp_path: Path) -> None:
     graph = code(tmp_path / "code", AWS + WEB)
     live = read_cloudg(write(tmp_path / "cloud", [machine(1), machine(2)]))
-    found = security_map(graph, with_state(live, {"aws_instance.web": ["i-2"]}))
+    found = security_map(graph, with_state(live, State({"aws_instance.web": ["i-2"]})))
     web = found.of("aws_instance.web")
     assert web is not None
     assert (web.id, web.found_by) == (f"{EC2}:instance/i-2", "state")
