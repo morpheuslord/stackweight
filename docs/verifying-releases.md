@@ -13,6 +13,7 @@ The commands use version 1.0.2. For another release, put its number in every pla
 | Wheel, sdist, agent executables and `SHA256SUMS` | GitHub release assets | Sigstore signature bundles (`*.sigstore.json`) and build provenance attestations, then checksums |
 | CycloneDX SBOMs for the core package, the server and the web app (`*.cdx.json`) | GitHub release assets | The same: Sigstore bundles, provenance attestations and `SHA256SUMS` |
 | OpenAPI document and `ParsedStack` JSON Schema | GitHub release assets | The same |
+| Homebrew formula (`stackweight.rb`, after 1.0.2) | GitHub release assets, and the tap `morpheuslord/homebrew-tap` | The same. It holds the checksums of the macOS executables |
 | Price snapshots (`stackweight-prices-<provider>-X.Y.Z.jsonl.gz`) | GitHub release assets | The same, then `stackweight prices verify`, which checks the rows against the hash in the file's header |
 | Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | The signed commit under the git tag `vX.Y.Z` | `git verify-commit` |
@@ -46,8 +47,8 @@ python -m sigstore verify github stackweight-1.0.2-py3-none-any.whl \
 ## Verify an agent executable
 
 The standalone agents (`stackweight-agent-linux-x86_64`, `stackweight-agent-linux-aarch64`,
-`stackweight-agent-windows-x86_64.exe`) are built by PyInstaller on GitHub-hosted runners in
-the release workflow. Each one is listed in `SHA256SUMS`, has a `.sigstore.json` bundle, and
+`stackweight-agent-windows-x86_64.exe`, and after 1.0.2 `stackweight-agent-macos-arm64` and
+`stackweight-agent-macos-x86_64`) are built by PyInstaller on GitHub-hosted runners in the release workflow. Each one is listed in `SHA256SUMS`, has a `.sigstore.json` bundle, and
 is covered by the build provenance attestation.
 
 ```sh
@@ -78,6 +79,30 @@ Select-String stackweight-agent-windows-x86_64.exe SHA256SUMS
 The executables are not signed with an Authenticode certificate, so Windows SmartScreen may
 warn before the first run. The Sigstore signature and the provenance attestation are what
 show that a file came from this repository's release workflow.
+
+### On a Mac
+
+The macOS files are signed the same way, and not with an Apple developer certificate. `gh release download`,
+`curl` and Homebrew give you a file that runs as it is. A browser marks what it downloads, and macOS then
+refuses to open it. Verify the file first, then take the mark away:
+
+```sh
+gh attestation verify stackweight-agent-macos-arm64 --repo morpheuslord/stackweight
+xattr -d com.apple.quarantine stackweight-agent-macos-arm64
+chmod +x stackweight-agent-macos-arm64
+./stackweight-agent-macos-arm64 --version
+```
+
+On an Intel Mac, the file is `stackweight-agent-macos-x86_64`.
+
+With Homebrew there is nothing to do: the formula holds the checksum of the file, and Homebrew compares it.
+The release workflow writes the formula and publishes it as `stackweight.rb` with the other assets, signed like them.
+The [tap](https://docs.brew.sh/Taps) takes a new formula only after it has checked where it was built. To check the
+one you have:
+
+```sh
+gh attestation verify "$(brew --repository morpheuslord/tap)/Formula/stackweight.rb" --repo morpheuslord/stackweight
+```
 
 ## Verify the SBOMs and other assets
 
