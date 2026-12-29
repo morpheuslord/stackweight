@@ -7,7 +7,7 @@ Do not edit it by hand.
 
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
-| AWS | 255 | 1250 | 20 | 3 |
+| AWS | 254 | 1251 | 20 | 3 |
 | Azure | 155 | 833 | 7 | 6 |
 | Google Cloud | 91 | 937 | 5 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
@@ -20,6 +20,8 @@ Do not edit it by hand.
 | Redis Cloud | 3 | 13 | 0 | 0 |
 | Snowflake | 2 | 33 | 0 | 0 |
 | Databricks | 3 | 34 | 0 | 0 |
+| Twingate | 1 | 17 | 0 | 0 |
+| Tailscale | 1 | 20 | 0 | 0 |
 | Kubernetes | 1 | 47 | 0 | 0 |
 | Outside services | 1 | 0 | 0 | 0 |
 
@@ -147,8 +149,7 @@ Do not edit it by hand.
 | `aws_glue_crawler` | `crawler_runs` (usage) |
 | `aws_glue_job` | `job_runs` (usage) |
 | `aws_grafana_workspace` | `editors` (usage), `viewers` (usage) |
-| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage) |
-| `aws_guardduty_detector_feature` |  |
+| `aws_guardduty_detector` | `management_events` (usage), `flow_and_dns_logs` (usage), `s3_events` (usage), `eks_audit_logs` (usage), `runtime_monitoring` (usage), `lambda_network_logs` (usage), `database_logins` (usage), `malware_scans` (usage) |
 | `aws_inspector2_enabler` | `ec2_instances` (usage), `container_images` (usage), `container_rescans` (usage), `functions` (usage) |
 | `aws_instance` | `instance_hours` (fixed), `detailed_monitoring` (fixed), `cpu_credits` (usage) |
 | `aws_iot_topic_rule` | `rules_triggered` (usage), `actions` (usage), `messages` (usage), `connection_minutes` (usage) |
@@ -808,6 +809,7 @@ Free types (no charge of their own):
 - `aws_grafana_workspace_saml_configuration`
 - `aws_grafana_workspace_service_account`
 - `aws_grafana_workspace_service_account_token`
+- `aws_guardduty_detector_feature`
 - `aws_guardduty_filter`
 - `aws_guardduty_invite_accepter`
 - `aws_guardduty_ipset`
@@ -3923,6 +3925,61 @@ Free types (no charge of their own):
 - `databricks_workspace_conf`
 - `databricks_workspace_file`
 
+## Twingate
+
+| Type | Priced parts |
+|---|---|
+| `twingate_account` | `starter_plan` (usage), `teams_plan` (usage), `business_plan` (usage), `enterprise_plan` (usage) |
+
+Free types (no charge of their own):
+
+- `twingate_connector`
+- `twingate_connector_tokens`
+- `twingate_dns_filtering_profile`
+- `twingate_gateway`
+- `twingate_group`
+- `twingate_kubernetes_resource`
+- `twingate_postgresql_resource`
+- `twingate_remote_network`
+- `twingate_resource`
+- `twingate_resource_access`
+- `twingate_service_account`
+- `twingate_service_account_key`
+- `twingate_ssh_certificate_authority`
+- `twingate_ssh_resource`
+- `twingate_user`
+- `twingate_web_app_resource`
+- `twingate_x509_certificate_authority`
+
+## Tailscale
+
+| Type | Priced parts |
+|---|---|
+| `tailscale_tailnet` | `personal_plan` (usage), `standard_plan` (usage), `premium_plan` (usage), `enterprise_plan` (usage), `tagged_devices` (usage) |
+
+Free types (no charge of their own):
+
+- `tailscale_acl`
+- `tailscale_aws_external_id`
+- `tailscale_contacts`
+- `tailscale_device_authorization`
+- `tailscale_device_key`
+- `tailscale_device_subnet_routes`
+- `tailscale_device_tags`
+- `tailscale_dns_configuration`
+- `tailscale_dns_nameservers`
+- `tailscale_dns_preferences`
+- `tailscale_dns_search_paths`
+- `tailscale_dns_split_nameservers`
+- `tailscale_federated_identity`
+- `tailscale_logstream_configuration`
+- `tailscale_oauth_client`
+- `tailscale_posture_integration`
+- `tailscale_service`
+- `tailscale_tailnet_key`
+- `tailscale_tailnet_settings`
+- `tailscale_webhook`
+
 ## Kubernetes
 
 | Type | Priced parts |
@@ -4524,6 +4581,15 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | `supabase_project` | `active_users` | Supabase | `price: active_users` |
 | `supabase_project` | `function_calls` | Supabase | `price: function_calls` |
 | `supabase_project` | `realtime_messages` | Supabase | `price: realtime_messages` |
+| `tailscale_tailnet` | `personal_plan` | Tailscale | `price: standard` |
+| `tailscale_tailnet` | `standard_plan` | Tailscale | `price: standard` |
+| `tailscale_tailnet` | `premium_plan` | Tailscale | `price: premium` |
+| `tailscale_tailnet` | `enterprise_plan` | Tailscale | `price: not_published` |
+| `tailscale_tailnet` | `tagged_devices` | Tailscale | `price: tagged_device` |
+| `twingate_account` | `starter_plan` | Twingate | `price: teams` |
+| `twingate_account` | `teams_plan` | Twingate | `price: teams` |
+| `twingate_account` | `business_plan` | Twingate | `price: business` |
+| `twingate_account` | `enterprise_plan` | Twingate | `price: not_published` |
 | `upstash_redis_database` | `commands` | Upstash Redis | `price: commands` |
 | `upstash_redis_database` | `storage` | Upstash Redis | `price: storage` |
 | `upstash_redis_database` | `bandwidth` | Upstash Redis | `price: bandwidth` |

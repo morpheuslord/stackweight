@@ -126,8 +126,9 @@ Where the 2,637 dollars go, from `estimate.totals.by_service` in the JSON output
 | S3, CloudWatch Logs, SQS, data transfer, addresses and the database password | 98 |
 
 Every line item is priced, almost all of it from the load. The rest is the `usage` section. Without
-the definition, `stackweight estimate` gives 1,254.58 dollars, because the parts priced by use stay unpriced. With the made-up
-prices the two figures are 2,645.76 and 1,255.47.
+the definition, `stackweight estimate` gives about 1,255 dollars, because it takes
+[a light use](estimate.md#figures-nobody-gave) for the parts priced by use. With the made-up
+prices the two figures are 2,645.88 and 1,255.93.
 
 The output ends with steps that the stack's own rules do not allow, such as
 `aws_instance.api[0] -> aws_s3_bucket.uploads`. The example gives its servers no IAM role. In a real

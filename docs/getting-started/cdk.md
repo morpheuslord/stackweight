@@ -55,23 +55,24 @@ $ stackweight prices import \
     --out prices.jsonl.gz --source "fixture: made-up prices"
 wrote prices.jsonl.gz: 45 aws price rows
 $ stackweight estimate packages/core/tests/fixtures/stacks/cdk/aws_realistic --prices prices.jsonl.gz
-RESOURCE                                                      COMPONENT                     CATEGORY        QUANTITY  MONTHLY USD
-cdk.aws_db_instance.ShopData/Database                         instance_hours                fixed           730 hour       372.30
-cdk.aws_db_instance.ShopData/Database                         storage                       fixed       200 GB-month        52.00
-cdk.aws_db_instance.ShopData/Database                         backup_storage                usage         0 GB-month         0.00
-cdk.aws_db_instance.ShopData/Database                         secret_months                 hidden    1 secret-month         0.40
-cdk.aws_db_instance.ShopData/Replica                          instance_hours                fixed           730 hour       182.50
-cdk.aws_db_instance.ShopData/Replica                          storage                       fixed       200 GB-month        26.00
-cdk.aws_eip.ShopNetwork/Vpc/PublicSubnet1/EIP                 address_hours                 fixed           730 hour         3.65
-cdk.aws_elasticache_cluster.ShopData/Cache                    node_hours                    fixed           730 hour       116.80
-cdk.aws_instance.ShopApp/Api/Server0                          instance_hours                fixed           730 hour        73.00
-cdk.aws_instance.ShopApp/Api/Server0                          root_volume_storage           hidden       30 GB-month         2.73
-cdk.aws_instance.ShopApp/Worker/Server0                       instance_hours                fixed           730 hour        62.05
-cdk.aws_instance.ShopApp/Worker/Server0                       root_volume_storage           hidden       50 GB-month         4.55
-cdk.aws_lb.ShopApp/Edge                                       application_hours             fixed           730 hour        17.52
-cdk.aws_lb.ShopApp/Edge                                       application_lcu               hidden     14.6 LCU-hour         0.12
-cdk.aws_lb.ShopApp/Edge                                       load_balancer_node_addresses  hidden         1460 hour         7.30
-cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway  hours                         fixed           730 hour        40.88
+RESOURCE                                                      COMPONENT                                           CATEGORY        QUANTITY  MONTHLY USD
+...
+cdk.aws_db_instance.ShopData/Database                         instance_hours                                      fixed           730 hour       372.30
+cdk.aws_db_instance.ShopData/Database                         storage                                             fixed       200 GB-month        52.00
+cdk.aws_db_instance.ShopData/Database                         backup_storage                                      usage         0 GB-month         0.00
+cdk.aws_db_instance.ShopData/Database                         secret_months                                       hidden    1 secret-month         0.40
+cdk.aws_db_instance.ShopData/Replica                          instance_hours                                      fixed           730 hour       182.50
+cdk.aws_db_instance.ShopData/Replica                          storage                                             fixed       200 GB-month        26.00
+cdk.aws_eip.ShopNetwork/Vpc/PublicSubnet1/EIP                 address_hours                                       fixed           730 hour         3.65
+cdk.aws_elasticache_cluster.ShopData/Cache                    node_hours                                          fixed           730 hour       116.80
+cdk.aws_instance.ShopApp/Api/Server0                          instance_hours                                      fixed           730 hour        73.00
+cdk.aws_instance.ShopApp/Api/Server0                          root_volume_storage                                 hidden       30 GB-month         2.73
+cdk.aws_instance.ShopApp/Worker/Server0                       instance_hours                                      fixed           730 hour        62.05
+cdk.aws_instance.ShopApp/Worker/Server0                       root_volume_storage                                 hidden       50 GB-month         4.55
+cdk.aws_lb.ShopApp/Edge                                       application_hours                                   fixed           730 hour        17.52
+cdk.aws_lb.ShopApp/Edge                                       application_lcu                                     hidden     14.6 LCU-hour         0.12
+cdk.aws_lb.ShopApp/Edge                                       load_balancer_node_addresses                        hidden         1460 hour         7.30
+cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway  hours                                               fixed           730 hour        40.88
 ...
 
 Total: 1255.93 USD per month
@@ -183,7 +184,7 @@ other profiles.
 
 This small definition has only page views. The repository also holds a full one, with logins, orders,
 uploads and the queue. Its targets are types and tags in place of addresses, so the same file fits the
-shop in Terraform, Ansible, CloudFormation and the CDK, and gives 2,645.76 USD a month for each. See
+shop in Terraform, Ansible, CloudFormation and the CDK, and gives 2,645.88 USD a month for each. See
 [A realistic example](realistic-example.md):
 
 ```sh

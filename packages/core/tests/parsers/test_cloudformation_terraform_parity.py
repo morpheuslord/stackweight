@@ -59,7 +59,9 @@ class Twin:
         other: The CloudFormation or CDK fixture.
         snapshot: Writes its fixture prices.
         names: Name in the other version's addresses to Terraform address.
-        baseline_total: The total both reach with the fixture prices and no usage.
+        baseline_total: The total both reach with the fixture prices and no usage given. The light
+            use worked out for it adds 0.4568: 14.6 capacity unit hours (0.02 units) 0.1168, S3
+            storage 0.25, puts 0.05 and gets 0.04. Free amounts cover the logs, CloudFront and SQS.
         usage: Usage figures, by Terraform address.
     """
 
@@ -261,7 +263,7 @@ def _small(other: Path, names: Mapping[str, str]) -> Twin:
         other,
         fixtures.parity_snapshot,
         names,
-        Decimal("371.03"),
+        Decimal("371.49"),
         SMALL_USAGE,
     )
 
@@ -272,7 +274,7 @@ def _realistic(other: Path, names: Mapping[str, str]) -> Twin:
         other,
         fixtures.realistic_snapshot,
         names,
-        Decimal("1255.47"),
+        Decimal("1255.93"),
         REALISTIC_USAGE,
     )
 
