@@ -34,7 +34,7 @@ resource "aws_db_instance" "acme_customers" {
 resource "aws_instance" "acme_web" {
   ami           = "ami-0abc12345678"
   instance_type = "m6i.large"
-  user_data     = "export TOKEN=abcdef123456"
+  user_data     = "run --for acme --as jane"
 }
 """
 
