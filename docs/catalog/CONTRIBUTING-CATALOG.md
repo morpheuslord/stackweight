@@ -4,6 +4,8 @@ The catalog says what each resource type costs: which parts are billed, how much
 row of the provider's price list holds the price. When an estimate says `no_cost_model`, the type is
 missing here, and you can add it without writing Python.
 
+If a price is there and wrong, start with [Fix a price](fix-a-price.md) instead.
+
 The catalog is YAML under `packages/core/src/stackweight/catalog/data/`. The
 [catalog format](../reference/catalog.md) page describes every file. This page shows one change from
 start to end, and then the checklist for all of them. Set up the repository first, as

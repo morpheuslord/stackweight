@@ -9,6 +9,17 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- Reports of a [wrong or missing price](https://morpheuslord.github.io/stackweight/catalog/report-a-price/). An issue form asks
+  for what decides the price; a program works it out again, compares it with the provider's official list, and answers on
+  the issue. `stackweight report price` fills the form in from your stack and leaves out names, accounts and secrets.
+- [Fixes for a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/) come with a file that proves them and
+  stays as a test. `stackweight report fix` checks it, and so does every pull request: without the change the wrong amount has
+  to come out, with it the right one, also with the whole official list.
+- A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
+  a real load, and `stackweight report bill`, which writes the lines for it.
+
 ## [1.1.0.dev1] - 2026-12-29
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and

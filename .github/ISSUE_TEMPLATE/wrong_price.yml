@@ -1,0 +1,152 @@
+name: Wrong or missing price
+description: Stackweight shows another price than the provider, or none. A program checks the report within minutes.
+title: "Price: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A program works the price out again from your answers, compares it with the provider's official
+        price list and answers here. `stackweight report price STACK --resource ADDRESS --prices FILE`
+        fills in most of this for you and leaves out names, accounts and secrets.
+        [How it works](https://morpheuslord.github.io/stackweight/catalog/report-a-price/).
+
+        This page is public. Give no account numbers, names of your own, keys or whole files.
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What is wrong
+      options:
+        - The price for one unit is wrong
+        - The price is right, but not how much is counted
+        - It shows no price
+        - A charge is missing
+        - A charge should not be there
+    validations:
+      required: true
+  - type: dropdown
+    id: cloud
+    attributes:
+      label: Cloud
+      options:
+        - AWS
+        - Azure
+        - Google Cloud
+        - Cloudflare
+        - Vercel
+        - Netlify
+        - Supabase
+        - Neon
+        - MongoDB Atlas
+        - Upstash
+    validations:
+      required: true
+  - type: input
+    id: type
+    attributes:
+      label: Resource type
+      description: The name that Terraform uses, whatever your code is written in. The estimate shows it.
+      placeholder: aws_nat_gateway
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Region
+      description: Leave it empty only for a platform without regions.
+      placeholder: eu-west-1
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings that decide the price
+      description: |
+        One on each line, with Terraform's names. Only what changes the price: size, storage, engine,
+        tier. Leave it empty when nothing does.
+      placeholder: |
+        instance_class: db.t4g.medium
+        engine: postgres
+        allocated_storage: 100
+        storage_type: gp3
+      render: yaml
+  - type: textarea
+    id: usage
+    attributes:
+      label: Usage in a month
+      description: The usage figures that you gave Stackweight for this resource, if there are any.
+      placeholder: |
+        requests_per_month: 2000000
+        stored_bytes: 500 GiB
+      render: yaml
+  - type: input
+    id: charge
+    attributes:
+      label: Charge
+      description: When the resource has several, the wrong one, from the COMPONENT column of the estimate.
+      placeholder: storage
+  - type: dropdown
+    id: per
+    attributes:
+      label: The prices below are for
+      options:
+        - One unit (an hour, a GB, a request)
+        - A whole month
+    validations:
+      required: true
+  - type: input
+    id: stackweight
+    attributes:
+      label: What Stackweight says
+      description: An amount in US dollars, or "no price".
+      placeholder: 0.045 per hour
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: What the provider says
+      description: The public price for the same thing, without discounts of your own.
+      placeholder: 0.048 per hour
+    validations:
+      required: true
+  - type: dropdown
+    id: currency
+    attributes:
+      label: Currency
+      description: Prices are compared in US dollars.
+      options:
+        - US dollars
+        - Another one
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page of the provider with the price
+      description: On the provider's own site.
+      placeholder: https://aws.amazon.com/vpc/pricing/
+    validations:
+      required: true
+  - type: input
+    id: read
+    attributes:
+      label: Day you read the page
+      placeholder: "2026-12-29"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Stackweight version
+      placeholder: "output of `stackweight --version`, or a commit"
+    validations:
+      required: true
+  - type: input
+    id: prices_from
+    attributes:
+      label: Date of your price file
+      description: "`stackweight prices verify FILE` shows it. In the web app: Admin, Prices."
+      placeholder: "2026-12-28"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: For example what you think the cause is. A person reads this part.

@@ -1,0 +1,130 @@
+name: Check a report
+
+# Answers reports of wrong prices and comparisons with a real bill, from their issue forms. A stranger
+# writes the text, so it is only ever handled as a file: no expression puts it in a command, no address
+# in it is opened, and the job that reads it can't write anything. The job that can write an answer
+# runs nothing but the steps below and takes one of the known labels. There are no secrets in either.
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Number of the issue to check again
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: report-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: true
+
+env:
+  ISSUE: ${{ github.event.issue.number || inputs.issue }}
+
+# This shell stops at a failure inside a pipe as well.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Compare with the official list
+    # A cheap look at the headings; the command below decides whether it is a report.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || contains(github.event.issue.body, '### What the provider says')
+      || contains(github.event.issue.body, '### Clouds on the bill')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      report: ${{ steps.check.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen --package stackweight
+      - name: Get the text of the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}" --jq '.body // ""' > "${RUNNER_TEMP}/report.md"
+      - name: Check it
+        id: check
+        run: |
+          code=0
+          uv run --frozen --package stackweight stackweight report check "${RUNNER_TEMP}/report.md" \
+            --json "${RUNNER_TEMP}/answer.json" > "${RUNNER_TEMP}/answer.md" || code=$?
+          if [ "${code}" -eq 3 ]; then
+            echo "report=no" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          [ "${code}" -eq 0 ] || exit "${code}"
+          echo "report=yes" >> "${GITHUB_OUTPUT}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outputs.report == 'yes'
+        with:
+          name: answer
+          path: ${{ runner.temp }}/answer.json
+          retention-days: 7
+
+  answer:
+    name: Answer
+    needs: check
+    if: needs.check.outputs.report == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: answer
+          path: answer
+      - name: Set the label
+        run: |
+          api="repos/${GITHUB_REPOSITORY}"
+          label=$(jq -r '.label | strings' answer/answer.json)
+          case "${label}" in
+            "price: confirmed") color=B60205 text="The provider charges for it, and Stackweight has no price" ;;
+            "price: reproduced") color=D93F0B text="Stackweight shows what the report says; a person settles which price is right" ;;
+            "price: not reproduced") color=C2E0C6 text="The report's figure does not come out, or it is right by now" ;;
+            "price: needs more") color=FBCA04 text="Something is missing from the report" ;;
+            "price: needs a person") color=1D76DB text="The official list could not be read, or does not have it" ;;
+            "bill comparison") color=0E8A16 text="Stackweight compared with a real bill or a real load" ;;
+            "bill comparison: needs more") color=FBCA04 text="Something is missing from the comparison" ;;
+            *) echo "::error::unknown label"; exit 1 ;;
+          esac
+          # Fails when the label is there already.
+          gh api "${api}/labels" -f name="${label}" -f color="${color}" -f description="${text}" --silent \
+            2> /dev/null || true
+          gh api "${api}/issues/${ISSUE}/labels?per_page=100" --jq '.[].name' |
+            { grep -E '^(price|bill comparison)' || true; } |
+            while IFS= read -r old; do
+              if [ "${old}" != "${label}" ]; then
+                gh api -X DELETE "${api}/issues/${ISSUE}/labels/$(jq -rn --arg l "${old}" '$l|@uri')" --silent
+              fi
+            done
+          jq -n --arg l "${label}" '{labels: [$l]}' |
+            gh api "${api}/issues/${ISSUE}/labels" --input - --silent
+      - name: Write the answer, or replace the one from before
+        run: |
+          api="repos/${GITHUB_REPOSITORY}"
+          jq '{body: (.comment | strings | .[0:64000])}' answer/answer.json > body.json
+          old=$(gh api "${api}/issues/${ISSUE}/comments?per_page=100" --jq \
+            '[.[] | select(.user.login == "github-actions[bot]"
+              and (.body | startswith("<!-- stackweight report check -->")))][0].id // empty')
+          if [ -n "${old}" ]; then
+            gh api -X PATCH "${api}/issues/comments/${old}" --input body.json --silent
+          else
+            gh api "${api}/issues/${ISSUE}/comments" --input body.json --silent
+          fi

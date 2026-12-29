@@ -506,7 +506,7 @@ Their types were not compared with a list of the provider's.
 <!-- End of what `stackweight catalog missing` makes. -->
 
 A type that is missing here but should be in one of the lists, or a price that is wrong, is worth
-[an issue](https://github.com/morpheuslord/stackweight/issues/new/choose).
+[a report](../catalog/report-a-price.md).
 
 ## Where prices come from
 

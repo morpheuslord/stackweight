@@ -125,6 +125,12 @@ def _prices() -> Target:
     return prices_app
 
 
+def _report() -> Target:
+    from stackweight.cli.report_cmd import report_app
+
+    return report_app
+
+
 def _agent() -> Target:
     from stackweight.cli.agent_cmd import agent_app
 
@@ -355,6 +361,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "catalog": (_catalog, "Check and report on the cost catalog."),
     "benchmarks": (_benchmarks, "Check benchmarks and import your own."),
     "prices": (_prices, "Fetch, import and check price snapshot files."),
+    "report": (
+        _report,
+        "Write a report of a wrong price without private details, and check reports and fixes.",
+    ),
     "agent": (
         _agent,
         "Parse stacks here and send only the parsed result to a Stackweight server.",

@@ -104,6 +104,14 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
         lede="What the price rests on and what it leaves out. Give a figure or a value to see its effect at once."
         actions={
           <>
+            <a
+              href="https://morpheuslord.github.io/stackweight/catalog/report-a-price/"
+              target="_blank"
+              rel="noreferrer"
+              className="btn no-underline"
+            >
+              Report a wrong price
+            </a>
             {workspace ? (
               <Link href={workspace} className="btn no-underline">
                 Open scan {p?.latest_scan?.number}

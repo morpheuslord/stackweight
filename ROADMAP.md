@@ -4,8 +4,9 @@ What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.
 [Contributing](https://morpheuslord.github.io/stackweight/project/contributing/) says how to start.
 
 - [ ] **Tests on real systems, with the community.** People run Stackweight on their own stacks and compare it
-      with a real monthly bill and with real load. This needs a guide on how to take part, and an issue form for
-      the results that asks for no secrets, account numbers or private code. The results go on the
+      with a real monthly bill and with real load. The
+      [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) and the issue form are there, and ask for no
+      secrets, account numbers or private code. What is still missing are the results, which go on the
       [benchmarks page](https://morpheuslord.github.io/stackweight/benchmarks/).
 - [ ] **Real-world operational tests and benchmarks.** Use the whole app the way a team would, day after day:
       install, upgrade, sign in, upload, scan, compare, alerts, backup and restore. Look at how clear and quick each
