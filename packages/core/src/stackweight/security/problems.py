@@ -18,6 +18,7 @@ from typing import Final
 
 from stackweight.security.after import After, User
 from stackweight.security.drift import ANYONE, HOLDS_DATA, Sides
+from stackweight.security.evidence import moment
 from stackweight.security.model import (
     ACTIONS,
     Action,
@@ -251,6 +252,7 @@ class _Words:
         origins: set[DriftOrigin] = {d.origin for d in lines if d.origin is not None}
         return made.model_copy(
             update={
+                "why": [*made.why, *_told_by_logs(cause, lines)],
                 "key": cause.key[:512],
                 "origin": None if not origins else origins.pop() if len(origins) == 1 else "both",
                 "resources": sorted(set(named)),
@@ -452,6 +454,18 @@ class _Words:
 
 
 # -- words ---------------------------------------------------------------------------------------
+
+
+def _told_by_logs(cause: _Cause, lines: Sequence[Difference]) -> list[str]:
+    """Say who made the change, and whether anybody outside used what is open."""
+    done = {f"{d.by} did it on {moment(d.at)}, says CloudTrail." for d in lines if d.by and d.at}
+    used = [
+        s.used
+        for s in cause.spots.values()
+        if isinstance(s, Running) and s.internet == "yes" and s.used
+        if not cause.key.startswith("setting:")
+    ]
+    return [*sorted(done), *used]
 
 
 def _made(

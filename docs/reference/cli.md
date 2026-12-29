@@ -247,6 +247,8 @@ optional step after a deployment, and the only command that needs access to an a
 | `--run` | this or `--cloud` | Have cloudg read the account now, in the clouds and regions of the code. With `--cloud`, its files are kept there |
 | `--regions LIST` | no | With `--run`: read these regions, or `all` |
 | `--profile NAME`, `--subscription ID`, `--project-id ID` | no | With `--run`: the AWS profile, Azure subscription or Google Cloud project |
+| `--logs FOLDER` | | Also have [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) read logs of AWS from a folder or an `s3://` bucket: [who got in and who changed what](../getting-started/security-map.md#ask-the-logs-as-well) |
+| `--logs-days N` | `7` | With `--logs`: read this many days back, at most 30 |
 | `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which, and what was applied. Only identifiers, the settings that the map compares, firewall rules and policy names are read from it |
 | `--save FILE` | no | Also write what the map needs of the running cloud to this file, without secrets |
 | `--push` | no | Also send that to the project on the server, which keeps it in place of the one before. The security map has to be on for the project |

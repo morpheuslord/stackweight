@@ -29,7 +29,9 @@ came before it are summed up in its entry.
   shown as not known, never as closed. Everything that comes from one change is one problem, with what to do about it: fix
   now, fix soon, look at it, or fine. Before a rule goes away, the map says who of your own stack comes through it, and what
   needs a rule of its own first. The ways that cloudg says an attacker could take are checked on AWS step by step, and one
-  step that is closed closes the whole way. With a Terraform state it also says whether the cloud was changed by hand or the code is not
+  step that is closed closes the whole way. With `--logs`, [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs,
+  load balancer logs and CloudTrail, and the map says who made a change and whether anybody outside used what is open; only
+  counts are kept. With a Terraform state it also says whether the cloud was changed by hand or the code is not
   applied yet.
 - [Scans of the running cloud in the background](https://morpheuslord.github.io/stackweight/deploy/security-scan/), off by
   default: the compose profile `security-scan` starts a container with cloudg, Prowler, Checkov and Trivy, the only part that is

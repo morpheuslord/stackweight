@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final, Self
@@ -296,6 +296,9 @@ class Around:
     held: dict[str, str] = field(default_factory=dict)
     firewalls: dict[str, list[str]] = field(default_factory=dict)
     own_networks: frozenset[str] = frozenset()
+    cards: dict[str, list[str]] = field(default_factory=dict)
+    """The short ids of the network cards of each resource, on AWS."""
+
     lists: dict[str, tuple[str, ...]] = field(default_factory=dict)
     """The address ranges of each prefix list. Those of AWS itself are not among them."""
 
@@ -315,6 +318,7 @@ class Around:
             for a in out.by_id.values()
             if a.native == "ec2:vpc" and a.metadata.get("is_default") is True
         )
+        out.cards = _cards_of(out.by_id.values())
         for source, target, kind in links:
             out.near.setdefault(source.id, {})[target.id] = None
             out.near.setdefault(target.id, {})[source.id] = None
@@ -447,3 +451,32 @@ def _is_firewall(asset: Asset) -> bool:
         "microsoft.network/networksecuritygroups",
         "compute.googleapis.com/Firewall",
     )
+
+
+def _cards_of(assets: Collection[Asset]) -> dict[str, list[str]]:
+    """Return the network cards of each resource, as AWS says or as they are described.
+
+    AWS names the machine of a card. For a load balancer the description has the name, and for a
+    database only the firewalls and the subnet tell, when they fit just one.
+    """
+    out: dict[str, list[str]] = {}
+    ends = {a.id.rpartition(":")[2]: a.id for a in assets if a.native in _WITH_CARDS}
+    stores = [a for a in assets if a.native == "rds:db"]
+    for card in assets:
+        if card.native != "ec2:network-interface":
+            continue
+        data = card.metadata
+        said = text(data.get("description"), 500)
+        owner = ends.get(f"instance/{data.get('attached_instance_id')}")
+        if owner is None and said.startswith("ELB "):
+            owner = ends.get(f"loadbalancer/{said[4:]}")
+        if owner is None and said == "RDSNetworkInterface":
+            behind = set(strings(data.get("security_groups")))
+            fit = [s for s in stores if set(strings(s.metadata.get("security_groups"))) == behind]
+            owner = fit[0].id if len(fit) == 1 and behind else None
+        if owner is not None:
+            out.setdefault(owner, []).append(card.id.rpartition("/")[2])
+    return out
+
+
+_WITH_CARDS: Final = frozenset({"ec2:instance", "elasticloadbalancing:loadbalancer"})

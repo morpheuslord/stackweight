@@ -142,6 +142,38 @@ Other parts of the result:
 - **Said by cloudg, but not so**: a finding or a path that these facts do not bear out, with the reason. It is not counted.
 - **Not looked at**: what cloudg did not read, and what that leaves open.
 
+## Ask the logs as well
+
+Settings say what could reach a resource. Logs say what did. With `--logs`, the map also shows on AWS who made a change and
+when, and whether anybody on the internet used what is open:
+
+```bash
+pipx install "gva-analyzer[aws] @ git+https://github.com/morpheuslord/GPT_Vuln-analyzer"
+stackweight security . --run --logs s3://my-logs/AWSLogs --logs-days 7
+```
+
+```text
+  aws_instance.api[0] is open to the internet on port 22.
+      user/lee did it on 27 Dec 2026, 21:20 UTC, says CloudTrail.
+      It was used: 40 connections from 40 addresses on the internet got to aws_instance.api[0] on port 22, the last on 28 Dec 2026, 15:46 UTC.
+```
+
+[GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer), an open-source program of its own, reads the files, from a folder or a
+bucket. Three kinds count: VPC flow logs, the logs of an Application Load Balancer, and CloudTrail. GVA signs in with your usual
+AWS profile and needs to list and get objects in that bucket, nothing more.
+
+How logs count:
+
+- **A connection that was let in proves that the way was open then.** When it was in the last day, it settles an answer that was
+  not known. On something that is closed now, it is shown as a contradiction, with the time.
+- **Nobody seen proves nothing.** A way that nobody used stays open on the map, and the map says from when to when the logs go.
+- **What was refused is no change.** A call that AWS turned down is left out, and so is one that only reads.
+
+**What is kept:** how many connections, from how many addresses, on which port, the first and the last time, and the name of
+whoever changed something. No address of a visitor, no request and no line of a log is kept or written to a disk, and nothing
+goes to an AI provider: GVA's AI is not used here, and it is started without any key but the ones for AWS. What logs said counts
+for 30 days.
+
 ## Hold a deployment to it
 
 `--fail-on soon` ends with exit code 1 when there is something to fix now or soon. `--fail-on now` waits for the worst, and
@@ -184,4 +216,8 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - There is no way yet to accept a difference for good, other than `ignore_changes` in Terraform.
 - On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
   joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
+- From logs, only those three kinds on AWS count, and only as files: flow logs that are kept in CloudWatch alone can't be read. A
+  change that AWS made by itself, a rule for another firewall, and changes made from before the logs start have no name.
+- A flow log without the flags or the direction of a connection can't tell a question from an answer. A connection from a low port
+  to a port from 32768 up is then taken as an answer and not counted.
 - It sends nothing to your machines to try a port. It says what the settings let through.

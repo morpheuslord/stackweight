@@ -46,9 +46,11 @@ from stackweight.repo.remote import Remote
 from stackweight.security import (
     LiveCloud,
     SecurityMap,
+    count_logs,
     read_cloudg,
     read_state,
     security_map,
+    with_logs,
     with_state,
 )
 from stackweight.security.model import ACTIONS
@@ -124,6 +126,20 @@ def security_cmd(
             dir_okay=False,
         ),
     ] = None,
+    logs: Annotated[
+        str | None,
+        typer.Option(
+            "--logs",
+            help="Also have GVA read flow logs, load balancer logs and CloudTrail of AWS: who "
+            "really got in, and who changed what. Only counts and the names of those who changed "
+            "something are kept.",
+            metavar="FOLDER|s3://...",
+        ),
+    ] = None,
+    logs_days: Annotated[
+        int,
+        typer.Option("--logs-days", help="With --logs: read this many days back.", min=1, max=30),
+    ] = 7,
     output_format: Annotated[
         OutputFormat, typer.Option("--format", help="Output format.")
     ] = OutputFormat.TABLE,
@@ -194,7 +210,7 @@ def security_cmd(
         if value is not None
         for part in (name, value)
     ]
-    if not run and (account or regions is not None):
+    if not run and ((account and logs is None) or regions is not None):
         typer.echo("error: --regions and the accounts are for --run", err=True)
         raise typer.Exit(code=EXIT_USAGE)
     remote = _server(path) if push else None  # before the long part, in case there is none
@@ -206,6 +222,9 @@ def security_cmd(
         live = _live(stack, cloud, run=run, regions=regions, account=account)
         if state is not None:
             live = with_state(live, read_state(state))
+        if logs is not None:
+            signed_in = {"profile": profile} if profile is not None else {}
+            live = with_logs(live, count_logs(logs, logs_days, signed_in))
         found = security_map(graph, live)
         if save is not None:
             save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")

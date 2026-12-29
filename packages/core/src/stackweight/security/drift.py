@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 from stackweight.access.model import Reach
@@ -11,6 +11,7 @@ from stackweight.access.reader import GraphReader, blocks, strings
 from stackweight.models.resource import Resource
 from stackweight.models.values import Source
 from stackweight.security.code_rules import CodeRules, code_rules, covers, rule_text, rules_in
+from stackweight.security.evidence import Evidence
 from stackweight.security.kinds import kinds
 from stackweight.security.match import Matches
 from stackweight.security.model import (
@@ -57,6 +58,11 @@ class Sides:
     live: LiveCloud
     matches: Matches
     reach: Mapping[str, Reach]
+    logs: Evidence = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Weigh the logs that came with the running cloud."""
+        self.logs = Evidence(self.live)
 
 
 def spoken(value: object) -> str:

@@ -262,6 +262,7 @@ def _resource(
         sends_to=networks.sends_to(asset),
         groups=around.groups(asset),
         rules=facts.rules(asset, around),
+        cards=sorted(around.cards.get(asset.id, ())),
         doors=doors(asset),
         policies=facts.policies(asset),
         admin=asset.metadata.get("is_admin") is True,

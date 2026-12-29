@@ -30,14 +30,17 @@ __all__ = [
     "Gate",
     "LiveAccount",
     "LiveApplied",
+    "LiveChange",
     "LiveCloud",
     "LiveFinding",
+    "LiveLogs",
     "LiveNetworkRule",
     "LivePath",
     "LiveResource",
     "LiveRule",
     "LiveStep",
     "LiveSubnet",
+    "LiveVisits",
     "MapFinding",
     "MapPath",
     "MapStep",
@@ -211,6 +214,7 @@ class LiveResource(_Model):
         groups: The firewalls in front of it, by id. One that was not read is in no other place.
             ``None`` when cloudg does not say.
         rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
+        cards: Its network cards, by the short id that a flow log has: ``eni-0a1b2c3d``.
         doors: The ways in, on Azure and Google Cloud; ``None`` when they were not worked out.
         policies: The permission policies of a role, by name; ``None`` for anything else.
         admin: Whether it is a role that may do everything.
@@ -233,6 +237,7 @@ class LiveResource(_Model):
     sends_to: dict[_Id, _Name] = {}
     groups: list[_Id] | None = None
     rules: list[LiveRule] | None = None
+    cards: list[_Name] = []
     doors: list[LiveDoor] | None = None
     policies: list[_Name] | None = None
     admin: bool = False
@@ -304,6 +309,74 @@ class LiveApplied(_Model):
     seen: list[_Name] = []
 
 
+class LiveVisits(_Model):
+    """Connections from the internet that got in on one port, as a log counts them.
+
+    Attributes:
+        resource: What they got to.
+        log: ``flow`` for a network's flow log, ``requests`` for a load balancer's own log.
+        port: Such as ``22`` or ``udp 53``.
+        visits: How many there were.
+        sources: From how many addresses. The addresses are not kept.
+        first: When the first one started.
+        last: When the last one ended.
+    """
+
+    resource: _Id
+    log: Literal["flow", "requests"]
+    port: _Name
+    visits: int
+    sources: int
+    first: datetime
+    last: datetime
+
+
+class LiveChange(_Model):
+    """A change that somebody made, as the log of the cloud's own calls has it.
+
+    Attributes:
+        resource: What was changed.
+        what: The call, such as ``AuthorizeSecurityGroupIngress``.
+        by: Who made it: a user, a role with the name of its session, or a service.
+        at: When.
+        settings: The names of what the call set, without the values.
+        policy: The policy it is about.
+        rules: The firewall rules it is about.
+    """
+
+    resource: _Id
+    what: _Name
+    by: _Name
+    at: datetime
+    settings: list[_Name] = []
+    policy: _Name | None = None
+    rules: list[LiveRule] = []
+
+
+class LiveLogs(_Model):
+    """What logs add up to. The logs themselves are not kept.
+
+    Attributes:
+        first: The time of the first record.
+        last: The time of the last one.
+        kinds: The kinds of log that were read.
+        records: How many records there were.
+        whole: Whether everything was read, and no limit ended it before.
+        watched: From when to when a log looked at each resource, also when nobody came.
+        visits: Who got in.
+        changes: Who changed what.
+    """
+
+    first: datetime
+    last: datetime
+    kinds: list[_Name] = []
+    records: int = 0
+    whole: bool = True
+    watched: dict[_Id, tuple[datetime, datetime]] = {}
+    visits: list[LiveVisits] = []
+    changes: list[LiveChange] = []
+
+
 class LiveCloud(_Model):
     """The running cloud, as cloudg read it.
 
@@ -322,6 +395,7 @@ class LiveCloud(_Model):
         addresses: The running resource of an address of the code, by its id, where a Terraform
             state said so.
         applied: What the state remembers of each address; ``None`` when no state was given.
+        logs: What logs say; ``None`` when none were read.
     """
 
     format: Literal[1] = LIVE_FORMAT
@@ -337,6 +411,7 @@ class LiveCloud(_Model):
     others: int = 0
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None
+    logs: LiveLogs | None = None
 
     def packed(self) -> bytes:
         """Return it as compressed JSON, for sending and keeping, without its defaults."""
@@ -398,6 +473,7 @@ class Running(_Model):
         findings: How many findings it has of each severity.
         differs: Whether it differs from the code.
         on_path: Whether it is on a way that an attacker could take.
+        used: What the logs say about connections from the internet to it.
     """
 
     address: str
@@ -417,6 +493,7 @@ class Running(_Model):
     findings: dict[RiskSeverity, int] = {}
     differs: bool = False
     on_path: bool = False
+    used: str | None = None
 
 
 class Difference(_Model):
@@ -441,6 +518,8 @@ class Difference(_Model):
         origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the
             cloud changed after the code was applied), ``not_applied`` (the code changed since), or
             ``both``.
+        by: Who made the change, when a log says.
+        at: When they made it.
     """
 
     kind: Literal["exposed", "opened", "closed", "missing", "not_in_code", "changed"]
@@ -456,6 +535,8 @@ class Difference(_Model):
     ports: str | None = None
     source: str | None = None
     origin: DriftOrigin | None = None
+    by: str | None = None
+    at: datetime | None = None
 
 
 class MapFinding(_Model):
