@@ -29,6 +29,8 @@ export type Provider =
   | "rediscloud"
   | "snowflake"
   | "databricks"
+  | "twingate"
+  | "tailscale"
   | "kubernetes"
   | "outside";
 
@@ -150,6 +152,7 @@ export type AccessMap = Schema<"AccessMap">;
 export type Reach = Schema<"Reach">;
 export type ReachLevel = Schema<"ReachLevel">;
 export type RolePermission = Schema<"RolePermission">;
+export type PrivateWay = Schema<"PrivateWay">;
 export type AccessFinding = Schema<"Finding">;
 /** Whether the stack's rules allow one step the load takes. */
 export type PathCheck = Schema<"PathCheck">;

@@ -525,6 +525,8 @@ const PLATFORM_ROWS: [PricedProvider, number, string[]][] = [
       "https://upstash.com/pricing/redis storage: the page no longer says 'Storage: {amount} per GB'",
     ],
   ],
+  ["twingate", 2, []],
+  ["tailscale", 3, []],
 ];
 
 const pulling = new Set<string>();

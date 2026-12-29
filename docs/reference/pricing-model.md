@@ -254,6 +254,7 @@ the plan and its included usage once per account, not once per resource.
 | Neon | - | Compute hours, storage, data out | Compute can sleep when idle. Without a figure for compute hours the smallest size is priced for the whole month, which is what a busy app needs. |
 | MongoDB Atlas | Cluster tier per hour, by region | Data transfer, storage beyond the tier | Transfer within the same cloud region costs less than out to the internet. |
 | Upstash | Fixed plans | Commands, storage, data out | Pay as you go suits low rates; a fixed plan suits steady ones. |
+| Twingate, Tailscale | Plan per person | People, tagged devices | Billed once for the account, not for each network or connector. Free for a handful of people. The [plan is worked out](../getting-started/private-access.md#what-it-costs). |
 | Snowflake, Databricks, Redis Cloud | - | - | No price list is published. Give your own price under `services` in the load definitions. |
 
 A function that waits for an outside service differs most between platforms: AWS Lambda bills

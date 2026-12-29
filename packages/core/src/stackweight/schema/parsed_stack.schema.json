@@ -463,6 +463,8 @@
         "rediscloud",
         "snowflake",
         "databricks",
+        "twingate",
+        "tailscale",
         "kubernetes",
         "outside"
       ],

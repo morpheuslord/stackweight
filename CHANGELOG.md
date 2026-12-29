@@ -18,6 +18,11 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
+- Twingate and Tailscale are read from their Terraform providers and priced: one account for the whole stack, on the lowest
+  plan with room for its people, with prices from their pricing pages.
+- `stackweight access` and the Access tab show the ways in that are not open to the internet: who gets in through Twingate,
+  Tailscale or a Cloudflare tunnel, to which resources, and what runs the connector. See
+  [Private access](https://morpheuslord.github.io/stackweight/getting-started/private-access/).
 
 ### Fixed
 

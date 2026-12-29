@@ -2736,7 +2736,7 @@ export interface components {
         };
         /**
          * AccessMap
-         * @description The access map of a stack: reach by address, permissions and findings.
+         * @description The access map of a stack: reach by address, private ways in, permissions and findings.
          */
         AccessMap: {
             /**
@@ -2744,6 +2744,11 @@ export interface components {
              * @default []
              */
             reach: components["schemas"]["Reach"][];
+            /**
+             * Private
+             * @default []
+             */
+            private: components["schemas"]["PrivateWay"][];
             /**
              * Permissions
              * @default []
@@ -2780,6 +2785,8 @@ export interface components {
             /** Via */
             via?: string | null;
         };
+        /** @enum {string} */
+        AccessService: "twingate" | "tailscale" | "cloudflare";
         /**
          * ActionLatency
          * @description How long an action takes at one level of load.
@@ -7886,7 +7893,7 @@ export interface components {
          */
         PriceTerm: "on_demand" | "reserved" | "savings_plan" | "spot";
         /** @enum {string} */
-        PricedProvider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+        PricedProvider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
         /**
          * PricingAdjustments
          * @description A project's pricing settings.
@@ -8014,6 +8021,49 @@ export interface components {
              * @default 730
              */
             month_hours: number;
+        };
+        /**
+         * PrivateWay
+         * @description A way into the network that is not open to the internet.
+         *
+         *     Attributes:
+         *         service: The service that lets people in: ``twingate``, ``tailscale`` or ``cloudflare``.
+         *         address: The resource that says so, or what runs the service's program.
+         *         who: Groups, people or accounts that may use it, by name.
+         *         reaches: The address, name or range it leads to, as the code has it.
+         *         ports: The ports it leads to, or ``all``.
+         *         targets: Resources of the stack at that address or in that range.
+         *         runs_on: Machines and containers of the stack that run the service's program.
+         *         note: What the code leaves open, in plain words.
+         */
+        PrivateWay: {
+            service: components["schemas"]["AccessService"];
+            /** Address */
+            address: string;
+            /**
+             * Who
+             * @default []
+             */
+            who: string[];
+            /** Reaches */
+            reaches?: string | null;
+            /**
+             * Ports
+             * @default all
+             */
+            ports: string;
+            /**
+             * Targets
+             * @default []
+             */
+            targets: string[];
+            /**
+             * Runs On
+             * @default []
+             */
+            runs_on: string[];
+            /** Note */
+            note?: string | null;
         };
         /**
          * ProfileInfo
@@ -8233,7 +8283,7 @@ export interface components {
             estimated_bytes: number;
         };
         /** @enum {string} */
-        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "kubernetes" | "outside";
+        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "twingate" | "tailscale" | "kubernetes" | "outside";
         /**
          * ProviderStatusOut
          * @description The prices one provider is answered from, and the latest load attempt.
@@ -18595,7 +18645,7 @@ export interface operations {
     coverage_api_v1_pricing_coverage_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
             };
@@ -18646,7 +18696,7 @@ export interface operations {
     search_api_v1_pricing_search_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
                 service?: string | null;
@@ -18710,7 +18760,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 sku: string;
             };
             cookie?: never;

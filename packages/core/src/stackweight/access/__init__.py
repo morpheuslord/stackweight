@@ -6,6 +6,7 @@ from stackweight.access.model import (
     AccessOrigin,
     Finding,
     PathCheck,
+    PrivateWay,
     Reach,
     RolePermission,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "AccessOrigin",
     "Finding",
     "PathCheck",
+    "PrivateWay",
     "Reach",
     "RolePermission",
     "access_map",

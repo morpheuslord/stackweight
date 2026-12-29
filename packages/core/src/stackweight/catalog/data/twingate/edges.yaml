@@ -1,0 +1,11 @@
+# What belongs to which network, and who may reach what.
+- {type: twingate_connector, attribute: remote_network_id, kind: network}
+- {type: twingate_connector_tokens, attribute: connector_id, kind: network}
+- {type: twingate_gateway, attribute: remote_network_id, kind: network}
+- {type: twingate_resource, attribute: remote_network_id, kind: network}
+- {type: twingate_resource, attribute: address, kind: network}
+- {type: twingate_kubernetes_resource, attribute: remote_network_id, kind: network}
+- {type: twingate_postgresql_resource, attribute: remote_network_id, kind: network}
+- {type: twingate_ssh_resource, attribute: remote_network_id, kind: network}
+- {type: twingate_ssh_resource, attribute: address, kind: network}
+- {type: twingate_web_app_resource, attribute: remote_network_id, kind: network}

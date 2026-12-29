@@ -75,6 +75,7 @@ _TOKENS: Final = re.compile(
     r"|\bglpat-[\w-]{16,}|\bxox[abeoprs]-[\w-]{10,}|\bsk-[A-Za-z0-9_-]{20,}"
     r"|\b[sr]k_(?:live|test)_\w{10,}|\bAIza[\w-]{30,}|\bSG\.[\w-]{16,}\.[\w-]{16,}"
     r"|\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*"
+    r"|\btskey-[\w-]{10,}|\beyJhIjoi[\w+/=-]{40,}"  # Tailscale's keys, a tunnel's token
     r"|(?<=hooks\.slack\.com/)services/[\w/]+|(?<=/api/webhooks/)[\w/-]+"
     r"|(?<=[Bb]earer )[\w.~+/=-]{8,}|(?<=[Bb]asic )[\w+/]{12,}={0,2}",
     re.DOTALL,

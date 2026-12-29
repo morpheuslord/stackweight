@@ -1,0 +1,8 @@
+# Where Twingate publishes its plans: the pricing page itself, read as text. The amounts are for
+# yearly billing, the choice the page opens with. No amount is written here.
+- url: https://www.twingate.com/pricing
+  reference: https://www.twingate.com/pricing
+  service: Twingate
+  prices:
+    - {sku: teams, phrase: "looking to retire their legacy VPN. {amount} per user per month Yearly", unit: user}
+    - {sku: business, phrase: "security controls for growing teams. {amount} per user per month Yearly", unit: user}

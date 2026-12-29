@@ -375,7 +375,7 @@ def test_builtin_free_allowances_name_their_source():
     allowances = Catalog.load_builtin().free_allowances()
     assert {p for p, _ in allowances} == {
         *("aws", "azure", "gcp"),
-        *("cloudflare", "neon", "supabase", "upstash"),
+        *("cloudflare", "neon", "supabase", "tailscale", "upstash"),
     }
     ids = {(p, a.id) for p, a in allowances}
     assert {

@@ -122,7 +122,7 @@ them.
 
 ### Prices of the other platforms
 
-Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas and Upstash publish their prices
+Cloudflare, Vercel, Netlify, Supabase, Neon, MongoDB Atlas, Upstash, Twingate and Tailscale publish their prices
 as web pages. The nightly refresh reads them in under a minute, whatever `PRICING_REGIONS`
 says. When a provider moves a price on its page, Stackweight keeps the last value it read
 and **Admin > Prices** names the price.

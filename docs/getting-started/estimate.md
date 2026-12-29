@@ -118,7 +118,7 @@ wrote aws.jsonl.gz: 371523 aws price rows
 | `aws` | AWS Price List Bulk API | `--service` |
 | `azure` | Azure Retail Prices API | `--service` |
 | `gcp` | Cloud Billing Catalog API | `--service`, and an API key in the `GCP_PRICING_API_KEY` environment variable. The key is free: [how to create one](../deploy/komodo.md#google-cloud-prices) |
-| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` | Their published pricing pages | Nothing more. Every service is read when you name none |
+| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate`, `tailscale` | Their published pricing pages | Nothing more. Every service is read when you name none |
 
 - **Region.** Name it as the provider does: `eu-west-1`, `westeurope`, `europe-west1`. Repeat
   `--region` for several. Prices that belong to no region, such as a DNS zone, always come along.

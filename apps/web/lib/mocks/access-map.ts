@@ -61,6 +61,18 @@ export const mockAccess: AccessMap = {
       front: ["aws_cloudfront_distribution.media"],
     },
   ],
+  private: [
+    {
+      service: "twingate",
+      address: "twingate_resource.database",
+      who: ["Developers"],
+      reaches: null,
+      ports: "tcp 5432",
+      targets: ["aws_db_instance.main"],
+      runs_on: [],
+      note: null,
+    },
+  ],
   permissions: APIS.flatMap((holder) => [
     {
       holder,

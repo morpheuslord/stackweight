@@ -34,6 +34,7 @@ from stackweight.catalog.defaults import apply_defaults
 from stackweight.catalog.expansions import apply_expansions
 from stackweight.catalog.loader import Catalog
 from stackweight.catalog.schema import EdgeRule
+from stackweight.graph.access_accounts import access_accounts, with_access_client
 from stackweight.graph.balancer_rules import count_balancer_rules
 from stackweight.graph.broker_storage import with_storage_policies
 from stackweight.graph.gateways import internet_gateways
@@ -147,7 +148,10 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     linked = with_storage_policies(linked, stack.edges)
     linked = with_ready_functions(linked, stack.edges)
     linked = count_balancer_rules(linked, stack.edges)
-    resources = {a: complete_platform(apply_defaults(r, catalog)) for a, r in linked.items()}
+    resources = {
+        a: with_access_client(complete_platform(apply_defaults(r, catalog)))
+        for a, r in linked.items()
+    }
     edges = list(stack.edges)
     rule_edges = _rule_edges(stack.edges, resources, catalog)
     edges.extend(rule_edges)
@@ -162,6 +166,10 @@ def build_graph(stack: ParsedStack, catalog: Catalog) -> StackGraph:
     for resource in derived:
         resources[resource.address] = resource
     edges.extend(derived_edges)
+    accounts, account_edges = access_accounts(ordered)
+    for account in accounts:
+        resources[account.address] = account
+    edges.extend(account_edges)
     services, calls = outside_hosts(ordered, edges)
     for service in services:
         resources[service.address] = service

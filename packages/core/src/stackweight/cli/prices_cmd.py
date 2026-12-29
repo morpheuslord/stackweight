@@ -65,6 +65,8 @@ class Provider(StrEnum):
     NEON = "neon"
     MONGODBATLAS = "mongodbatlas"
     UPSTASH = "upstash"
+    TWINGATE = "twingate"
+    TAILSCALE = "tailscale"
 
 
 OutFile = Annotated[

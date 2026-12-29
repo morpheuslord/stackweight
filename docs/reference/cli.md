@@ -205,9 +205,11 @@ account. A rule that cannot be read is shown as not known, never as open or clos
 | `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
 | `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 
-The table has three parts: who can reach each resource (anyone on the internet, only Cloudflare or
+The table has up to four parts: who can reach each resource (anyone on the internet, only Cloudflare or
 CloudFront, named addresses, only its own network, nobody, or not known) and where that is allowed;
-what each role may do and on what; and the findings.
+the ways in that are [not open to the internet](../getting-started/private-access.md), with who gets in
+through Twingate, Tailscale or a Cloudflare tunnel and to what; what each role may do and on what; and
+the findings.
 [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what)
 shows an example.
 
@@ -230,7 +232,7 @@ Reads a provider's public list prices over HTTPS and writes a price snapshot fil
 
 | Argument or option | Required | Meaning |
 |---|---|---|
-| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API), `gcp` (GCP Cloud Billing Catalog API), or `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` and `upstash`, whose prices are read from their published pricing pages |
+| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API), `gcp` (GCP Cloud Billing Catalog API), or `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate` and `tailscale`, whose prices are read from their published pricing pages |
 | `--service NAME` | for `aws`, `azure` and `gcp` | Service to fetch, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`). Repeat for several. The other platforms' services are all read when it is not given |
 | `--region REGION` | no | Region to keep. Repeat for several; every region when not given |
 | `--out FILE` | yes | Snapshot file to write. It is replaced only once the new file is complete |

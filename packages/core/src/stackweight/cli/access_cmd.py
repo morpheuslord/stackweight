@@ -12,7 +12,7 @@ from typing import Annotated, Final
 
 import typer
 
-from stackweight.access import AccessMap, Reach, RolePermission, access_map
+from stackweight.access import AccessMap, PrivateWay, Reach, RolePermission, access_map
 from stackweight.cli.parse_cmd import (
     ClusterSettings,
     EnvironmentName,
@@ -33,6 +33,7 @@ from stackweight.cli.stack_inputs import (
 from stackweight.errors import StackweightError
 from stackweight.graph.build import build_graph
 from stackweight.history.plain import count_word
+from stackweight.providers import provider_label
 
 __all__ = ["access_cmd", "render_access"]
 
@@ -115,6 +116,15 @@ def _reach_row(reach: Reach) -> tuple[str, str, str]:
     return reach.address, _LEVELS[reach.level], "; ".join(allowed) or "-"
 
 
+def _private_row(way: PrivateWay) -> tuple[str, str, str, str]:
+    targets = ", ".join(way.targets)
+    where = f"{way.reaches} ({targets})" if way.reaches and targets else way.reaches or targets
+    if where and way.ports != "all":
+        where += f" on {way.ports}"
+    who = ", ".join(way.who) or "not known"
+    return way.address, provider_label(way.service), who, where or "-"
+
+
 def _permission_row(item: RolePermission) -> tuple[str, str, str]:
     actions = ", ".join(item.actions[:_SHOWN_ACTIONS])
     more = len(item.actions) - _SHOWN_ACTIONS
@@ -139,6 +149,15 @@ def render_access(found: AccessMap) -> str:
         lines.extend(["Who can reach what:", *_columns(rows)])
     else:
         lines.append("Who can reach what: nothing in this stack listens on a network")
+    if found.private:
+        ways = [("SAID BY", "THROUGH", "WHO GETS IN", "TO"), *map(_private_row, found.private)]
+        lines.extend(["", "Ways in that are not open to the internet:", *_columns(ways)])
+        machines = sorted(
+            {f"{provider_label(w.service)}: {m}" for w in found.private for m in w.runs_on}
+        )
+        lines.extend(f"  runs on {m}" for m in machines)
+        notes = {f"  {w.address}: {w.note}": None for w in found.private if w.note}
+        lines.extend(notes)
     if found.permissions:
         rows = [("RESOURCE", "MAY DO", "ON"), *map(_permission_row, found.permissions)]
         lines.extend(["", "What each role may do:", *_columns(rows)])

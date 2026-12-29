@@ -2,9 +2,10 @@
 
 A platform is a cloud (AWS, Azure, Google Cloud), an edge network (Cloudflare), a hosting
 platform (Vercel, Netlify), a managed data service (Supabase, Neon, MongoDB Atlas, Upstash,
-Redis Cloud, Snowflake, Databricks), a ``kubernetes`` cluster, whose nodes, disks and load
-balancers belong to a cloud, or ``outside``: a service nobody's code declares, named
-in the load definitions or found in the application's settings.
+Redis Cloud, Snowflake, Databricks), a private access service (Twingate, Tailscale), a
+``kubernetes`` cluster, whose nodes, disks and load balancers belong to a cloud, or
+``outside``: a service nobody's code declares, named in the load definitions or found in the
+application's settings.
 """
 
 from __future__ import annotations
@@ -45,6 +46,8 @@ type ProviderName = Literal[
     "rediscloud",
     "snowflake",
     "databricks",
+    "twingate",
+    "tailscale",
     "kubernetes",
     "outside",
 ]
@@ -59,9 +62,11 @@ type PricedProvider = Literal[
     "neon",
     "mongodbatlas",
     "upstash",
+    "twingate",
+    "tailscale",
 ]
 """The providers whose prices a program can read, from a price list or published pages."""
-type PlatformKind = Literal["cloud", "edge", "hosting", "data", "cluster", "outside"]
+type PlatformKind = Literal["cloud", "edge", "hosting", "data", "access", "cluster", "outside"]
 
 GLOBAL_REGION: Final = "global"
 """The region of a resource whose platform has no regions, and of prices that hold everywhere."""
@@ -111,6 +116,8 @@ _ALL: Final = (
     Platform("rediscloud", "Redis Cloud", "data", ("rediscloud_",), "rediscloud", True, "none"),
     Platform("snowflake", "Snowflake", "data", ("snowflake_",), "snowflake", False, "none"),
     Platform("databricks", "Databricks", "data", ("databricks_",), "databricks", False, "none"),
+    Platform("twingate", "Twingate", "access", ("twingate_",), "twingate", False, "pages"),
+    Platform("tailscale", "Tailscale", "access", ("tailscale_",), "tailscale", False, "pages"),
     Platform(
         "kubernetes",
         "Kubernetes",

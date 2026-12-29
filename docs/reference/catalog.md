@@ -122,7 +122,7 @@ its provider:
 | `aws` | `aws_` | A price list |
 | `azure` | `azurerm_`, `azapi_` | A price list |
 | `gcp` | `google_` | A price list |
-| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash` | The folder's name and `_` | [Published pages](#prices-from-a-page) |
+| `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate`, `tailscale` | The folder's name and `_` | [Published pages](#prices-from-a-page) |
 | `rediscloud`, `snowflake`, `databricks` | The folder's name and `_` | Nowhere a program can read. You give them in the [load definitions](../definitions.md#services) |
 | `kubernetes` | `kubernetes_`, `helm_`, `kubectl_` | The cluster's cloud, or what you say your own hardware costs |
 | `outside` | `outside_` | The load definitions |

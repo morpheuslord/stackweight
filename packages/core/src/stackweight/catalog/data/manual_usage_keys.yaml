@@ -317,3 +317,7 @@
   description: Requests per second a Kubernetes workload answers, for autoscalers that count requests.
 - key: messages_per_s
   description: Queue messages per second a Kubernetes workload handles, for autoscalers that follow a queue.
+- key: access_users
+  description: People with an account at the private access service (Twingate, Tailscale), each a paid seat past the free plan.
+- key: tagged_devices
+  description: Devices that belong to a tag and not to a person, such as servers and subnet routers.

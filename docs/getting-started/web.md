@@ -286,7 +286,8 @@ The **Access** lens (key 5) marks every resource with who can reach it, read fro
 stack's own rules: the internet, only Cloudflare, only CloudFront, named addresses, or its
 own network. A path of the load that a security group or a role would block is drawn as
 blocked, and one the rules say nothing about as not known. In the inspector the **Access**
-tab lists the rule behind each answer and what the resource's role may do, and **Whole
+tab lists the rule behind each answer and what the resource's role may do, and who gets in through
+[Twingate, Tailscale or a Cloudflare tunnel](private-access.md), and **Whole
 stack** sums it up with the points worth a look. The same map is available as
 [`stackweight access`](../reference/cli.md#stackweight-access) and in the API.
 
@@ -632,7 +633,7 @@ For superadmins, in the account menu. It is about the whole installation, not on
 Prices are never bundled with Stackweight. Each installation pulls them from the providers' official
 sources: the AWS Price List bulk files, the Azure Retail Prices API and the Google Cloud Billing
 Catalog API (with a key in `GCP_PRICING_API_KEY`). Cloudflare, Vercel, Netlify, Supabase, Neon,
-MongoDB Atlas and Upstash publish no price list, so their pricing pages are read. The scheduler pulls
+MongoDB Atlas, Upstash, Twingate and Tailscale publish no price list, so their pricing pages are read. The scheduler pulls
 every configured provider on `PRICING_REFRESH_CRON` (UTC) and when it first starts.
 
 - **Pulls.** One card per cloud, and a table for the platforms: the active snapshot (rows, when it was
