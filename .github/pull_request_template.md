@@ -1,3 +1,6 @@
+<!-- For a wrong or missing price, use the template for it: add ?expand=1&template=price_fix.md to the end of
+     this page's address. https://morpheuslord.github.io/stackweight/catalog/fix-a-price/ says what goes in. -->
+
 ## What this changes
 
 <!-- What the change does and why. Link the issue it closes, for example "Closes #12". -->
