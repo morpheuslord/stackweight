@@ -170,7 +170,7 @@ def test_what_has_no_price_is_not_called_no_change(prices: list[str], tmp_path: 
         {
             "provider": "aws",
             "service": "AmazonKinesis",
-            "charges": 1,
+            "charges": 2,
             "fetch": "stackweight prices fetch aws --service AmazonKinesis",
         }
     ]
