@@ -11,6 +11,9 @@ came before it are summed up in its entry.
 
 ### Added
 
+- macOS executables in every release, for Apple silicon and for Intel. They need no Python and are signed like the
+  others. See [Get the command](https://morpheuslord.github.io/stackweight/getting-started/agent/#get-the-command).
+- `brew install morpheuslord/tap/stackweight` on a Mac, with tab completion for bash, zsh and fish.
 - A [GitHub Action and a GitLab template](https://morpheuslord.github.io/stackweight/getting-started/pull-requests/): one step
   or one `include` comments on every pull request, holds it to your limits, and records the scan after the merge. Both run
   the new command `stackweight ci`, which finds out by itself what the build is for.
@@ -23,7 +26,9 @@ came before it are summed up in its entry.
   code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
   listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
   cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
-  never as closed. Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
+  never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look
+  at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet.
+  Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which

@@ -1,0 +1,100 @@
+name: Update the formula
+
+# Takes the formula that Stackweight's release workflow attached to the newest release, checks
+# that it was built there, installs it on a Mac of each kind, and only then commits it. It needs
+# no secret. To take a new release at once, start it by hand: Actions, Update the formula,
+# Run workflow.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update
+
+env:
+  SOURCE: morpheuslord/stackweight
+
+jobs:
+  look:
+    name: Look for a new release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.look.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the formula with the newest release's
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/${SOURCE}/releases/latest" --jq .tag_name)
+          if ! gh api "repos/${SOURCE}/releases/latest" --jq '.assets[].name' | grep -qx stackweight.rb; then
+            echo "::notice::${tag} has no formula, so there is nothing to take."
+            exit 0
+          fi
+          gh release download "$tag" --repo "$SOURCE" --pattern stackweight.rb --dir new
+          gh attestation verify new/stackweight.rb --repo "$SOURCE" \
+            --signer-workflow "${SOURCE}/.github/workflows/release.yml" --source-ref "refs/tags/${tag}"
+          if cmp -s new/stackweight.rb Formula/stackweight.rb; then
+            echo "::notice::The formula is the one of ${tag} already."
+          else
+            echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.look.outputs.tag != ''
+        with:
+          name: formula
+          path: new/stackweight.rb
+          retention-days: 1
+
+  try:
+    name: Install it on ${{ matrix.os }}
+    needs: look
+    if: needs.look.outputs.tag != ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        os: [macos-26, macos-15-intel]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: formula
+      - name: Audit, install and test
+        run: |
+          brew tap-new --no-git stackweight/try
+          cp stackweight.rb "$(brew --repository stackweight/try)/Formula/"
+          brew trust stackweight/try
+          brew audit --strict --online --formula stackweight/try/stackweight
+          brew install --formula stackweight/try/stackweight
+          brew test stackweight/try/stackweight
+
+  commit:
+    name: Commit it
+    needs: [look, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: formula
+      # Through the API, so that GitHub signs the commit.
+      - name: Commit the formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.look.outputs.tag }}
+          TARGET: repos/${{ github.repository }}/contents/Formula/stackweight.rb
+        run: |
+          args=(-f message="stackweight ${TAG#v}" -f content="$(base64 -w0 stackweight.rb)")
+          if sha=$(gh api "$TARGET" --jq .sha 2> /dev/null); then
+            args+=(-f sha="$sha")
+          fi
+          gh api -X PUT "$TARGET" "${args[@]}" --jq .commit.html_url
