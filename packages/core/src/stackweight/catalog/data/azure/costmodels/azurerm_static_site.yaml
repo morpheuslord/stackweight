@@ -14,3 +14,5 @@ components:
       filters:
         productName: Static Web Apps
         meterName: Standard App
+no_charge: >-
+  the Free plan costs nothing

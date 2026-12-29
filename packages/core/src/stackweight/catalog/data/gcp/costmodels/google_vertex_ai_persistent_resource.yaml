@@ -1,0 +1,64 @@
+# google_vertex_ai_persistent_resource: machines kept ready for training jobs or a Ray cluster, all
+# month whether a job runs or not. An autoscaled pool is counted at its smallest size, and the
+# first 100 GB of a machine's disk come with it.
+type: google_vertex_ai_persistent_resource
+provider: gcp
+references:
+  - https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+tables:
+  family:
+    "e2": "E2 "
+    "n1": "N1 "
+    "n2": "N2 Instance"
+    "c2": "Compute optimized"
+    "n4": "N4 "
+    "a2": "A2 "
+    "a3": "A3 Instance"
+    "a3-mega": "A3Plus"
+    "g2": "G2 "
+  gpus:
+    "NVIDIA_TESLA_T4": "Nvidia Tesla T4"
+    "NVIDIA_TESLA_V100": "Nvidia Tesla V100"
+    "NVIDIA_TESLA_P100": "Nvidia Tesla P100"
+    "NVIDIA_TESLA_P4": "Nvidia Tesla P4"
+    "NVIDIA_TESLA_A100": "Nvidia Tesla A100"
+    "NVIDIA_L4": "Nvidia L4"
+    "NVIDIA_H100_80GB": "NVIDIA H100 80GB"
+    "NVIDIA_H100_MEGA_80GB": "NVIDIA H100 MEGA"
+    "NVIDIA_H200_141GB": "NVIDIA H200"
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * attrs.resource_pools.map(p, (has(p.replica_count) ? double(p.replica_count) : has(p.autoscaling_spec) && size(p.autoscaling_spec) > 0 && has(p.autoscaling_spec[0].min_replica_count) ? double(p.autoscaling_spec[0].min_replica_count) : 1.0)).total() * double(spec.vcpu)"
+    when: "attrs.resource_pools.all(p, p.machine_spec[0].machine_type == attrs.resource_pools[0].machine_spec[0].machine_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: ${has(attrs.resource_runtime_spec) && size(attrs.resource_runtime_spec) > 0 && has(attrs.resource_runtime_spec[0].ray_spec) && size(attrs.resource_runtime_spec[0].ray_spec) > 0 ? 'Ray on Vertex' : 'Training'}/Pipelines on ${tables.family[attrs.resource_pools[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_contains: "Core"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * attrs.resource_pools.map(p, (has(p.replica_count) ? double(p.replica_count) : has(p.autoscaling_spec) && size(p.autoscaling_spec) > 0 && has(p.autoscaling_spec[0].min_replica_count) ? double(p.autoscaling_spec[0].min_replica_count) : 1.0)).total() * spec.memory_gib"
+    when: "attrs.resource_pools.all(p, p.machine_spec[0].machine_type == attrs.resource_pools[0].machine_spec[0].machine_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: ${has(attrs.resource_runtime_spec) && size(attrs.resource_runtime_spec) > 0 && has(attrs.resource_runtime_spec[0].ray_spec) && size(attrs.resource_runtime_spec[0].ray_spec) > 0 ? 'Ray on Vertex' : 'Training'}/Pipelines on ${tables.family[attrs.resource_pools[0].machine_spec[0].machine_type.capture('^(a3-mega|a3-ultra|[a-z0-9]+)')]}"
+        description_not_contains: "Core"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "month_hours * attrs.resource_pools.map(p, (has(p.replica_count) ? double(p.replica_count) : has(p.autoscaling_spec) && size(p.autoscaling_spec) > 0 && has(p.autoscaling_spec[0].min_replica_count) ? double(p.autoscaling_spec[0].min_replica_count) : 1.0)).total() * double(has(attrs.resource_pools[0].machine_spec[0].accelerator_count) ? attrs.resource_pools[0].machine_spec[0].accelerator_count : 1)"
+    when: "(attrs.resource_pools.all(p, p.machine_spec[0].machine_type == attrs.resource_pools[0].machine_spec[0].machine_type)) && (has(attrs.resource_pools[0].machine_spec[0].accelerator_type))"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex AI: ${has(attrs.resource_runtime_spec) && size(attrs.resource_runtime_spec) > 0 && has(attrs.resource_runtime_spec[0].ray_spec) && size(attrs.resource_runtime_spec[0].ray_spec) > 0 ? 'Ray on Vertex' : 'Training'}/Pipelines on ${tables.gpus[attrs.resource_pools[0].machine_spec[0].accelerator_type]}"
+gaps:
+  - id: mixed_machines
+    when: "!attrs.resource_pools.all(p, p.machine_spec[0].machine_type == attrs.resource_pools[0].machine_spec[0].machine_type)"
+    reason: >-
+      the pools have different machine types; split the resource into one for each type to
+      price it

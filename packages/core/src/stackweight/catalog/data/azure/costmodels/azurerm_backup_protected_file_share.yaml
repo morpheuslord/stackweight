@@ -1,0 +1,31 @@
+# azurerm_backup_protected_file_share: a fee by the size of all protected shares of a storage account. The
+# account is the instance, however many shares it has: give the size of all of them on one share and 0
+# on the others. Snapshots are billed with the storage account, vaulted data with the vault.
+type: azurerm_backup_protected_file_share
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+  - https://learn.microsoft.com/en-us/azure/backup/azure-file-share-backup-overview
+components:
+  - id: snapshot_instance
+    unit: instance-month
+    quantity: "usage.protected_bytes <= 0 ? 0.0 : usage.protected_bytes <= 250.0 * 1073741824.0 ? 0.6 : 1.0"
+    usage_keys: [protected_bytes]
+    when: "!has(attrs.backup_tier) || attrs.backup_tier != 'vault-standard'"
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: Azure Files Protected Instance
+  - id: vaulted_instance
+    unit: instance-month
+    quantity: "(usage.protected_bytes <= 0 ? 0.0 : usage.protected_bytes < 10.0 * 1073741824.0 ? 0.1 : usage.protected_bytes < 100.0 * 1073741824.0 ? 0.3 : usage.protected_bytes < 1024.0 * 1073741824.0 ? 0.6 : 1.0)"
+    usage_keys: [protected_bytes]
+    when: "has(attrs.backup_tier) && attrs.backup_tier == 'vault-standard'"
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: Azure Files Vaulted Protected Instance

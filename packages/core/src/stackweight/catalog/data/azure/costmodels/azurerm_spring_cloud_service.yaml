@@ -1,0 +1,13 @@
+# azurerm_spring_cloud_service: a monthly base price with some vCPUs and memory, more of both by the
+# hour.
+type: azurerm_spring_cloud_service
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/spring-apps/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the service is retired in 2028 and bills a base price with vCPUs and memory above it; add your
+      plan from the Azure Spring Apps page as an outside service

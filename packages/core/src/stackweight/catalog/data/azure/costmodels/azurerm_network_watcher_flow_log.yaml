@@ -1,18 +1,35 @@
-# azurerm_network_watcher_flow_log: network logs collected beyond the 5 GB that are free;
-# Traffic Analytics is billed as logs of its workspace.
+# azurerm_network_watcher_flow_log: flow logs collected beyond the 5 GB that are free, and with
+# Traffic Analytics the same logs again as it reads them, every hour or every ten minutes. What
+# Traffic Analytics writes is billed as logs of its workspace, and the files on the storage account.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_network_watcher_flow_log
 provider: azure
 derived_from_infracost: true
 references:
   - https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+  - https://learn.microsoft.com/en-us/azure/network-watcher/traffic-analytics
 components:
   - id: logs_collected
     unit: GB
     unit_bytes: 1073741824
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
+    when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2026-12-28
     price:
       service: Network Watcher
       filters:
-        meterName: Standard Network Logs Collected
+        productName: Network Watcher
+        meterName: "${has(attrs.network_security_group_id) || (has(attrs.logs_security_group) && attrs.logs_security_group) ? 'Standard Network Logs Collected' : 'Standard VNet Flow Logs Collected'}"
+  - id: traffic_analytics
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
+    when: "!(has(attrs.enabled) && !attrs.enabled) && has(attrs.traffic_analytics) && attrs.traffic_analytics[0].enabled"
+    filters_checked: 2026-12-28
+    price:
+      service: Network Watcher
+      filters:
+        productName: Network Watcher
+        meterName: "Standard Traffic Analytics Processing${has(attrs.traffic_analytics[0].interval_in_minutes) && attrs.traffic_analytics[0].interval_in_minutes == 10 ? ' at 10-Minute Interval' : ''}"

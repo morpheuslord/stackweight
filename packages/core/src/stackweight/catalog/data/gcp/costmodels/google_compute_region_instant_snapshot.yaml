@@ -1,0 +1,24 @@
+# google_compute_region_instant_snapshot: one operation and the blocks that changed on the disk
+# since, at the price of the disk.
+type: google_compute_region_instant_snapshot
+provider: gcp
+references:
+  - https://cloud.google.com/compute/disks-image-pricing
+components:
+  - id: operation
+    unit: operation
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Instant Snapshot operations"
+  - id: storage
+    unit: GiB-month
+    quantity: "usage.stored_bytes / 1073741824.0"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: Compute Engine
+      filters:
+        description_prefix: "Regional ${has(attrs.disk_type) && attrs.disk_type == 'pd-ssd' ? 'SSD' : has(attrs.disk_type) && attrs.disk_type == 'pd-balanced' ? 'Balanced' : 'Standard'} PD Instant Snapshot data storage"

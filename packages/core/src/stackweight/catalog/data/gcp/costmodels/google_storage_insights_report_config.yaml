@@ -1,0 +1,16 @@
+# google_storage_insights_report_config: inventory reports, billed for each object listed, every
+# day or every week.
+type: google_storage_insights_report_config
+provider: gcp
+references:
+  - https://cloud.google.com/storage/pricing
+components:
+  - id: objects_listed
+    unit: object
+    quantity: "usage.monitored_objects * month_hours / (has(attrs.frequency_options) && size(attrs.frequency_options) > 0 && attrs.frequency_options[0].frequency == 'WEEKLY' ? 168.0 : 24.0)"
+    usage_keys: [monitored_objects]
+    filters_checked: 2026-12-28
+    price:
+      service: Storage Insights
+      filters:
+        description_prefix: Cloud Storage Insights Inventory Report in

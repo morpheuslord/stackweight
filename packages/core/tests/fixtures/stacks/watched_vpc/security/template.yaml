@@ -1,0 +1,127 @@
+# The account's security services. Made up for tests; the buckets are those of ../infra.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Detection, recording and findings
+
+Parameters:
+  LogBucket:
+    Type: String
+    Default: example-security-logs
+  KeyArn:
+    Type: String
+    Default: arn:aws:kms:eu-central-1:123456789012:key/11111111-2222-3333-4444-555555555555
+
+Resources:
+  Detector:
+    Type: AWS::GuardDuty::Detector
+    Properties:
+      Enable: true
+      FindingPublishingFrequency: FIFTEEN_MINUTES
+      Features:
+        - Name: S3_DATA_EVENTS
+          Status: ENABLED
+        - Name: LAMBDA_NETWORK_LOGS
+          Status: ENABLED
+        - Name: EBS_MALWARE_PROTECTION
+          Status: ENABLED
+
+  FindingsExport:
+    Type: AWS::GuardDuty::PublishingDestination
+    Properties:
+      DetectorId: !Ref Detector
+      DestinationType: S3
+      DestinationProperties:
+        DestinationArn: !Sub arn:aws:s3:::${LogBucket}
+        KmsKeyArn: !Ref KeyArn
+
+  Recorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Properties:
+      RoleARN: arn:aws:iam::123456789012:role/config
+      RecordingGroup:
+        AllSupported: true
+        IncludeGlobalResourceTypes: true
+
+  Delivery:
+    Type: AWS::Config::DeliveryChannel
+    Properties:
+      S3BucketName: !Ref LogBucket
+
+  EncryptedVolumes:
+    Type: AWS::Config::ConfigRule
+    DependsOn: Recorder
+    Properties:
+      Source:
+        Owner: AWS
+        SourceIdentifier: ENCRYPTED_VOLUMES
+
+  Hub:
+    Type: AWS::SecurityHub::Hub
+    Properties:
+      EnableDefaultStandards: true
+
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Properties:
+      S3BucketName: !Ref LogBucket
+      IsLogging: true
+      IsMultiRegionTrail: true
+      KMSKeyId: !Ref KeyArn
+      CloudWatchLogsLogGroupArn: !GetAtt TrailLogs.Arn
+      CloudWatchLogsRoleArn: arn:aws:iam::123456789012:role/trail
+      EventSelectors:
+        - ReadWriteType: WriteOnly
+          IncludeManagementEvents: true
+          DataResources:
+            - Type: AWS::S3::Object
+              Values: [!Sub "arn:aws:s3:::${LogBucket}/"]
+
+  TrailLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /security/trail
+      RetentionInDays: 30
+
+  NotifyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/notify-findings
+      RetentionInDays: 30
+
+  Notify:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: notify-findings
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/notify
+      Timeout: 30
+      MemorySize: 256
+      Code:
+        ZipFile: "def handler(event, context): return None"
+
+  FixLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fix-findings
+      RetentionInDays: 30
+
+  Fix:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: fix-findings
+      Runtime: python3.13
+      Handler: index.handler
+      Role: arn:aws:iam::123456789012:role/fix
+      Timeout: 300
+      MemorySize: 512
+      Code:
+        ZipFile: "def handler(event, context): return None"
+
+  Findings:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.guardduty, aws.securityhub]
+      Targets:
+        - Id: notify
+          Arn: !GetAtt Notify.Arn

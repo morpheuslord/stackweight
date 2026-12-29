@@ -84,7 +84,11 @@ def _operator(key: str, wanted: str) -> tuple[sql.Composable, list[object]]:
         elif op == "_prefix":
             test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), escaped + "%"
         elif op == "_not_contains":
-            test, value = sql.SQL("{} NOT LIKE %s ESCAPE '\\'").format(text), f"%{escaped}%"
+            parts = [f"%{_escape_like(part)}%" for part in wanted.split("|")]
+            each = sql.SQL("{} NOT LIKE %s ESCAPE '\\'").format(text)
+            tests = sql.SQL(" AND ").join([each] * len(parts))
+            values = [found for part in parts for found in (base, part)]
+            return sql.SQL("(attributes ? %s AND {})").format(tests), [base, *values]
         else:
             test, value = sql.SQL("{} LIKE %s ESCAPE '\\'").format(text), f"%{escaped}%"
         return sql.SQL("(attributes ? %s AND {})").format(test), [base, base, value]

@@ -38,6 +38,8 @@ body:
         - Neon
         - MongoDB Atlas
         - Upstash
+        - Twingate
+        - Tailscale
     validations:
       required: true
   - type: input

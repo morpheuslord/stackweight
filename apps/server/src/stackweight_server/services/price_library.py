@@ -99,6 +99,20 @@ class ScheduleOut(BaseModel):
     """The next three runs; empty when the expression cannot be read."""
 
 
+class ServicePricesOut(BaseModel):
+    """How current the prices of one service in a snapshot are."""
+
+    service: str
+    state: Literal["read", "unchanged", "partly", "kept", "missing"]
+    """``read``; ``unchanged`` when the provider has published nothing new since; ``partly``
+    when some regions could not be read; ``kept`` when none could and the last known prices are
+    still in use; ``missing`` when there are none."""
+    read_at: datetime | None
+    """When the oldest of these prices was read, or was last seen to be current."""
+    why: str | None = None
+    """What went wrong, when something did."""
+
+
 class SnapshotDetailOut(SnapshotOut):
     """A snapshot with what the Prices page shows about it."""
 
@@ -115,6 +129,8 @@ class SnapshotDetailOut(SnapshotOut):
     """Prices that their published page did not give, one sentence each."""
     kept_rows: int
     """Rows carried over from the snapshot before, for prices that could not be read."""
+    service_prices: list[ServicePricesOut]
+    """How current each service's prices are; empty for imported files and published pages."""
     estimated_bytes: int | None
     """This snapshot's share of the table and index size, by its row count."""
 
@@ -131,6 +147,8 @@ class ProviderLibraryOut(BaseModel):
     """Why the scheduler does not download this provider, when it does not."""
     regions_limit: list[str] | None
     """``PRICING_REGIONS``, when it limits the regions downloaded."""
+    schedule: ScheduleOut | None
+    """When this provider is next pulled; ``None`` when only by hand."""
     active: SnapshotDetailOut | None
     running: SnapshotDetailOut | None
     """A load in progress; the worker does not report how far it has got."""
@@ -242,8 +260,9 @@ def failure_text(meta: dict[str, Any]) -> str:
     kind = str(meta.get("error_type") or "")
     if reasons:
         return (
-            "The new prices did not pass the row count check, so the previous snapshot stayed "
-            "in use: " + "; ".join(reasons[:5]) + "."
+            "The new prices could not be used, so the previous snapshot stayed in use: "
+            + "; ".join(reasons[:5])
+            + "."
         )
     if kind in {"ConnectError", "ConnectTimeout", "ReadTimeout", "TimeoutException"}:
         return "The pricing worker could not reach the provider's price list."
@@ -388,6 +407,10 @@ class PriceLibraryService:
                 services=len(meta.get("service_rows") or {}),
                 problems=[str(p) for p in meta.get("problems") or []],
                 kept_rows=int(meta.get("kept") or 0),
+                service_prices=[
+                    ServicePricesOut(service=service, **state)
+                    for service, state in sorted((meta.get("service_states") or {}).items())
+                ],
                 estimated_bytes=None if building else share(s.row_count),
             )
 
@@ -411,6 +434,11 @@ class PriceLibraryService:
                         else None
                     ),
                     regions_limit=regions_limit(settings, provider),
+                    schedule=(
+                        ScheduleOut(cron=cron, next_runs=next_runs(cron))
+                        if not gcp_missing and (cron := settings.pricing_cron(provider))
+                        else None
+                    ),
                     active=detail(active) if active else None,
                     running=detail(running) if running else None,
                     snapshots=[detail(s) for s in own],

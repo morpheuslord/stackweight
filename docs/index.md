@@ -83,12 +83,12 @@ from the code becomes an unknown with a reason, never a guess and never zero.
 - [Estimate monthly cost](getting-started/estimate.md): price snapshots from the providers' public
   price lists, a line for every cost, hidden costs, discounts, a range and a coverage score.
 - [Map everything outside the stack](getting-started/outside-services.md): Cloudflare, Vercel, Netlify,
-  Supabase, Neon, MongoDB Atlas, Upstash, data lakes, and services that your app only calls. Also who
+  Supabase, Neon, MongoDB Atlas, Upstash, Twingate, Tailscale, data lakes, and services that your app only calls. Also who
   can reach each resource.
 - [Compare two versions](getting-started/compare.md): what each edit costs and what the system holds
   afterwards, also as a comment for a pull request.
-- [Catalog coverage](catalog/coverage.md) and [pricing gaps](reference/pricing-gaps.md): what has a
-  price, and what no estimate can know.
+- [Catalog coverage](catalog/coverage.md), [what is missing](benchmarks/missing.md) and
+  [pricing gaps](reference/pricing-gaps.md): what has a price, what has none, and what no estimate can know.
 
 ## Work on it together
 

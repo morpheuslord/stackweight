@@ -1,0 +1,26 @@
+# Each replica costs as much as the graph, and one is made unless the code says otherwise.
+type: aws_neptunegraph_graph
+provider: aws
+references:
+  - https://aws.amazon.com/neptune/pricing/
+  - https://docs.aws.amazon.com/neptune-analytics/latest/userguide/create-graph-using-console.html
+components:
+  - id: capacity_hours
+    unit: hour
+    quantity: "month_hours * (1.0 + attrs.replica_count)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: "MemoryOptimizedGraphUsage:${string(int(attrs.provisioned_memory))}-m-NCU"
+  - id: snapshots
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonNeptune
+      filters:
+        usagetype_name: GraphSnapshot

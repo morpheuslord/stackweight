@@ -1,0 +1,514 @@
+# Google Cloud: single prices as its pricing pages print them for Iowa (us-central1), the region
+# they open with, each read on the day given. The figure is the page's own; `times` turns its unit
+# into the estimate's (730 hours a month, a millionth of a million requests). The usage lies beyond
+# the free amounts, so the price of one more unit is compared.
+- id: page-machine-e2-micro
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'e2-micro: $0.008376428 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'e2-micro', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '6.1148'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-e2-medium
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'e2-medium: $0.03350571 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'e2-medium', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '24.4592'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-e2-standard-2
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'e2-standard-2: $0.06701142 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'e2-standard-2', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '48.9183'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-n2-standard-2
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'n2-standard-2: $0.097118 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'n2-standard-2', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '70.8961'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-n2d-standard-2
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'n2d-standard-2: $0.084492 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'n2d-standard-2', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '61.6792'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-n1-standard-1
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'n1-standard-1: $0.04749975 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'n1-standard-1', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '34.6748'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-t2d-standard-1
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 't2d-standard-1: $0.042246 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 't2d-standard-1', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '30.8396'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-c3-standard-4
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'c3-standard-4: $0.201608 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'c3-standard-4', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '147.1738'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-c4-standard-2
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'c4-standard-2: $0.0969 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'c4-standard-2', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '70.7370'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-c4a-highmem-1
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'c4a-highmem-1: $0.05894 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'c4a-highmem-1', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '43.0262'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-n4-standard-2
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'n4-standard-2: $0.0907 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'n4-standard-2', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '66.2110'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-machine-c3d-standard-4
+  source: https://cloud.google.com/products/compute/pricing/general-purpose
+  read: 2026-12-29
+  says: 'c3d-standard-4: $0.181596 an hour, 730 hours'
+  stack:
+    google_compute_instance.x: {machine_type: 'c3d-standard-4', boot_disk: [{initialize_params: [{size: 10, type: 'pd-standard'}]}], zone: 'us-central1-a'}
+  expect:
+    total: '132.5651'
+    only: ['vcpu_hours', 'memory_hours', 'instance_hours']
+    within_percent: 0.1
+
+- id: page-disk-pd-ssd
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: 2026-12-29
+  says: 'pd-ssd: $0.000232877 for a GiB-hour'
+  stack:
+    google_compute_disk.x: {type: 'pd-ssd', size: 500, zone: 'us-central1-a'}
+  expect:
+    prices:
+      capacity: {usd: '0.000232877', times: '730'}
+    within_percent: 0.1
+
+- id: page-disk-pd-balanced
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: 2026-12-29
+  says: 'pd-balanced: $0.000136986 for a GiB-hour'
+  stack:
+    google_compute_disk.x: {type: 'pd-balanced', size: 500, zone: 'us-central1-a'}
+  expect:
+    prices:
+      capacity: {usd: '0.000136986', times: '730'}
+    within_percent: 0.1
+
+- id: page-disk-pd-standard
+  source: https://cloud.google.com/compute/disks-image-pricing
+  read: 2026-12-29
+  says: 'pd-standard: $0.000054795 for a GiB-hour, beyond 30 free GiB of the account'
+  stack:
+    google_compute_disk.x: {type: 'pd-standard', size: 60000, zone: 'us-central1-a'}
+  expect:
+    prices:
+      capacity: {usd: '0.000054795', times: '730'}
+    within_percent: 0.1
+
+- id: page-storage-standard
+  source: https://cloud.google.com/storage/pricing
+  read: 2026-12-29
+  says: 'Standard storage: $0.000027397 for a GiB-hour'
+  stack:
+    google_storage_bucket.x: {location: 'US-CENTRAL1', storage_class: 'STANDARD'}
+  usage:
+    google_storage_bucket.x: {stored_bytes: 100000000000000.0}
+  expect:
+    prices:
+      storage: {usd: '0.000027397', times: '730'}
+    within_percent: 0.1
+
+- id: page-storage-nearline
+  source: https://cloud.google.com/storage/pricing
+  read: 2026-12-29
+  says: 'Nearline storage: $0.000013699 for a GiB-hour'
+  stack:
+    google_storage_bucket.x: {location: 'US-CENTRAL1', storage_class: 'NEARLINE'}
+  usage:
+    google_storage_bucket.x: {stored_bytes: 100000000000000.0}
+  expect:
+    prices:
+      storage: {usd: '0.000013699', times: '730'}
+    within_percent: 0.1
+
+- id: page-storage-coldline
+  source: https://cloud.google.com/storage/pricing
+  read: 2026-12-29
+  says: 'Coldline storage: $0.000005479 for a GiB-hour'
+  stack:
+    google_storage_bucket.x: {location: 'US-CENTRAL1', storage_class: 'COLDLINE'}
+  usage:
+    google_storage_bucket.x: {stored_bytes: 100000000000000.0}
+  expect:
+    prices:
+      storage: {usd: '0.000005479', times: '730'}
+    within_percent: 0.1
+
+- id: page-storage-archive
+  source: https://cloud.google.com/storage/pricing
+  read: 2026-12-29
+  says: 'Archive storage: $0.000001644 for a GiB-hour'
+  stack:
+    google_storage_bucket.x: {location: 'US-CENTRAL1', storage_class: 'ARCHIVE'}
+  usage:
+    google_storage_bucket.x: {stored_bytes: 100000000000000.0}
+  expect:
+    prices:
+      storage: {usd: '0.000001644', times: '730'}
+    within_percent: 0.1
+
+- id: page-storage-operations
+  source: https://cloud.google.com/storage/pricing
+  read: 2026-12-29
+  says: 'Standard, flat namespace, for 1,000 operations: class A $0.005, class B $0.0004'
+  stack:
+    google_storage_bucket.x: {location: 'US-CENTRAL1', storage_class: 'STANDARD'}
+  usage:
+    google_storage_bucket.x: {stored_bytes: 1000000000000.0, class_a_operations_per_month: 1000000000.0, class_b_operations_per_month: 1000000000.0}
+  expect:
+    prices:
+      class_a_operations: {usd: '0.005', times: '0.001'}
+      class_b_operations: {usd: '0.0004', times: '0.001'}
+    within_percent: 0.1
+
+- id: page-sql-vcpu-and-memory
+  source: https://cloud.google.com/sql/pricing
+  read: 2026-12-29
+  says: 'Enterprise, general purpose: vCPU $0.0413 an hour, memory $0.007 for a GiB-hour'
+  stack:
+    google_sql_database_instance.x: {database_version: 'POSTGRES_16', region: 'us-central1', settings: [{tier: 'db-custom-2-7680', edition: 'ENTERPRISE'}]}
+  expect:
+    prices:
+      vcpu_hours: {usd: '0.0413'}
+      memory_hours: {usd: '0.007'}
+    within_percent: 0.1
+
+- id: page-sql-high-availability
+  source: https://cloud.google.com/sql/pricing
+  read: 2026-12-29
+  says: 'Enterprise, general purpose, HA: vCPU $0.0826 an hour, memory $0.014 for a GiB-hour'
+  stack:
+    google_sql_database_instance.x: {database_version: 'POSTGRES_16', region: 'us-central1', settings: [{tier: 'db-custom-2-7680', edition: 'ENTERPRISE', availability_type: 'REGIONAL'}]}
+  expect:
+    prices:
+      vcpu_hours: {usd: '0.0826'}
+      memory_hours: {usd: '0.014'}
+    within_percent: 0.1
+
+- id: page-redis-basic-2-gib
+  source: https://cloud.google.com/memorystore/redis/pricing
+  read: 2026-12-29
+  says: 'Basic tier, 2 GiB: $0.049 for a GiB-hour'
+  stack:
+    google_redis_instance.x: {tier: 'BASIC', memory_size_gb: 2, region: 'us-central1'}
+  expect:
+    prices:
+      capacity: {usd: '0.049'}
+    within_percent: 0.1
+
+- id: page-redis-basic-8-gib
+  source: https://cloud.google.com/memorystore/redis/pricing
+  read: 2026-12-29
+  says: 'Basic tier, 8 GiB: $0.027 for a GiB-hour'
+  stack:
+    google_redis_instance.x: {tier: 'BASIC', memory_size_gb: 8, region: 'us-central1'}
+  expect:
+    prices:
+      capacity: {usd: '0.027'}
+    within_percent: 0.1
+
+- id: page-redis-standard-2-gib
+  source: https://cloud.google.com/memorystore/redis/pricing
+  read: 2026-12-29
+  says: 'Standard tier, 2 GiB: $0.064 for a GiB-hour'
+  stack:
+    google_redis_instance.x: {tier: 'STANDARD_HA', memory_size_gb: 2, region: 'us-central1'}
+  expect:
+    prices:
+      capacity: {usd: '0.064'}
+    within_percent: 0.1
+
+- id: page-redis-standard-20-gib
+  source: https://cloud.google.com/memorystore/redis/pricing
+  read: 2026-12-29
+  says: 'Standard tier, 20 GiB: $0.046 for a GiB-hour'
+  stack:
+    google_redis_instance.x: {tier: 'STANDARD_HA', memory_size_gb: 20, region: 'us-central1'}
+  expect:
+    prices:
+      capacity: {usd: '0.046'}
+    within_percent: 0.1
+
+- id: page-filestore-basic-hdd
+  source: https://cloud.google.com/filestore/pricing
+  read: 2026-12-29
+  says: 'BASIC_HDD: $0.000219178 for a GiB-hour'
+  stack:
+    google_filestore_instance.x: {tier: 'BASIC_HDD', location: 'us-central1-a', file_shares: [{capacity_gb: 10240, name: 'x'}]}
+  expect:
+    prices:
+      capacity: {usd: '0.000219178', times: '730'}
+    within_percent: 0.1
+
+- id: page-filestore-basic-ssd
+  source: https://cloud.google.com/filestore/pricing
+  read: 2026-12-29
+  says: 'BASIC_SSD: $0.000410959 for a GiB-hour'
+  stack:
+    google_filestore_instance.x: {tier: 'BASIC_SSD', location: 'us-central1-a', file_shares: [{capacity_gb: 2560, name: 'x'}]}
+  expect:
+    prices:
+      capacity: {usd: '0.000410959', times: '730'}
+    within_percent: 0.1
+
+- id: page-dns
+  source: https://cloud.google.com/dns/pricing
+  read: 2026-12-29
+  says: 'a zone $0.000273973 an hour; a million queries $0.40'
+  stack:
+    google_dns_managed_zone.x: {dns_name: 'x.example.'}
+  usage:
+    google_dns_managed_zone.x: {queries_per_month: 10000000.0}
+  expect:
+    prices:
+      zone: {usd: '0.000273973', times: '730'}
+      queries: {usd: '0.40', times: '0.000001'}
+    within_percent: 0.1
+
+- id: page-kms-software
+  source: https://cloud.google.com/kms/pricing
+  read: 2026-12-29
+  says: 'software key version $0.000082192 an hour; 10,000 operations $0.03'
+  stack:
+    google_kms_crypto_key.x: {purpose: 'ENCRYPT_DECRYPT'}
+  usage:
+    google_kms_crypto_key.x: {operations_per_month: 100000000.0}
+  expect:
+    prices:
+      active_versions: {usd: '0.000082192', times: '730'}
+      operations: {usd: '0.03', times: '0.0001'}
+    within_percent: 0.1
+
+- id: page-secret-operations
+  source: https://cloud.google.com/secret-manager/pricing
+  read: 2026-12-29
+  says: '10,000 operations $0.03 beyond the free ones'
+  stack:
+    google_secret_manager_secret.x: {secret_id: 'x'}
+  usage:
+    google_secret_manager_secret.x: {access_operations_per_month: 100000000.0}
+  expect:
+    prices:
+      access_operations: {usd: '0.03', times: '0.0001'}
+    within_percent: 0.1
+
+- id: page-artifact-registry
+  source: https://cloud.google.com/artifact-registry/pricing
+  read: 2026-12-29
+  says: '$0.000136986 for a GiB-hour beyond 0.5 GiB-months'
+  stack:
+    google_artifact_registry_repository.x: {location: 'us-central1', format: 'DOCKER'}
+  usage:
+    google_artifact_registry_repository.x: {stored_bytes: 1000000000000.0}
+  expect:
+    prices:
+      storage: {usd: '0.000136986', times: '730'}
+    within_percent: 0.1
+
+- id: page-bigquery
+  source: https://cloud.google.com/bigquery/pricing
+  read: 2026-12-29
+  says: 'queries $6.25 a TiB beyond the first; active logical storage $0.000031507 for a GiB-hour'
+  stack:
+    google_bigquery_dataset.x: {dataset_id: 'x', location: 'us-central1'}
+  usage:
+    google_bigquery_dataset.x: {scanned_bytes_per_month: 100000000000000.0, stored_bytes: 10000000000000.0}
+  expect:
+    prices:
+      queries: {usd: '6.25'}
+      active_storage: {usd: '0.000031507', times: '730'}
+    within_percent: 0.1
+
+- id: page-firestore
+  source: https://cloud.google.com/firestore/pricing
+  read: 2026-12-29
+  says: 'for 100,000 documents: reads $0.03, writes $0.09, deletes $0.01; storage $0.000205479 for a GiB-hour'
+  stack:
+    google_firestore_database.x: {location_id: 'us-central1', type: 'FIRESTORE_NATIVE'}
+  usage:
+    google_firestore_database.x: {document_reads_per_month: 1000000000.0, document_writes_per_month: 1000000000.0, document_deletes_per_month: 1000000000.0, stored_bytes: 1000000000000.0}
+  expect:
+    prices:
+      reads: {usd: '0.03', times: '0.00001'}
+      writes: {usd: '0.09', times: '0.00001'}
+      deletes: {usd: '0.01', times: '0.00001'}
+      storage: {usd: '0.000205479', times: '730'}
+    within_percent: 0.1
+
+- id: page-build
+  source: https://cloud.google.com/build/pricing
+  read: 2026-12-29
+  says: 'default machine $0.006 a minute beyond the free ones'
+  stack:
+    google_cloudbuild_trigger.x: {location: 'us-central1'}
+  usage:
+    google_cloudbuild_trigger.x: {build_minutes_per_month: 100000.0}
+  expect:
+    prices:
+      build_minutes: {usd: '0.006'}
+    within_percent: 0.1
+
+- id: page-logging
+  source: https://cloud.google.com/products/observability/pricing
+  read: 2026-12-29
+  says: '$0.50 a GiB beyond the free 50 GiB'
+  stack:
+    google_logging_project_bucket_config.x: {location: 'us-central1', bucket_id: '_Default', retention_days: 30}
+  usage:
+    google_logging_project_bucket_config.x: {log_bytes_ingested_per_month: 10000000000000.0}
+  expect:
+    prices:
+      ingestion: {usd: '0.50'}
+    within_percent: 0.1
+
+- id: page-gke-fee
+  source: https://cloud.google.com/kubernetes-engine/pricing
+  read: 2026-12-29
+  says: '$0.10 per cluster and hour'
+  stack:
+    google_container_cluster.x: {location: 'us-central1', enable_autopilot: true}
+  expect:
+    prices:
+      management_fee: {usd: '0.10'}
+    within_percent: 0.1
+
+- id: page-pubsub
+  source: https://cloud.google.com/pubsub/pricing
+  read: 2026-12-29
+  says: '$40 a TiB beyond the first 10 GiB'
+  stack:
+    google_pubsub_topic.x: {name: 'x'}
+  usage:
+    google_pubsub_topic.x: {bytes_published_per_month: 1000000000000000.0}
+  expect:
+    prices:
+      publish_throughput: {usd: '40'}
+    within_percent: 0.1
+
+- id: page-run-requests-billing
+  source: https://cloud.google.com/run/pricing
+  read: 2026-12-29
+  says: 'request-based billing: vCPU-second $0.000024, GiB-second $0.0000025, a million requests $0.40'
+  stack:
+    google_cloud_run_v2_service.x: {location: 'us-central1', template: [{containers: [{resources: [{limits: {cpu: '1', memory: '512Mi'}, cpu_idle: true}]}]}]}
+  usage:
+    google_cloud_run_v2_service.x: {instance_seconds_per_month: 100000000.0, requests_per_month: 1000000000.0}
+  expect:
+    prices:
+      vcpu_seconds: {usd: '0.000024'}
+      memory_seconds: {usd: '0.0000025'}
+      requests: {usd: '0.40', times: '0.000001'}
+    within_percent: 0.1
+
+- id: page-forwarding-rule
+  source: https://cloud.google.com/load-balancing/pricing
+  read: 2026-12-29
+  says: 'first five rules $0.025 an hour; $0.008 a GiB'
+  stack:
+    google_compute_global_forwarding_rule.x: {load_balancing_scheme: 'EXTERNAL_MANAGED', target: 'x'}
+  usage:
+    google_compute_global_forwarding_rule.x: {bytes_processed_per_month: 10000000000000.0}
+  expect:
+    prices:
+      data_processed: {usd: '0.008'}
+    within_percent: 0.1
+
+- id: page-bigtable
+  source: https://cloud.google.com/bigtable/pricing
+  read: 2026-12-29
+  says: 'Enterprise node $0.65 an hour; SSD $0.000232877 for a GiB-hour'
+  stack:
+    google_bigtable_instance.x: {cluster: [{num_nodes: 3, storage_type: 'SSD', zone: 'us-central1-a'}]}
+  usage:
+    google_bigtable_instance.x: {stored_bytes: 1000000000000.0}
+  expect:
+    prices:
+      node_hours: {usd: '0.65'}
+      storage: {usd: '0.000232877', times: '730'}
+    within_percent: 0.1
+
+- id: page-nat-data
+  source: https://cloud.google.com/nat/pricing
+  read: 2026-12-29
+  says: '$0.045 a GiB processed'
+  stack:
+    google_compute_router_nat.x: {region: 'us-central1', nat_ip_allocate_option: 'AUTO_ONLY'}
+  usage:
+    google_compute_router_nat.x: {bytes_processed_per_month: 10000000000000.0, vm_count: 4}
+  expect:
+    prices:
+      data_processed: {usd: '0.045'}
+    within_percent: 0.1
+

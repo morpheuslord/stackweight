@@ -1,0 +1,12 @@
+# azurerm_data_share: snapshots by data sets and the vCore hours they take.
+type: azurerm_data_share
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/data-share/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      a share bills each data set in a snapshot and the vCore hours to copy it; add your snapshots
+      with the rates of the Data Share page as an outside service

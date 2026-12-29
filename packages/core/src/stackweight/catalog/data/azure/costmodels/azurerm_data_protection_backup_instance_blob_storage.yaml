@@ -1,0 +1,37 @@
+# azurerm_data_protection_backup_instance_blob_storage: vaulted backups of containers pay a fee by the size
+# of the storage account's data and for writes to the vault. Operational backup alone (no container
+# names) has no fee: it uses the account's own versions, which are billed there.
+# What the vault stores is billed on the vault.
+type: azurerm_data_protection_backup_instance_blob_storage
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+components:
+  - id: protected_instance
+    unit: instance-month
+    quantity: "(usage.protected_bytes <= 0 ? 0.0 : usage.protected_bytes < 10.0 * 1073741824.0 ? 0.1 : usage.protected_bytes < 100.0 * 1073741824.0 ? 0.3 : usage.protected_bytes < 1024.0 * 1073741824.0 ? 0.6 : 1.0)"
+    usage_keys: [protected_bytes]
+    when: "has(attrs.storage_account_container_names)"
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: Azure Blob Protected Instance
+  - id: writes
+    unit: 10K operations
+    quantity: "usage.write_operations_per_month / 10000.0"
+    usage_keys: [write_operations_per_month]
+    skip_without_usage: true
+    when: "has(attrs.storage_account_container_names)"
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        meterName: "Azure Blob ${tables.redundancy[attrs.vault_redundancy]} Write Operations"
+tables:
+  redundancy: {LocallyRedundant: LRS, ZoneRedundant: ZRS, GeoRedundant: GRS}
+no_charge: >-
+  operational backup has no fee; it uses the versions of the storage account, which are billed
+  there

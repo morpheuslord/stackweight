@@ -63,6 +63,7 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
     key ending in ``_isuffix`` matches the end ignoring letter case (``-kafka.m5.large``
     matches ``APS3-Kafka.m5.large``), and a key ending in ``_not_contains`` matches when that
     attribute does not hold the text, so a catalog can leave out variants such as spot prices.
+    A ``|`` between texts leaves out each of them (``Windows|Cloud``).
     A key ending in ``_name`` matches an AWS usage type by its whole name whatever region code
     stands before it: ``Endpoint-Hour`` matches ``EU-Endpoint-Hour``, not
     ``EU-Secondary-Endpoint-Hour``.
@@ -120,7 +121,7 @@ def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> boo
             if op == "_prefix":
                 return actual.startswith(wanted)
             if op == "_not_contains":
-                return wanted not in actual
+                return not any(part in actual for part in wanted.split("|"))
             if op == "_name":
                 return _usage_name(actual, wanted)
             return wanted in actual
@@ -187,11 +188,12 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
     attributes match ``selector.filters``, without AWS Capacity Blocks, which are paid in
     advance; group them into prices by SKU and unit, dropping groups whose tiers do not form a
     contiguous range from zero; then order the prices by each ``tie_break`` attribute (lowest
-    first, numbers compared as numbers, a missing attribute last), then standard rows before
-    variants whose usage type names extended support, a regional NAT gateway or annotation
-    requests, then prices that charge before ones that are $0 in every tier (a price list files
-    what is waived for some customers next to what everyone pays), then by the first tier's unit
-    price, then by SKU. The first wins and the rest are recorded as alternatives.
+    first, numbers compared as numbers, a missing attribute last), then prices for fewer regions
+    first (Google lists one price for Asia and another for Mumbai, and Mumbai pays its own), then
+    standard rows before variants whose usage type names extended support, a regional NAT gateway
+    or annotation requests, then prices that charge before ones that are $0 in every tier (a price
+    list files what is waived for some customers next to what everyone pays), then by the first
+    tier's unit price, then by SKU. The first wins and the rest are recorded as alternatives.
 
     Args:
         candidates: Prices from :meth:`PriceSource.find` for the resource's region.
@@ -223,7 +225,15 @@ def select_price(candidates: list[PricePoint], selector: PriceSelector) -> Price
         first = tiers[0]
         keys = tuple(_tie_key(first.attributes.get(name)) for name in selector.tie_break)
         waived = all(t.usd_per_unit == 0 for t in tiers)
-        return (*keys, _is_variant(first), waived, first.usd_per_unit, first.sku, first.unit)
+        return (
+            *keys,
+            _tie_key(first.attributes.get("regionCount")),
+            _is_variant(first),
+            waived,
+            first.usd_per_unit,
+            first.sku,
+            first.unit,
+        )
 
     prices.sort(key=order)
     chosen = prices[0]

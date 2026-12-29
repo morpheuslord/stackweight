@@ -111,3 +111,8 @@
   reason: neither it nor its database sets a throughput, so it gets the smallest that can be provisioned
   when: "!has(attrs.autoscale_settings) && has(attrs.account_serverless) && !attrs.account_serverless"
   reference: https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+- type: azurerm_security_center_subscription_pricing
+  attribute: resource_type
+  value: VirtualMachines
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/security_center_subscription_pricing

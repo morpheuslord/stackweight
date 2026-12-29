@@ -1,0 +1,59 @@
+# tailscale_tailnet: the tailnet behind the Tailscale resources of a stack, which is billed for its
+# people, and for the tagged devices past the included ones. The code names no plan: the lowest one
+# with room for the people and with what the code uses is taken.
+type: tailscale_tailnet
+provider: tailscale
+references:
+  - https://tailscale.com/pricing
+components:
+  - id: personal_plan
+    unit: user
+    quantity: "0.0 * usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'personal' && usage.access_users <= 6.0"
+    price:
+      service: Tailscale
+      region: global
+      filters:
+        price: standard
+  - id: standard_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'standard' || (attrs.least_plan == 'personal' && usage.access_users > 6.0)"
+    price:
+      service: Tailscale
+      region: global
+      filters:
+        price: standard
+  - id: premium_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'premium'"
+    price:
+      service: Tailscale
+      region: global
+      filters:
+        price: premium
+  - id: enterprise_plan
+    unit: user
+    quantity: "usage.access_users"
+    usage_keys: [access_users]
+    when: "attrs.least_plan == 'enterprise'"
+    price:
+      service: Tailscale
+      region: global
+      filters:
+        price: not_published
+  - id: tagged_devices
+    unit: device
+    quantity: "usage.tagged_devices"
+    usage_keys: [tagged_devices]
+    skip_without_usage: true
+    when: "attrs.least_plan != 'enterprise'"
+    price:
+      service: Tailscale
+      region: global
+      filters:
+        price: tagged_device

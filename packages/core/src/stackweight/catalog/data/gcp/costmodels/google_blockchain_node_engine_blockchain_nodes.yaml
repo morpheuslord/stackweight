@@ -1,0 +1,15 @@
+# google_blockchain_node_engine_blockchain_nodes: hours of the node: an archive node costs more
+# than a full one.
+type: google_blockchain_node_engine_blockchain_nodes
+provider: gcp
+references:
+  - https://cloud.google.com/blockchain-node-engine
+components:
+  - id: node_hours
+    unit: node-hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: Blockchain Node Engine
+      filters:
+        description: "Blockchain Node Ethereum ${has(attrs.ethereum_details) && size(attrs.ethereum_details) > 0 && has(attrs.ethereum_details[0].node_type) && attrs.ethereum_details[0].node_type == 'ARCHIVE' ? 'Archive' : 'Full'}"

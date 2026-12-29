@@ -9,6 +9,7 @@ components:
   - id: scale_unit_hours
     unit: hour
     quantity: "month_hours * attrs.scale_units"
+    filters_checked: 2026-12-29
     price:
       service: Virtual WAN
       filters:

@@ -1,0 +1,17 @@
+type: aws_bedrock_evaluation_job
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+components: []
+gaps:
+  - id: human_tasks
+    when: "has(attrs.evaluation_config) && has(attrs.evaluation_config[0].human)"
+    reason: >-
+      a job with people as judges costs a price for each task they finish, plus the
+      tokens of the models, and the price list holds neither the price nor the size of
+      the job; add its cost as an outside service
+  - id: model_tokens
+    when: "!(has(attrs.evaluation_config) && has(attrs.evaluation_config[0].human))"
+    reason: >-
+      the scores cost nothing, but the tokens of the models that answer and judge are
+      billed; add them as an outside service

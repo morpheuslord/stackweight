@@ -172,6 +172,10 @@ types:
       fixed_scale: {object: {target_dedicated_nodes: properties.scaleSettings.fixedScale.targetDedicatedNodes, target_low_priority_nodes: properties.scaleSettings.fixedScale.targetLowPriorityNodes}}
       auto_scale: {object: {formula: properties.scaleSettings.autoScale.formula}}
     references: [{path: _.parent, type: azurerm_batch_account, attribute: account_name}]
+  Microsoft.DataShare/accounts/shares:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datashare/accounts/shares
+    type: azurerm_data_share
+    attributes: {account_id: _.parent}
 free:
   - Microsoft.DataFactory/factories/managedVirtualNetworks
   - Microsoft.DataFactory/factories/credentials

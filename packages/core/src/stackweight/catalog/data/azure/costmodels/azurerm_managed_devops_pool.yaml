@@ -1,0 +1,36 @@
+# azurerm_managed_devops_pool: the machines of the agents for the hours they run, all agents
+# together, at the rate of virtual machines. The pool itself is free; Azure DevOps bills parallel
+# jobs. Disks of agents live as long as the agents.
+type: azurerm_managed_devops_pool
+provider: azure
+references:
+  - https://learn.microsoft.com/en-us/azure/devops/managed-devops-pools/pricing
+components:
+  - id: linux_agent_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "!attrs.virtual_machine_scale_set_fabric[0].image.exists(i, has(i.well_known_image_name) && i.well_known_image_name.contains('windows'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.virtual_machine_scale_set_fabric[0].sku_name}"
+        productName_not_contains: Windows|Cloud
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: windows_agent_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month"
+    usage_keys: [running_hours_per_month]
+    when: "attrs.virtual_machine_scale_set_fabric[0].image.exists(i, has(i.well_known_image_name) && i.well_known_image_name.contains('windows'))"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.virtual_machine_scale_set_fabric[0].sku_name}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority

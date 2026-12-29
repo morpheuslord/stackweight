@@ -9,6 +9,7 @@ components:
   - id: runs
     unit: test
     quantity: "month_hours * 3600.0 / (has(attrs.frequency) ? attrs.frequency : 300.0) * size(attrs.geo_locations)"
+    filters_checked: 2026-12-29
     price:
       service: Azure Monitor
       filters:

@@ -8,6 +8,7 @@ components:
   - id: vcore_hours
     unit: hour
     quantity: "month_hours * double(attrs.sku_name.part('_', -1))"
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:
@@ -16,6 +17,7 @@ components:
   - id: storage
     unit: GB-month
     quantity: "attrs.storage_mb / 1024.0"
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:
@@ -27,6 +29,7 @@ components:
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Database for MySQL
       filters:

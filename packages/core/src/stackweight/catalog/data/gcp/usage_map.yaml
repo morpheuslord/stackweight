@@ -71,3 +71,31 @@
   dimension: access_ops_per_s
   usage_key: access_operations_per_month
   factor: SECONDS_PER_MONTH
+- type: google_firebase_hosting_site
+  dimension: bytes_out_per_s
+  usage_key: bytes_out_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_firebase_database_instance
+  dimension: bytes_out_per_s
+  usage_key: bytes_out_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_firebase_app_hosting_backend
+  dimension: bytes_out_per_s
+  usage_key: bytes_out_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_firebase_app_hosting_backend
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_healthcare_fhir_store
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_healthcare_hl7_v2_store
+  dimension: api_request_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH
+- type: google_storage_anywhere_cache
+  dimension: object_get_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH

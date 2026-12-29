@@ -1,0 +1,16 @@
+# Each time a node of the flow runs counts as a transition. Models, functions and knowledge
+# bases that nodes call are billed apart.
+type: aws_bedrockagent_flow
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+components:
+  - id: node_transitions
+    unit: node transition
+    quantity: "usage.state_transitions_per_month"
+    usage_keys: [state_transitions_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: BedrockFlows-v1-invokeFlow

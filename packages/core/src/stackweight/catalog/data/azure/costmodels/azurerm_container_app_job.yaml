@@ -1,0 +1,31 @@
+# azurerm_container_app_job: vCPU seconds and memory of its replicas while they run, always at the
+# active rate. Jobs pay for no requests. On a dedicated workload profile the profile's machines are
+# paid by the environment instead. The free vCPU and memory seconds are shared with the apps.
+type: azurerm_container_app_job
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  - https://learn.microsoft.com/en-us/azure/container-apps/billing
+components:
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "usage.runs_per_month * usage.avg_duration_ms / 1000.0 * (has(attrs.manual_trigger_config) && has(attrs.manual_trigger_config[0].parallelism) ? attrs.manual_trigger_config[0].parallelism : has(attrs.schedule_trigger_config) && has(attrs.schedule_trigger_config[0].parallelism) ? attrs.schedule_trigger_config[0].parallelism : has(attrs.event_trigger_config) && has(attrs.event_trigger_config[0].parallelism) ? attrs.event_trigger_config[0].parallelism : 1.0) * attrs.template[0].container.map(c, double(c.cpu)).total()"
+    usage_keys: [runs_per_month, avg_duration_ms]
+    when: "!has(attrs.workload_profile_name) || attrs.workload_profile_name == 'Consumption'"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Standard vCPU Active Usage
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "usage.runs_per_month * usage.avg_duration_ms / 1000.0 * (has(attrs.manual_trigger_config) && has(attrs.manual_trigger_config[0].parallelism) ? attrs.manual_trigger_config[0].parallelism : has(attrs.schedule_trigger_config) && has(attrs.schedule_trigger_config[0].parallelism) ? attrs.schedule_trigger_config[0].parallelism : has(attrs.event_trigger_config) && has(attrs.event_trigger_config[0].parallelism) ? attrs.event_trigger_config[0].parallelism : 1.0) * attrs.template[0].container.map(c, double(c.memory.replace('Gi', ''))).total()"
+    usage_keys: [runs_per_month, avg_duration_ms]
+    when: "!has(attrs.workload_profile_name) || attrs.workload_profile_name == 'Consumption'"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Container Apps
+      filters:
+        productName: Azure Container Apps
+        meterName: Standard Memory Active Usage

@@ -173,6 +173,20 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.alertsmanagement/prometheusrulegroups
     type: azurerm_monitor_alert_prometheus_rule_group
     attributes: {scopes: properties.scopes, interval: properties.interval}
+  Microsoft.Datadog/monitors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datadog/monitors
+    type: azurerm_datadog_monitor
+    attributes: {sku_name: sku.name}
+  Dynatrace.Observability/monitors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/dynatrace.observability/monitors
+    type: azurerm_dynatrace_monitor
+  Microsoft.Elastic/monitors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.elastic/monitors
+    type: azurerm_elastic_cloud_elasticsearch
+    attributes: {sku_name: sku.name}
+  NewRelic.Observability/monitors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/newrelic.observability/monitors
+    type: azurerm_new_relic_monitor
 free:
   - Microsoft.OperationalInsights/workspaces/dataSources
   - Microsoft.OperationalInsights/workspaces/savedSearches

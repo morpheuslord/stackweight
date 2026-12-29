@@ -1,0 +1,13 @@
+# azurerm_workloads_sap_single_node_virtual_instance: the service is free; it creates virtual
+# machines, disks and shares that cost what they cost elsewhere.
+type: azurerm_workloads_sap_single_node_virtual_instance
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the virtual instance makes machines and disks that are not resources of this stack; add them
+      as azurerm_linux_virtual_machine and azurerm_managed_disk with the sizes written here

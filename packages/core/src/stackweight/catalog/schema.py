@@ -17,7 +17,10 @@ Evaluation contexts (the names a CEL string may read):
   ``leaves_provider``, ``source_cloud``, ``target_cloud``, ``target_region``, ``same_cloud``,
   ``same_region``, ``crosses_region``) and ``unit_bytes``;
 - default rule ``when``: ``attrs`` and ``region``;
-- expansion rule ``when``: ``attrs``, ``region`` and ``zone``.
+- expansion rule ``when``: ``attrs``, ``region`` and ``zone``;
+- usage assumption ``value`` and ``when``: ``attrs``, ``region``, ``usage``, ``month_hours`` and
+  ``stack`` (``resources``, ``types``, ``vcpus``, ``machines``, ``node_vcpus``,
+  ``requests_per_month``, ``bytes_out_per_month``).
 
 Numbers read from these names reach CEL as doubles; see :mod:`stackweight.expr.expression`.
 """
@@ -67,6 +70,7 @@ __all__ = [
     "PriceMatch",
     "PriceSelector",
     "ProviderName",
+    "UsageAssumption",
     "UsageMapping",
 ]
 
@@ -264,6 +268,8 @@ class CostModel(_Model):
             holds the ones several types read.
         components: The priced parts.
         gaps: Shapes of the type that have no price, each with its reason.
+        no_charge: Why a resource costs nothing by itself while no component and no gap applies
+            to it. Its state is then free, with this reason.
     """
 
     type: str
@@ -273,6 +279,7 @@ class CostModel(_Model):
     tables: dict[Key, dict[str, str | float]] = {}
     components: Annotated[list[CostComponent], AfterValidator(_unique_component_ids)]
     gaps: list[Gap] = []
+    no_charge: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _prices_something(self) -> Self:
@@ -446,6 +453,40 @@ class UsageMapping(_Model):
     def _named_factor(cls, value: object) -> object:
         if isinstance(value, str) and value in _NAMED_FACTORS:
             return _NAMED_FACTORS[value]
+        return value
+
+
+class UsageAssumption(_Model):
+    """Works out a usage figure nobody gave from the stack and its load.
+
+    Any figure from the load, the load definitions or the usage file wins. Rules of a type are
+    tried in file order and the first that gives a figure is used.
+
+    Attributes:
+        types: The resource types it fills the figure for.
+        usage_key: The usage key it fills.
+        value: CEL expression of the monthly figure.
+        range: The lowest and highest figure to expect, as multiples of the value.
+        when: CEL condition; the rule is left out when it is not true.
+        reason: In plain words, where the figure comes from, shown next to it.
+        reference: The page that documents what is counted.
+    """
+
+    types: list[str] = Field(min_length=1)
+    usage_key: Key
+    value: str = Field(min_length=1)
+    range: tuple[float, float]
+    when: str | None = None
+    reason: str = Field(min_length=1)
+    reference: HttpUrl
+
+    @field_validator("range")
+    @classmethod
+    def _around_the_value(cls, value: tuple[float, float]) -> tuple[float, float]:
+        low, high = value
+        if not 0 <= low <= 1 <= high:
+            msg = "range must go from a multiple of at most 1 to one of at least 1"
+            raise ValueError(msg)
         return value
 
 

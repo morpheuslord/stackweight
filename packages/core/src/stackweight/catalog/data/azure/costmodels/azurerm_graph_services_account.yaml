@@ -1,0 +1,12 @@
+# azurerm_graph_services_account: calls to metered Microsoft Graph interfaces.
+type: azurerm_graph_services_account
+provider: azure
+references:
+  - https://learn.microsoft.com/en-us/graph/metered-api-overview
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      metered interfaces of Microsoft Graph bill each call or object; add yours with the rates of
+      the page of metered interfaces as an outside service

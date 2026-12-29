@@ -1,0 +1,17 @@
+# google_firebase_data_connect_service: queries and mutations. The PostgreSQL database behind
+# it is a Cloud SQL instance and is priced as one.
+type: google_firebase_data_connect_service
+provider: gcp
+references:
+  - https://firebase.google.com/pricing
+components:
+  - id: operations
+    unit: operation
+    quantity: "usage.operations_per_month"
+    usage_keys: [operations_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Firebase Data Connect
+      region: global
+      filters:
+        description: Firebase SQL Connect number of operation requests

@@ -14,7 +14,7 @@ components:
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.sku[0].name.replace('Dev(No SLA)_', '')}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: engine_fee

@@ -178,3 +178,92 @@
   source: assumed
   reason: no region or zone is written, so the cluster goes to the provider's zone; a cluster in one zone is assumed
   reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/container_cluster
+- type: google_cloud_run_v2_instance
+  attribute: containers.resources.limits
+  value: {"cpu": "1", "memory": "512Mi"}
+  source: assumed
+  reason: the code sets no limits; 1 vCPU and 512 MiB, the size Cloud Run gives a container, assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloud_run_v2_instance
+- type: google_app_engine_standard_app_version
+  attribute: instance_class
+  value: "B2"
+  source: default
+  when: "(has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0) || (has(attrs.basic_scaling) && size(attrs.basic_scaling) > 0)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/app_engine_standard_app_version
+- type: google_app_engine_standard_app_version
+  attribute: instance_class
+  value: "F1"
+  source: default
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/app_engine_standard_app_version
+- type: google_app_engine_flexible_app_version
+  attribute: resources.cpu
+  value: 1
+  source: assumed
+  reason: the code sets no size; one vCPU, the smallest, assumed
+  reference: https://cloud.google.com/appengine/pricing
+- type: google_app_engine_flexible_app_version
+  attribute: resources.memory_gb
+  value: 0.6
+  source: assumed
+  reason: the code sets no memory; 0.6 GB, the least for one vCPU, assumed
+  reference: https://cloud.google.com/appengine/pricing
+- type: google_app_engine_flexible_app_version
+  attribute: resources.disk_gb
+  value: 10
+  source: assumed
+  reason: the code sets no disk size; 10 GB, the smallest, assumed
+  reference: https://cloud.google.com/appengine/pricing
+- type: google_app_engine_flexible_app_version
+  attribute: automatic_scaling.min_total_instances
+  value: 2
+  source: default
+  when: "!(has(attrs.manual_scaling) && size(attrs.manual_scaling) > 0)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/app_engine_flexible_app_version
+- type: google_dataflow_flex_template_job
+  attribute: num_workers
+  value: 1
+  source: assumed
+  reason: the code does not say how many workers the job starts with; one assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/dataflow_flex_template_job
+- type: google_dataflow_flex_template_job
+  attribute: machine_type
+  value: n1-standard-4
+  source: default
+  when: "has(attrs.enable_streaming_engine) && attrs.enable_streaming_engine == true"
+  reference: https://cloud.google.com/dataflow/pricing
+- type: google_dataflow_flex_template_job
+  attribute: machine_type
+  value: n1-standard-1
+  source: default
+  reference: https://cloud.google.com/dataflow/pricing
+- type: google_vertex_ai_deployment_resource_pool
+  attribute: dedicated_resources.machine_spec.machine_type
+  value: n1-standard-2
+  source: assumed
+  reason: the code names no machine type; n1-standard-2, the default of online prediction, assumed
+  reference: https://cloud.google.com/products/gemini-enterprise-agent-platform/pricing
+- type: google_colab_notebook_execution
+  attribute: custom_environment_spec.machine_spec.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the run takes its machine from a runtime template or the default; e2-standard-4 assumed
+  reference: https://cloud.google.com/colab/pricing
+- type: google_colab_runtime
+  attribute: machine_spec.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the machine type is set in a runtime template that is not in the code; e2-standard-4 assumed
+  reference: https://cloud.google.com/colab/pricing
+- type: google_workstations_workstation
+  attribute: host.gce_instance.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the configuration of the workstation names no machine type; e2-standard-4 assumed
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/workstations_workstation_config
+- type: google_workstations_workstation_config
+  attribute: host.gce_instance.machine_type
+  value: e2-standard-4
+  source: assumed
+  reason: the code names no machine type; e2-standard-4 assumed
+  when: "has(attrs.host)"
+  reference: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/workstations_workstation_config

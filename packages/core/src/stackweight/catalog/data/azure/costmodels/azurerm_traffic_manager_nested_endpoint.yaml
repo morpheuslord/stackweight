@@ -1,4 +1,4 @@
-# azurerm_traffic_manager_nested_endpoint: the monthly health check of an endpoint.
+# azurerm_traffic_manager_nested_endpoint: a monthly price for each profile used as an endpoint.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_traffic_manager_nested_endpoint
 provider: azure
@@ -9,9 +9,9 @@ components:
   - id: health_check
     unit: endpoint-month
     quantity: "1"
+    filters_checked: 2026-12-29
     price:
       service: Traffic Manager
-      region: Zone 1
+      region: Global
       filters:
-        skuName: Azure Endpoint
-        meterName: Azure Endpoint Health Checks
+        meterName: Nested Endpoint Nested Endpoint

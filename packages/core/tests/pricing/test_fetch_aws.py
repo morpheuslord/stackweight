@@ -37,7 +37,9 @@ class CountingStream(httpx.SyncByteStream):
 
 
 def fetcher(client: httpx.Client) -> AwsBulkFetcher:
-    return AwsBulkFetcher(client, http=PoliteHttp(client, sleep=lambda _: None))
+    return AwsBulkFetcher(
+        client, http=PoliteHttp(client, sleep=lambda _: None), sleep=lambda _: None
+    )
 
 
 @respx.mock
@@ -149,6 +151,41 @@ def test_aws_offer_file_cut_off(recorded):
     respx.get(USE1_CSV).mock(return_value=httpx.Response(200, stream=Broken()))
     with httpx.Client() as client, pytest.raises(FetchError, match="cut off"):
         list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+
+
+@respx.mock
+@pytest.mark.parametrize("ranges", [True, False])
+def test_aws_goes_on_where_a_file_broke_off(recorded, ranges):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    whole = (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+
+    class Broken(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield whole[:2000]
+            raise httpx.ReadError("connection reset")
+
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        if len(asked) == 1:
+            return httpx.Response(200, stream=Broken(), headers={"ETag": '"abc"'})
+        if len(asked) == 2:
+            return httpx.Response(503)
+        if ranges:
+            return httpx.Response(206, content=whole[2000:])
+        return httpx.Response(200, content=whole)
+
+    respx.get(USE1_CSV).mock(side_effect=answer)
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(200, content=whole))
+    with httpx.Client() as client:
+        assert rows == list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    assert asked[2].headers["Range"] == "bytes=2000-"
+    assert asked[2].headers["If-Match"] == '"abc"'
 
 
 @respx.mock
@@ -364,6 +401,9 @@ CF_EDGE = _CF_META + (
     '"GLOB","JRTCKXETXF","GLOB.JRTCKXETXF.6YS6EN2CT7","OnDemand","free","2026-12-01","0","1024",'
     '"GB","0","USD","Data Transfer","CloudFront Outbound","Global",'
     '"Global-DataTransfer-Out-Bytes"\n'
+    '"EXEC","JRTCKXETXF","EXEC.JRTCKXETXF.6YS6EN2CT7","OnDemand","runs","2026-12-01","2000000","Inf",'
+    '"FunctionExecutions","0.0000001","USD","Request","","Any",'
+    '"Executions-CloudFrontFunctions"\n'
 )
 CF_APS3 = _CF_META + (
     '"SHLD","JRTCKXETXF","SHLD.JRTCKXETXF.6YS6EN2CT7","OnDemand","shield","2026-12-01","0","Inf",'
@@ -394,7 +434,7 @@ def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
     """CloudFront edge prices sit in the aws-other file; each region gets every geography's.
 
     Viewers near the region use their own geography's rows, viewers elsewhere the others';
-    the always-free Global rows are not copied.
+    the always-free Global rows are not copied. What has one price everywhere stays apart.
     """
     _cf_routes()
     with httpx.Client() as client:
@@ -403,6 +443,7 @@ def test_cloudfront_edge_rows_are_copied_into_the_regions_they_serve():
         ("ap-south-1", "GV2W.JRTCKXETXF"),
         ("ap-south-1", "SHLD.JRTCKXETXF"),
         ("ap-south-1", "XVZY.JRTCKXETXF"),
+        ("aws-other", "EXEC.JRTCKXETXF"),
     ]
 
 
@@ -417,7 +458,12 @@ def test_cloudfront_every_region_keeps_the_edge_file_too():
     assert by_region == {
         "ap-south-1": {"SHLD.JRTCKXETXF", "XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
         "us-east-1": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF"},
-        "aws-other": {"XVZY.JRTCKXETXF", "GV2W.JRTCKXETXF", "GLOB.JRTCKXETXF"},
+        "aws-other": {
+            "XVZY.JRTCKXETXF",
+            "GV2W.JRTCKXETXF",
+            "GLOB.JRTCKXETXF",
+            "EXEC.JRTCKXETXF",
+        },
     }
 
 
@@ -441,3 +487,56 @@ def test_cloudfront_every_region_keeps_the_edge_file_too():
 )
 def test_edge_geography(region: str, code: str) -> None:
     assert edge_geography(region) == code
+
+
+PLANS = "https://pricing.us-east-1.amazonaws.com/savingsPlan/v1.0/aws/AWSComputeSavingsPlan"
+PLAN_HEADER = (
+    "FormatVersion,v1.0\nVersion,20261228193900\nOfferCode,AmazonComputeSavingsPlan\n"
+    "SKU,RateCode,Unit,EffectiveDate,DiscountedRate,Currency,DiscountedSKU,DiscountedServiceCode,"
+    "DiscountedUsageType,DiscountedOperation,PurchaseOption,LeaseContractLength,Product Family\n"
+)
+
+
+def _plan(usage: str, family: str = "ComputeSavingsPlans", rate: str = "0.07") -> str:
+    return (
+        f"PLAN9,PLAN9.OD9,Hrs,2025-10-15T14:37:17Z,{rate},USD,OD9,AmazonEC2,{usage},RunInstances,"
+        f"No Upfront,1,{family}\n"
+    )
+
+
+@respx.mock
+def test_aws_savings_plans_keep_what_a_plan_can_cover():
+    def entry(code: str) -> dict[str, str]:
+        path = f"/savingsPlan/v1.0/aws/AWSComputeSavingsPlan/20261228193900/{code}/index.json"
+        return {"regionCode": code, "versionUrl": path}
+
+    index = {"regions": [entry(r) for r in ("us-west-2", "us-west-2-den-1", "us-gov-west-1")]}
+    respx.get(f"{PLANS}/current/region_index.json").mock(
+        return_value=httpx.Response(200, json=index)
+    )
+    body = (
+        PLAN_HEADER
+        + _plan("USW2-BoxUsage:t9.large")
+        + _plan("USW2-BoxUsage:t9.large", "EC2InstanceSavingsPlans", "0.06")
+        + _plan("USW2-UnusedBox:t9.large")
+        + _plan("USW2-DedicatedUsage:t9.large")
+        + _plan("USW2-Fargate-GB-Hours")
+    )
+    for code in ("us-west-2", "us-gov-west-1"):
+        respx.get(f"{PLANS}/20261228193900/{code}/index.csv").mock(
+            return_value=httpx.Response(200, text=body)
+        )
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AWSComputeSavingsPlan"}, None))
+        one = list(fetcher(client).fetch({"AWSComputeSavingsPlan"}, {"us-west-2"}))
+    assert {r.region for r in rows} == {"us-west-2", "us-gov-west-1"}
+    assert [r.attributes["usagetype"] for r in one] == [
+        "USW2-BoxUsage:t9.large",
+        "USW2-Fargate-GB-Hours",
+    ]
+    assert (one[0].sku, one[0].term, one[0].usd_per_unit) == (
+        "OD9.PLAN9",
+        "savings_plan",
+        Decimal("0.07"),
+    )
+    assert one[0].attributes["leaseContractLength"] == "1yr"

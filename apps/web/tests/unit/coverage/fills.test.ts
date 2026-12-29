@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { parseFill } from "@/components/coverage/FillField";
-import { buildFills, fillCount } from "@/components/coverage/fills";
+import { buildFills, fillCount, figureField } from "@/components/coverage/fills";
 import type { UnknownItem } from "@/lib/api/types";
+import type { FigureRow } from "@/lib/review";
 
 const base: UnknownItem = {
   id: "u1",
-  group: "variable_without_value",
+  group: "attribute",
   address: "aws_instance.api[*]",
   attribute: "count",
   variable: null,
-  depends_on_vars: [],
+  readers: ["aws_instance.api[*]"],
+  read_by: "price",
   title: "Instance count",
   detail: "",
   fill: { label: "Instances", unit: null, kind: "count" },
@@ -44,5 +46,31 @@ describe("buildFills", () => {
   it("skips empty and invalid values", () => {
     expect(buildFills([base], { u1: "x" })).toEqual({});
     expect(fillCount({})).toBe(0);
+  });
+
+  it("gives a usage figure to every resource, unless one has its own", () => {
+    const use = (address: string) => ({ address, value: 1, low: 1, high: 1, monthly: 1 });
+    const row: FigureRow = {
+      key: "stored_bytes",
+      uses: [use("aws_s3_bucket.a"), use("aws_s3_bucket.b")],
+      monthly: 2,
+      low: 2,
+      high: 2,
+      reason: null,
+      reference: null,
+    };
+    const typed = {
+      [figureField("stored_bytes")]: "20",
+      [figureField("stored_bytes", "aws_s3_bucket.b")]: "0.5",
+    };
+    const f = buildFills([], typed, [row]);
+    expect(f).toEqual({
+      usage: {
+        "aws_s3_bucket.a": { stored_bytes: 20e9 },
+        "aws_s3_bucket.b": { stored_bytes: 5e8 },
+      },
+    });
+    expect(fillCount(f)).toBe(1);
+    expect(buildFills([], { [figureField("stored_bytes")]: "-3" }, [row])).toEqual({});
   });
 });

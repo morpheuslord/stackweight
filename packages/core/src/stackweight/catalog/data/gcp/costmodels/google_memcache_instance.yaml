@@ -12,6 +12,7 @@ components:
       service: Cloud Memorystore for Memcached
       filters:
         description_prefix: "Custom Core M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}"
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * double(attrs.node_count) * double(attrs.node_config[0].memory_size_mb) / 1024.0"
@@ -19,3 +20,4 @@ components:
       service: Cloud Memorystore for Memcached
       filters:
         description_prefix: "Custom RAM M${attrs.node_config[0].memory_size_mb <= 4096 ? '1' : '2'}"
+    filters_checked: 2026-12-29

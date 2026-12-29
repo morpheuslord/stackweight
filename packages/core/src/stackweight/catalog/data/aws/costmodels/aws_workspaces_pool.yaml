@@ -1,0 +1,12 @@
+type: aws_workspaces_pool
+provider: aws
+references:
+  - https://aws.amazon.com/workspaces-family/workspaces/pricing/
+components: []
+gaps:
+  - id: bundle_not_named
+    when: "true"
+    reason: >-
+      the price of an hour depends on the bundle, which the code names only by its id;
+      look up the bundle and add the pool's hours, the hours its desktops wait and the
+      fee for each user as an outside service

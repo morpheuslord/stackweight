@@ -65,13 +65,15 @@ def _hidden_items() -> ColumnElement[Any]:
 def without_price() -> ColumnElement[str | None]:
     """Return how many things the total of an evaluation leaves out, as text.
 
-    These are the resources without a price, and what the code asks for that was not read or is
-    not known. Evaluations stored before the latter was kept have none.
+    These are the resources without a price or with a charge that has none, and what the code asks
+    for that was not read or is not known. Evaluations stored before the latter two were kept have
+    none of them.
     """
     coverage = EvaluationRecord.coverage
     left_out = func.coalesce(coverage["left_out"], cast(literal("[]"), JSONB))
     unpriced = cast(coverage[("counts", "unpriced")].astext, Integer)
-    return cast(unpriced + func.jsonb_array_length(left_out), Text)
+    partly = func.coalesce(cast(coverage["partly_priced"].astext, Integer), 0)
+    return cast(unpriced + partly + func.jsonb_array_length(left_out), Text)
 
 
 class SummaryRepository:

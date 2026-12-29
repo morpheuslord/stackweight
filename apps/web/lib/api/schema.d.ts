@@ -2736,7 +2736,7 @@ export interface components {
         };
         /**
          * AccessMap
-         * @description The access map of a stack: reach by address, permissions and findings.
+         * @description The access map of a stack: reach by address, private ways in, permissions and findings.
          */
         AccessMap: {
             /**
@@ -2744,6 +2744,11 @@ export interface components {
              * @default []
              */
             reach: components["schemas"]["Reach"][];
+            /**
+             * Private
+             * @default []
+             */
+            private: components["schemas"]["PrivateWay"][];
             /**
              * Permissions
              * @default []
@@ -2780,6 +2785,8 @@ export interface components {
             /** Via */
             via?: string | null;
         };
+        /** @enum {string} */
+        AccessService: "twingate" | "tailscale" | "cloudflare";
         /**
          * ActionLatency
          * @description How long an action takes at one level of load.
@@ -5213,11 +5220,12 @@ export interface components {
          *         line_items: Every line item, sorted by address, category and component.
          *         resource_states: State per managed resource address.
          *         resource_reasons: Why a resource is unpriced, free (listed as free, or its cost
-         *             carried by its parent) or excluded. Priced resources have no entry.
+         *             carried by its parent) or excluded, or why a charge of a priced one has no price.
+         *             Resources priced in full have no entry.
          *         totals: The expected monthly totals.
          *         coverage: Coverage counts and score.
-         *         range_usd: Totals at the low and high usage multipliers, or ``None`` when not
-         *             computed.
+         *         range_usd: Totals at the low and high usage multipliers, with the worked-out part at
+         *             its lowest and highest, or ``None`` when not computed.
          *         snapshot_ids: The price snapshot used per provider.
          *         display: The total in the display currency, when one is set.
          *         alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway
@@ -5227,6 +5235,8 @@ export interface components {
          *         clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full
          *             the nodes are and each workload's share of their cost. The shares are part of the
          *             line items, not on top of them. Left out of JSON when there is no cluster.
+         *         worked_out: The part of the total that rests on usage figures nobody gave, with its
+         *             lowest and highest cost. Left out of JSON when there is none.
          *         viewers: Where the users are, as shares per edge geography, when a definition set or
          *             scenario says; ``None`` when they are near the stack's region.
          */
@@ -5270,6 +5280,7 @@ export interface components {
             viewers?: {
                 [key: string]: number;
             } | null;
+            worked_out?: components["schemas"]["WorkedOutTotal"] | null;
             /** Clusters */
             clusters?: components["schemas"]["ClusterFit"][];
         };
@@ -6532,6 +6543,8 @@ export interface components {
          *             CloudFront 1 TB data out``.
          *         tier_pool: Set when the item's cost comes from tiers run on the summed quantity of
          *             several items (see :class:`TierPool`).
+         *         worked_out: Set when the item rests on usage figures nobody gave, which were worked
+         *             out from the stack: its lowest and highest cost and the reasons.
          */
         LineItem: {
             /** Address */
@@ -6580,6 +6593,7 @@ export interface components {
             /** Label */
             label?: string | null;
             tier_pool?: components["schemas"]["TierPool"] | null;
+            worked_out?: components["schemas"]["WorkedOutCost"] | null;
         };
         /**
          * LoadChangeOut
@@ -7900,7 +7914,7 @@ export interface components {
          */
         PriceTerm: "on_demand" | "reserved" | "savings_plan" | "spot";
         /** @enum {string} */
-        PricedProvider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+        PricedProvider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
         /**
          * PricingAdjustments
          * @description A project's pricing settings.
@@ -7922,6 +7936,9 @@ export interface components {
          *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
          *             night. Everything billed by the hour follows it; usage figures and what is billed
          *             by the month (storage, a key, a zone) stay as given.
+         *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
+         *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
+         *             price until someone gives the figure.
          */
         "PricingAdjustments-Input": {
             /**
@@ -7960,6 +7977,11 @@ export interface components {
              */
             free_allowances: boolean;
             /**
+             * Worked Out Usage
+             * @default true
+             */
+            worked_out_usage: boolean;
+            /**
              * Month Hours
              * @default 730
              */
@@ -7986,6 +8008,9 @@ export interface components {
          *             672 to 744 for one calendar month, or fewer for a stack that is switched off at
          *             night. Everything billed by the hour follows it; usage figures and what is billed
          *             by the month (storage, a key, a zone) stay as given.
+         *         worked_out_usage: Work out the usage figures nobody gave from the stack and its load
+         *             (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no
+         *             price until someone gives the figure.
          */
         "PricingAdjustments-Output": {
             /**
@@ -8024,10 +8049,58 @@ export interface components {
              */
             free_allowances: boolean;
             /**
+             * Worked Out Usage
+             * @default true
+             */
+            worked_out_usage: boolean;
+            /**
              * Month Hours
              * @default 730
              */
             month_hours: number;
+        };
+        /**
+         * PrivateWay
+         * @description A way into the network that is not open to the internet.
+         *
+         *     Attributes:
+         *         service: The service that lets people in: ``twingate``, ``tailscale`` or ``cloudflare``.
+         *         address: The resource that says so, or what runs the service's program.
+         *         who: Groups, people or accounts that may use it, by name.
+         *         reaches: The address, name or range it leads to, as the code has it.
+         *         ports: The ports it leads to, or ``all``.
+         *         targets: Resources of the stack at that address or in that range.
+         *         runs_on: Machines and containers of the stack that run the service's program.
+         *         note: What the code leaves open, in plain words.
+         */
+        PrivateWay: {
+            service: components["schemas"]["AccessService"];
+            /** Address */
+            address: string;
+            /**
+             * Who
+             * @default []
+             */
+            who: string[];
+            /** Reaches */
+            reaches?: string | null;
+            /**
+             * Ports
+             * @default all
+             */
+            ports: string;
+            /**
+             * Targets
+             * @default []
+             */
+            targets: string[];
+            /**
+             * Runs On
+             * @default []
+             */
+            runs_on: string[];
+            /** Note */
+            note?: string | null;
         };
         /**
          * ProfileInfo
@@ -8239,6 +8312,7 @@ export interface components {
             not_configured: string | null;
             /** Regions Limit */
             regions_limit: string[] | null;
+            schedule: components["schemas"]["ScheduleOut"] | null;
             active: components["schemas"]["SnapshotDetailOut"] | null;
             running: components["schemas"]["SnapshotDetailOut"] | null;
             /** Snapshots */
@@ -8247,7 +8321,7 @@ export interface components {
             estimated_bytes: number;
         };
         /** @enum {string} */
-        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "kubernetes" | "outside";
+        ProviderName: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "rediscloud" | "snowflake" | "databricks" | "twingate" | "tailscale" | "kubernetes" | "outside";
         /**
          * ProviderStatusOut
          * @description The prices one provider is answered from, and the latest load attempt.
@@ -8296,6 +8370,8 @@ export interface components {
         };
         /** @enum {string} */
         ReachLevel: "internet" | "cloudflare" | "cloudfront" | "addresses" | "network" | "closed" | "unknown";
+        /** @enum {string} */
+        ReadBy: "price" | "capacity";
         /**
          * RefreshIn
          * @description Which providers to refresh. ``force`` skips the row count check.
@@ -8587,6 +8663,38 @@ export interface components {
              * @default main
              */
             branch: string;
+        };
+        /**
+         * ReviewedUnknown
+         * @description An unknown value, with what it matters to.
+         *
+         *     Attributes:
+         *         read_by: ``price`` when a cost model reads it, ``capacity`` when only a limit or a count
+         *             depends on it, ``None`` when no figure does.
+         *         readers: The resources with a price or a limit that depends on it.
+         *         secret: Whether it is a secret or names one. It is never asked for.
+         */
+        ReviewedUnknown: {
+            /** Address */
+            address: string | null;
+            /** Attribute */
+            attribute: string | null;
+            /** Reason */
+            reason: string;
+            /** Fillable */
+            fillable: boolean;
+            /** Variable */
+            variable?: string | null;
+            /** Depends On Vars */
+            depends_on_vars?: string[];
+            read_by?: components["schemas"]["ReadBy"] | null;
+            /** Readers */
+            readers?: string[];
+            /**
+             * Secret
+             * @default false
+             */
+            secret: boolean;
         };
         /**
          * RoleIn
@@ -9301,6 +9409,8 @@ export interface components {
          *             instance (``aws_instance.api[*]``) makes that many instances.
          *         variable_fills: Values for unknown variables; they fill every attribute whose unknown
          *             record names the variable.
+         *         usage: Monthly usage figures per address and usage key; they win over figures from the
+         *             load and over worked-out ones.
          *         load_inputs: Driver values and peak factor for the load engine.
          *         pricing: Discounts, commitments and range; the project's settings when ``None``.
          *         definition_set_version_id: The definition set version the load engine uses.
@@ -9328,6 +9438,12 @@ export interface components {
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Input"];
             };
+            /** Usage */
+            usage?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
             load_inputs?: components["schemas"]["LoadInputs-Input"];
             pricing?: components["schemas"]["PricingAdjustments-Input"] | null;
             /** Definition Set Version Id */
@@ -9347,6 +9463,8 @@ export interface components {
          *             instance (``aws_instance.api[*]``) makes that many instances.
          *         variable_fills: Values for unknown variables; they fill every attribute whose unknown
          *             record names the variable.
+         *         usage: Monthly usage figures per address and usage key; they win over figures from the
+         *             load and over worked-out ones.
          *         load_inputs: Driver values and peak factor for the load engine.
          *         pricing: Discounts, commitments and range; the project's settings when ``None``.
          *         definition_set_version_id: The definition set version the load engine uses.
@@ -9373,6 +9491,12 @@ export interface components {
             /** Variable Fills */
             variable_fills?: {
                 [key: string]: components["schemas"]["JSONValue-Output"];
+            };
+            /** Usage */
+            usage?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
             };
             load_inputs?: components["schemas"]["LoadInputs-Output"];
             pricing?: components["schemas"]["PricingAdjustments-Output"] | null;
@@ -9421,6 +9545,23 @@ export interface components {
         };
         /** @enum {string} */
         ServiceName: "eks" | "aks" | "gke" | "self-managed";
+        /**
+         * ServicePricesOut
+         * @description How current the prices of one service in a snapshot are.
+         */
+        ServicePricesOut: {
+            /** Service */
+            service: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "read" | "unchanged" | "partly" | "kept" | "missing";
+            /** Read At */
+            read_at: string | null;
+            /** Why */
+            why?: string | null;
+        };
         /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.
@@ -9633,6 +9774,8 @@ export interface components {
             problems: string[];
             /** Kept Rows */
             kept_rows: number;
+            /** Service Prices */
+            service_prices: components["schemas"]["ServicePricesOut"][];
             /** Estimated Bytes */
             estimated_bytes: number | null;
         };
@@ -10404,11 +10547,11 @@ export interface components {
         };
         /**
          * UnknownsView
-         * @description The scan's unknown values and the parser's warnings.
+         * @description The scan's unknown values, each once with what it matters to, and the parser's warnings.
          */
         UnknownsView: {
             /** Unknowns */
-            unknowns: components["schemas"]["UnknownRecord"][];
+            unknowns: components["schemas"]["ReviewedUnknown"][];
             /** Fillable Count */
             fillable_count: number;
             /** Warnings */
@@ -10474,6 +10617,32 @@ export interface components {
             target: string;
             /** Path */
             path?: string | null;
+        };
+        /**
+         * UsageFigure
+         * @description A usage figure nobody gave, worked out from the stack and its load.
+         *
+         *     Attributes:
+         *         key: The usage key.
+         *         value: The monthly figure the cost rests on.
+         *         low: The lowest figure to expect.
+         *         high: The highest figure to expect.
+         *         reason: How it was worked out, in plain words.
+         *         reference: The page that documents what is counted.
+         */
+        UsageFigure: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+            /** Reason */
+            reason: string;
+            /** Reference */
+            reference: string;
         };
         /**
          * UserOut
@@ -10595,6 +10764,43 @@ export interface components {
             expires_at: string;
             /** Scopes */
             scopes: components["schemas"]["AgentKeyScope"][];
+        };
+        /**
+         * WorkedOutCost
+         * @description What a line item costs at the ends of the worked-out figures it rests on.
+         *
+         *     Attributes:
+         *         low_usd: The monthly cost at the lowest figures.
+         *         high_usd: The monthly cost at the highest figures.
+         *         figures: The figures, by key.
+         */
+        WorkedOutCost: {
+            /** Low Usd */
+            low_usd: string;
+            /** High Usd */
+            high_usd: string;
+            /** Figures */
+            figures: components["schemas"]["UsageFigure"][];
+        };
+        /**
+         * WorkedOutTotal
+         * @description The part of the total that rests on worked-out usage figures.
+         *
+         *     Attributes:
+         *         usd: What those figures add to the total, after free allowances and discounts.
+         *         low_usd: What they add at their lowest.
+         *         high_usd: What they add at their highest.
+         *         lines: How many line items rest on them.
+         */
+        WorkedOutTotal: {
+            /** Usd */
+            usd: string;
+            /** Low Usd */
+            low_usd: string;
+            /** High Usd */
+            high_usd: string;
+            /** Lines */
+            lines: number;
         };
         /**
          * WorkloadFit
@@ -18615,7 +18821,7 @@ export interface operations {
     coverage_api_v1_pricing_coverage_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
             };
@@ -18666,7 +18872,7 @@ export interface operations {
     search_api_v1_pricing_search_get: {
         parameters: {
             query: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 /** @description Defaults to the active snapshot. */
                 snapshot_id?: string | null;
                 service?: string | null;
@@ -18730,7 +18936,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash";
+                provider: "aws" | "azure" | "gcp" | "cloudflare" | "vercel" | "netlify" | "supabase" | "neon" | "mongodbatlas" | "upstash" | "twingate" | "tailscale";
                 sku: string;
             };
             cookie?: never;

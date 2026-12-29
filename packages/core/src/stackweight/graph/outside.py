@@ -28,6 +28,7 @@ __all__ = [
     "known_service",
     "outside_hosts",
     "outside_resource",
+    "settings_of",
 ]
 
 OUTSIDE_TYPE: Final = "outside_service"
@@ -166,24 +167,24 @@ def known_service(host: str) -> tuple[str, str] | None:
     return None
 
 
-def _texts(value: JSONValue, key: str = "") -> Iterator[tuple[str, str]]:
+def settings_of(value: JSONValue, key: str = "") -> Iterator[tuple[str, str]]:
     """Yield ``(name, text)`` for every string of a setting; ``[{name, value}]`` lists too."""
     if isinstance(value, str):
         if value.lstrip().startswith(("[", "{")):
             try:
-                yield from _texts(load_json(value), key)
+                yield from settings_of(load_json(value), key)
             except ValueError:
                 yield key, value
             return
         yield key, value
     elif isinstance(value, list):
         for item in value:
-            yield from _texts(item, key)
+            yield from settings_of(item, key)
     elif isinstance(value, dict):
         named = value.get("name") or value.get("key")
         for name, item in value.items():
             own = isinstance(named, str) and name in ("value", "text", "values")
-            yield from _texts(item, str(named) if own else str(name))
+            yield from settings_of(item, str(named) if own else str(name))
 
 
 def _own(host: str, stack_names: frozenset[str]) -> bool:
@@ -197,7 +198,7 @@ def _found(resource: Resource) -> Iterator[tuple[str, str | None]]:
         value = resource.attributes.get(attribute)
         if value is None:
             continue
-        for key, text in _texts(value.value, resource_key(resource) or attribute):
+        for key, text in settings_of(value.value, resource_key(resource) or attribute):
             texts = _ASSIGNED.findall(text) if attribute in _SCRIPTS else [text]
             for part in texts:
                 for scheme, host in _URL.findall(part):

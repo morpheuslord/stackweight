@@ -1,0 +1,11 @@
+type: aws_elasticache_reserved_cache_node
+provider: aws
+references:
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elasticache_reserved_cache_node
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      what it costs depends on the offer that is bought, which the code names only by
+      its id; look the offer up and add its cost as an outside service

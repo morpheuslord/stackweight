@@ -1,0 +1,41 @@
+# azurerm_dev_test_windows_virtual_machine: a machine of a DevTest lab costs what the same machine
+# costs outside: its hours, its system disk and its address. The lab is free, and shuts machines
+# down at night when its schedule says so: give the hours it runs.
+type: azurerm_dev_test_windows_virtual_machine
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/devtest-lab/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/windows/
+components:
+  - id: vm_hours
+    unit: hour
+    quantity: "has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours"
+    optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Machines
+      unit: "1 Hour"
+      filters:
+        armSkuName: "${attrs.size}"
+        productName_contains: Windows
+        skuName_not_contains: Spot
+        meterName_not_contains: Low Priority
+  - id: os_disk_months
+    unit: disk-month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_type == 'Premium' ? 'Premium SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${attrs.storage_type == 'Premium' ? 'P' : 'S'}10 LRS Disk"
+  - id: public_address_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.disallow_public_ip_address) && attrs.disallow_public_ip_address)"
+    filters_checked: 2026-12-29
+    price:
+      service: Virtual Network
+      filters:
+        productName: IP Addresses
+        meterName: Standard IPv4 Static Public IP

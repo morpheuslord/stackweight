@@ -1,8 +1,10 @@
 # Pricing gaps
 
 Where an estimate can still differ from the bill, what was closed and how, and what you can do
-about the rest. This page describes Stackweight 1.0.2. The [pricing model](pricing-model.md)
-explains the charges themselves.
+about the rest. The [pricing model](pricing-model.md) explains the charges themselves.
+
+Types and charges without a price, and where the price lists fall short, are on the page
+[What is missing](../benchmarks/missing.md). This page is about the bill as a whole.
 
 An amount that is not known is never shown as zero. It shows as not priced, with the reason and
 what to add.
@@ -13,10 +15,7 @@ what to add.
 | --- | --- | --- |
 | Taxes (GST, VAT, sales tax) | 0% to 27% on top; 18% for accounts billed in India | Add it to the total yourself. The estimate is before tax, as the providers' pages are |
 | Support plans | From a few dollars to 10% of the bill | Add the plan under `services` in the [load definitions](../definitions.md) |
-| AWS Savings Plans rates | Up to 72% off compute | Give the plan's `discount_pct` ([Commitments](../getting-started/estimate.md#commitments)). Reserved Instances are read from the price list |
-| Spot prices on AWS | Up to 90% off | They change all day and are not in the price list. Price the on-demand machine, or give your average |
-| Services sold on a contract (Looker, Apigee on a contract, Media CDN) | The whole service | Add your fee under `services` |
-| Azure services outside the project's snapshot | Not priced until your snapshot holds them. The meter names of 32 of these services (MySQL, SQL Managed Instance, Container Apps, Service Bus, Event Grid, VPN Gateway, Firewall and others) follow the pricing pages and were not compared with the price list | Fetch them: `stackweight prices fetch azure --service "Container Registry" --region eastus --out azure.jsonl.gz` |
+| Rates of AWS Savings Plans other than Compute Savings Plans | Up to 72% off compute | Give the plan's `discount_pct` ([Commitments](../getting-started/estimate.md#commitments)). Compute Savings Plans on shared machines and Fargate, and Reserved Instances, are read from the price list |
 | Azure Database for MySQL past standard support | An extra charge per vCore | Microsoft lists no meter for it yet. The estimate names the version and leaves the charge as not priced |
 | Google Cloud SQL, third year of extended support | Twice the extended support rate | The price list carries no separate price for it. The first rate is used |
 | The free `e2-micro` machine and 5 GB of Cloud Storage in three US regions | Under 10 dollars a month | Exclude the resource in a scenario |
@@ -24,10 +23,8 @@ what to add.
 | AWS charges that calls from outside cause: CloudWatch API requests (0.01 dollars for 1,000), Logs Insights queries (0.005 a GB), custom metrics of agents and Container Insights | A few dollars, more with an outside monitoring tool | Add your figure under `services` |
 | Lambda@Edge | About three times the price of a plain function, and without its free allowance | The function is priced as a plain one. Add the difference under `services` |
 | AWS Capacity Blocks for machine learning | The price is agreed for each block | The on-demand price is shown |
-| Charges a region's price list does not have | One or two lines | They show as not priced. In December 2026 the list of `sa-west-1` lacked 8 of the 50 charges we check, and `ap-southeast-6` one cache size |
-| AWS and Azure regions in China | The whole stack | Their price lists are not public. Every line says so |
 | Datastream from AlloyDB or Spanner | The changes past 100 GiB a month | Google bills them under a name of their own, which is not in the catalog yet. Add it under `services` |
-| Usage nobody described | Any | Write [load definitions](../definitions.md) or a usage file. Every missing figure is listed by name |
+| Usage nobody described | Any. It is [worked out](../getting-started/estimate.md#figures-nobody-gave) from the stack, and the total says between which costs it can lie | Write [load definitions](../definitions.md) or a usage file |
 
 ## The lines of a bill
 
@@ -41,7 +38,7 @@ The kinds of line on a provider's bill, and where each one is in an estimate.
 | Disks, IOPS, throughput, snapshots, backups | Yes. Growing data is billed on the month's average |
 | Data out to the internet | Yes, by tier for the whole account |
 | Data between zones and between regions | Yes, from the request flow |
-| VPN, Transit Gateway and Direct Connect | The hours: yes. Transit Gateway data: when a usage figure gives it. Data out over Direct Connect: no |
+| VPN, Transit Gateway and Direct Connect | The hours: yes. Transit Gateway data: yes, worked out when nobody gives it. Data out over Direct Connect: no |
 | NAT gateway hours and data | Yes |
 | Public IPv4 addresses | Yes, in use or idle |
 | Load balancer hours and capacity units | Yes, hour by hour |

@@ -1,0 +1,17 @@
+# Aurora Limitless capacity at its smallest, unless the figure says what it uses, once more for
+# each standby. Storage is billed at the cluster.
+type: aws_rds_shard_group
+provider: aws
+references:
+  - https://aws.amazon.com/rds/aurora/pricing/
+components:
+  - id: capacity_hours
+    unit: ACU-hour
+    quantity: "month_hours * (has(usage.capacity_units) ? usage.capacity_units : attrs.min_acu) * (1.0 + (has(attrs.compute_redundancy) ? attrs.compute_redundancy : 0.0))"
+    optional_usage_keys: [capacity_units]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonRDS
+      filters:
+        usagetype_name: "Aurora:IO-OptimizedLimitlessACUUsage-Limitless"
+        operation: "CreateDBInstance:0021"

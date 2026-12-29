@@ -1,24 +1,25 @@
-# aws_bedrockagentcore_agent_runtime: vCPU and memory a runtime uses while sessions run.
+# Platform version V1 and V2 have prices of their own, and so have x86 processors on V2.
 type: aws_bedrockagentcore_agent_runtime
 provider: aws
 references:
   - https://aws.amazon.com/bedrock/agentcore/pricing/
+  - https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/release-notes.html
 components:
   - id: vcpu_hours
     unit: vCPU-hour
     quantity: "usage.vcpu_hours_per_month"
     usage_keys: [vcpu_hours_per_month]
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-28
     price:
       service: AmazonBedrockAgentCore
       filters:
-        usagetype_name: "Runtime:Consumption-based:vCPU"
+        usagetype_name: "Runtime:Consumption-based:vCPU${has(attrs.platform_version) && attrs.platform_version == 'V1' ? '' : '-v2'}${attrs.x86 ? '-x86' : ''}"
   - id: memory_hours
     unit: GB-hour
     quantity: "usage.memory_gb_hours_per_month"
     usage_keys: [memory_gb_hours_per_month]
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-28
     price:
       service: AmazonBedrockAgentCore
       filters:
-        usagetype_name: "Runtime:Consumption-based:Memory"
+        usagetype_name: "Runtime:Consumption-based:Memory${has(attrs.platform_version) && attrs.platform_version == 'V1' ? '' : '-v2'}${attrs.x86 ? '-x86' : ''}"

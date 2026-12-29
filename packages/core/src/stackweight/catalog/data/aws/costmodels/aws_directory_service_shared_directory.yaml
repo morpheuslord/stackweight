@@ -1,0 +1,14 @@
+# Billed for each account that the directory is shared with.
+type: aws_directory_service_shared_directory
+provider: aws
+references:
+  - https://aws.amazon.com/directoryservice/pricing/
+components:
+  - id: sharing_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSDirectoryService
+      filters:
+        usagetype_name: "${has(attrs.edition) && attrs.edition == 'Standard' ? 'Std-SharedMsftAD-Usage' : 'SharedMsftAD-Usage'}"

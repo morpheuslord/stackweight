@@ -1,0 +1,33 @@
+# The training jobs it starts are billed like any other; the search itself is not. The hours are
+# those of all its training jobs added up.
+type: aws_sagemaker_hyper_parameter_tuning_job
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month * attrs.training_job_definition[0].resource_config[0].instance_count"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.training_job_definition) && has(attrs.training_job_definition[0].resource_config) && has(attrs.training_job_definition[0].resource_config[0].instance_type) && !(has(attrs.training_job_definition[0].enable_managed_spot_training) && attrs.training_job_definition[0].enable_managed_spot_training)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Train:${attrs.training_job_definition[0].resource_config[0].instance_type}"
+  - id: volume
+    unit: GB-month
+    quantity: "usage.running_hours_per_month / month_hours * attrs.training_job_definition[0].resource_config[0].instance_count * attrs.training_job_definition[0].resource_config[0].volume_size_in_gb"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.training_job_definition) && has(attrs.training_job_definition[0].resource_config) && has(attrs.training_job_definition[0].resource_config[0].volume_size_in_gb)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Train:VolumeUsage.gp2"
+gaps:
+  - id: other_compute
+    when: "!(has(attrs.training_job_definition) && has(attrs.training_job_definition[0].resource_config) && has(attrs.training_job_definition[0].resource_config[0].instance_type)) || (has(attrs.training_job_definition[0].enable_managed_spot_training) && attrs.training_job_definition[0].enable_managed_spot_training)"
+    reason: >-
+      the price of spot machines, or of a tuning job with several definitions or machine
+      types, is only known after it has run; add its cost as an outside service

@@ -1,0 +1,16 @@
+# The clusters in each region are resources of their own; this is what is sent between them.
+type: aws_memorydb_multi_region_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/memorydb/pricing/
+components:
+  - id: replicated_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.replicated_bytes_per_month / unit_bytes"
+    usage_keys: [replicated_bytes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonMemoryDB
+      filters:
+        usagetype_name: "MemoryDB-Out-Bytes:Valkey"

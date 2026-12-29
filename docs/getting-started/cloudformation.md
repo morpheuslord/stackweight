@@ -129,15 +129,16 @@ cloudformation.aws_instance.ServerB      instance_hours                fixed    
 cloudformation.aws_instance.ServerB      cpu_credits                   usage        0 vCPU-hour         0.00
 cloudformation.aws_instance.ServerB      root_volume_storage           hidden       30 GB-month         2.64
 cloudformation.aws_lb.LoadBalancer       application_hours             fixed           730 hour        18.40
-cloudformation.aws_lb.LoadBalancer       application_lcu               hidden                 -            -
+cloudformation.aws_lb.LoadBalancer       application_lcu               hidden     14.6 LCU-hour         0.12
 cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden         1460 hour         7.30
 
-Total: 161.02 USD per month
-Range: 161.02 to 161.02 USD per month
-Coverage: 98% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
-Not in the total: 1 charge has no price, on resources that are priced otherwise
-Not priced:
-  cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
+Total: 161.14 USD per month
+Range: 161.02 to 163.36 USD per month
+  of which worked out: $0.12, between $0.00 and $2.34
+Coverage: 100% of resources (1 priced, 3 with assumptions, 12 free, 0 not priced, 0 excluded)
+Worked out, as nobody gave the figure:
+  active_connections of cloudformation.aws_lb.LoadBalancer ($0.12): Assumed, light use: 60 connections open at a time
+  ...
 Prices: aws aws-20261225T163110Z-e2af6acbf855
 ```
 
@@ -167,20 +168,22 @@ cloudformation.aws_instance.ServerA      root_volume_storage           hidden   
 cloudformation.aws_instance.ServerB      instance_hours                fixed           730 hour        78.11
 cloudformation.aws_instance.ServerB      root_volume_storage           hidden       30 GB-month         2.64
 cloudformation.aws_lb.LoadBalancer       application_hours             fixed           730 hour        18.40
-cloudformation.aws_lb.LoadBalancer       application_lcu               hidden                 -            -
+cloudformation.aws_lb.LoadBalancer       application_lcu               hidden     14.6 LCU-hour         0.12
 cloudformation.aws_lb.LoadBalancer       load_balancer_node_addresses  hidden         1460 hour         7.30
 
-Total: 469.96 USD per month
-Range: 469.96 to 469.96 USD per month
-Coverage: 98% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
-Not in the total: 1 charge has no price, on resources that are priced otherwise
-Not priced:
-  cloudformation.aws_lb.LoadBalancer (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
+Total: 470.07 USD per month
+Range: 469.95 to 472.29 USD per month
+  of which worked out: $0.12, between $0.00 and $2.34
+Coverage: 100% of resources (1 priced, 3 with assumptions, 13 free, 0 not priced, 0 excluded)
+Worked out, as nobody gave the figure:
+  active_connections of cloudformation.aws_lb.LoadBalancer ($0.12): Assumed, light use: 60 connections open at a time
+  ...
 Prices: aws aws-20261225T163110Z-e2af6acbf855
 ```
 
 These are the AWS list prices of 25 December 2026. Yours will differ when AWS changes them.
-The load balancer's capacity units have no price yet, because they depend on the traffic.
+The load balancer's capacity units depend on the traffic, which nobody gave yet, so they are priced for
+[a light use](estimate.md#figures-nobody-gave).
 
 ## Put a load on it
 

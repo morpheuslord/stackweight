@@ -29,10 +29,11 @@ from stackweight.history.system import live_stack
 from stackweight.load.services_schema import ServiceDef
 from stackweight.load.upsize import ClassSuggestion
 from stackweight.models.graph import Edge
-from stackweight.models.parsed_stack import ParsedStack, StackWarning, UnknownRecord
+from stackweight.models.parsed_stack import ParsedStack, StackWarning
 from stackweight.models.resource import Resource
 from stackweight.scenario.apply import apply_scenario
 from stackweight.scenario.model import ScenarioError
+from stackweight.scenario.review import ReviewedUnknown, review
 from stackweight_server.auth.principal import Principal
 from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
 from stackweight_server.evaluation.cache import OutputCache
@@ -111,9 +112,9 @@ class GraphView(BaseModel):
 
 
 class UnknownsView(BaseModel):
-    """The scan's unknown values and the parser's warnings."""
+    """The scan's unknown values, each once with what it matters to, and the parser's warnings."""
 
-    unknowns: list[UnknownRecord]
+    unknowns: list[ReviewedUnknown]
     fillable_count: int
     warnings: list[StackWarning]
 
@@ -176,9 +177,15 @@ def compare_estimates(
         by_category=_deltas(base.totals.by_category, other.totals.by_category),
         by_resource=_deltas(_by_resource(base), _by_resource(other)),
         state_changes=states,
-        base_unpriced=base.coverage.counts.get(ResourceState.UNPRICED, 0),
-        other_unpriced=other.coverage.counts.get(ResourceState.UNPRICED, 0),
+        base_unpriced=_incomplete(base),
+        other_unpriced=_incomplete(other),
     )
+
+
+def _incomplete(estimate: Estimate) -> int:
+    """Return how many resources have no price, or a charge that has none."""
+    coverage = estimate.coverage
+    return coverage.counts.get(ResourceState.UNPRICED, 0) + coverage.partly_priced
 
 
 def _text(value: object) -> str:
@@ -534,9 +541,10 @@ class EvaluationService:
         """Return the scan's unknowns and warnings."""
         scan = await self.scans.require_scan(scan_id, Permission.SCAN_READ)
         stack = await self._stack(scan)
+        unknowns = await asyncio.to_thread(review, stack, builtin_catalog())
         return UnknownsView(
-            unknowns=stack.unknowns,
-            fillable_count=sum(1 for u in stack.unknowns if u.fillable),
+            unknowns=unknowns,
+            fillable_count=sum(1 for u in unknowns if u.fillable and u.read_by is not None),
             warnings=stack.warnings,
         )
 

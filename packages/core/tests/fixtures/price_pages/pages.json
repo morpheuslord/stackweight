@@ -11,6 +11,7 @@
   "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/compute.mdx": "platform-manage-your-usage-compute.md",
   "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/disk-size.mdx": "platform-manage-your-usage-disk-size.md",
   "https://raw.githubusercontent.com/supabase/supabase/master/apps/docs/content/guides/platform/manage-your-usage/ipv4.mdx": "platform-manage-your-usage-ipv4.md",
+  "https://tailscale.com/pricing": "tailscale-pricing.md",
   "https://upstash.com/pricing/redis.md": "upstash-redis.md",
   "https://vercel.com/docs/functions/usage-and-pricing.md": "vercel-functions.md",
   "https://vercel.com/docs/plans/pro-plan.md": "vercel-pro.md",
@@ -19,5 +20,6 @@
   "https://vercel.com/docs/pricing/regional-pricing/iad1.md": "vercel-iad1.md",
   "https://www.cloudflare.com/plans/network-cdn.md": "cloudflare-plans.md",
   "https://www.mongodb.com/docs/atlas/billing/data-transfer-costs.md": "atlas-data-transfer.md",
-  "https://www.mongodb.com/pricing.md": "atlas-pricing.md"
+  "https://www.mongodb.com/pricing.md": "atlas-pricing.md",
+  "https://www.twingate.com/pricing": "twingate-pricing.md"
 }

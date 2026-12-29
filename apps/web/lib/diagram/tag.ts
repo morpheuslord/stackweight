@@ -53,6 +53,8 @@ const TAGS: [RegExp, string][] = [
   [/^(upstash|rediscloud)_/, "REDIS"],
   [/^snowflake_/, "SNOW"],
   [/^databricks_/, "DBX"],
+  [/^twingate_/, "TWG"],
+  [/^tailscale_/, "TS"],
   [/^kubernetes_(deployment|replica_set|replication_controller|rollout)/, "DEPL"],
   [/^kubernetes_stateful_set/, "STS"],
   [/^kubernetes_daemon_?set/, "DS"],

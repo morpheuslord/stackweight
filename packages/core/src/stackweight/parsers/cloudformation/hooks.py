@@ -403,6 +403,18 @@ def keyspaces_recovery(properties: Properties) -> Any:  # noqa: ANN401
     return "ENABLED" if enabled else "DISABLED"
 
 
+def memory_strategy_type(properties: Properties) -> Any:  # noqa: ANN401
+    """The kind of an AgentCore memory strategy, which a template says by the property it sets."""
+    kinds = {
+        "CustomMemoryStrategy": "CUSTOM",
+        "SummaryMemoryStrategy": "SUMMARIZATION",
+        "UserPreferenceMemoryStrategy": "USER_PREFERENCE",
+        "EpisodicMemoryStrategy": "EPISODIC",
+        "SemanticMemoryStrategy": "SEMANTIC",
+    }
+    return next((kind for name, kind in kinds.items() if properties.get(name) is not None), None)
+
+
 HOOKS: Final[dict[str, HookFunction]] = {
     "operating_system": operating_system,
     "template_operating_system": template_operating_system,
@@ -428,5 +440,6 @@ HOOKS: Final[dict[str, HookFunction]] = {
     "task_cpu": task_cpu,
     "task_memory": task_memory,
     "keyspaces_recovery": keyspaces_recovery,
+    "memory_strategy_type": memory_strategy_type,
 }
 """Every hook the CloudFormation mapping files name."""

@@ -1,0 +1,14 @@
+# google_lustre_instance: capacity at the price of its throughput for each TiB.
+type: google_lustre_instance
+provider: gcp
+references:
+  - https://cloud.google.com/products/managed-lustre/pricing
+components:
+  - id: capacity
+    unit: GiB-month
+    quantity: "double(attrs.capacity_gib)"
+    filters_checked: 2026-12-29
+    price:
+      service: Managed Lustre
+      filters:
+        description_prefix: "Managed Lustre Capacity ${has(attrs.dynamic_tier_options) && size(attrs.dynamic_tier_options) > 0 && has(attrs.dynamic_tier_options[0].mode) && attrs.dynamic_tier_options[0].mode != 'DISABLED' ? 'Dynamic' : string(int(attrs.per_unit_storage_throughput))}-Perf"

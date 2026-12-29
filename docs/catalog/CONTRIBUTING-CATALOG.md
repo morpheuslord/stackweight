@@ -126,7 +126,8 @@ To try a change without touching the shipped files, copy the `data` directory an
    is left out rather than unpriced; a figure read with `has()` goes in
    `optional_usage_keys`.
 5. When a shape of the type has no public price, add a `gaps` entry that says what the person can
-   do, instead of leaving it out.
+   do, instead of leaving it out. When a resource with none of its charges is free, say why in
+   `no_charge`. A charge that a setting switches on needs a rule in `usage_assumptions.yaml`.
 6. Add a worked example, see below.
 7. Map the type of each other format to it, with the address of its page: CloudFormation in
    `data/cloudformation/`, ARM and Bicep in `data/arm/`
@@ -174,16 +175,18 @@ uv run stackweight catalog validate
 uv run pytest packages/core/tests/catalog packages/core/tests/realism
 uv run pytest packages/core/tests/parsers -k test_mappings
 uv run stackweight catalog coverage --out docs/catalog/coverage.md
+uv run stackweight catalog missing --out docs/benchmarks/missing.md
 ```
 
-`validate` must print `catalog is valid`. Commit the regenerated coverage page with the
-change.
+`validate` must print `catalog is valid`. Commit the regenerated pages with the
+change. The lists of a provider's resource types that the second page is compared with are renewed in a
+checkout of the provider, with `git log -1 --format='%h %cs' | python PATH_TO_STACKWEIGHT/tools/provider_types.py .`.
 
 | When this fails | Do this |
 | --- | --- |
 | `usage key K has no usage mapping for T and is not in manual_usage_keys.yaml` | Step 4 above |
 | A realism case is off | Compare the quantity, then the unit price, with the page. The message lists both |
-| The coverage page differs in CI | Run the last command and commit the file |
+| The coverage page or the page What is missing differs in CI | Run the last two commands and commit the files |
 
 A price that comes from a page and not from a price list, as for Cloudflare or Supabase, is found by
 rules in the platform's `prices.yaml`. `uv run stackweight prices check-pages cloudflare` reads the

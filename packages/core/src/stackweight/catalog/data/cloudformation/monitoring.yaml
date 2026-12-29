@@ -90,6 +90,7 @@ types:
       name: TrailName
       s3_bucket_name: S3BucketName
       cloud_watch_logs_group_arn: CloudWatchLogsLogGroupArn
+      kms_key_id: KMSKeyId
       is_multi_region_trail: {from: IsMultiRegionTrail, as: bool}
       event_selector:
         each: EventSelectors
@@ -105,6 +106,16 @@ types:
     type: aws_config_configuration_recorder
     name_from: [Name]
     attributes: {name: Name, role_arn: RoleARN}
+  AWS::Config::DeliveryChannel:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-deliverychannel.html
+    type: aws_config_delivery_channel
+    name_from: [Name]
+    attributes:
+      name: Name
+      s3_bucket_name: S3BucketName
+      s3_kms_key_arn: S3KmsKeyArn
+      snapshot_delivery_properties:
+        object: {delivery_frequency: ConfigSnapshotDeliveryProperties.DeliveryFrequency}
   AWS::Config::ConfigRule:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-config-configrule.html
     type: aws_config_config_rule
@@ -204,14 +215,12 @@ free:
   - AWS::CloudFormation::CustomResource
   - AWS::CloudFormation::HookDefaultVersion
   - AWS::CloudFormation::HookTypeConfig
-  - AWS::CloudFormation::HookVersion
   - AWS::CloudFormation::Macro
   - AWS::CloudFormation::ModuleDefaultVersion
   - AWS::CloudFormation::ModuleVersion
   - AWS::CloudFormation::PublicTypeVersion
   - AWS::CloudFormation::Publisher
   - AWS::CloudFormation::ResourceDefaultVersion
-  - AWS::CloudFormation::ResourceVersion
   - AWS::CloudFormation::Stack
   - AWS::CloudFormation::StackSet
   - AWS::CloudFormation::TypeActivation
@@ -220,7 +229,6 @@ free:
   - AWS::CloudTrail::ResourcePolicy
   - AWS::Config::AggregationAuthorization
   - AWS::Config::ConfigurationAggregator
-  - AWS::Config::DeliveryChannel
   - AWS::Logs::AccountPolicy
   - AWS::Logs::Destination
   - AWS::Logs::QueryDefinition

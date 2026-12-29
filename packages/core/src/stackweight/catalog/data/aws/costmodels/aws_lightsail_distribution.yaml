@@ -1,0 +1,33 @@
+# A distribution is made in us-east-1. Traffic beyond the bundle is priced as if it all went to
+# the United States; other places cost up to twice as much.
+type: aws_lightsail_distribution
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+tables:
+  transfer_gb:
+    small: 50
+    medium: 200
+    large: 500
+components:
+  - id: bundle
+    unit: bundle-month
+    quantity: "1"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      region: us-east-1
+      filters:
+        usagetype_name: "CDN-BundleUsage:${string(int(tables.transfer_gb[attrs.bundle_id.part('_', 0)]))}GB"
+  - id: transfer_overage
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes > double(tables.transfer_gb[attrs.bundle_id.part('_', 0)]) ? usage.bytes_out_per_month / unit_bytes - double(tables.transfer_gb[attrs.bundle_id.part('_', 0)]) : 0.0"
+    usage_keys: [bytes_out_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      region: aws-other
+      filters:
+        usagetype: "US-CDN:${string(int(tables.transfer_gb[attrs.bundle_id.part('_', 0)]))}GB-DataXfer-Out-Overage-Bytes"

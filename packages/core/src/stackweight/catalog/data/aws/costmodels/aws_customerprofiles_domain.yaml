@@ -1,0 +1,15 @@
+# A profile counts once for each day it is used.
+type: aws_customerprofiles_domain
+provider: aws
+references:
+  - https://aws.amazon.com/connect/pricing/
+components:
+  - id: profiles
+    unit: profile
+    quantity: "usage.profiles_used_per_month"
+    usage_keys: [profiles_used_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: CustomerProfiles
+      filters:
+        usagetype_name: CustomerProfilesUtilizedDaily

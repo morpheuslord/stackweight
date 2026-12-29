@@ -19,7 +19,7 @@ describe("coverage page", () => {
     const create = vi.spyOn(api, "createScenario");
     renderWithClient(<CoverageScreen org="atlas-team" slug="dating-app" />);
     expect(await screen.findByRole("heading", { name: "Coverage", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Not priced" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Usage figures" })).toBeInTheDocument();
     const apply = screen.getByRole("button", { name: "Apply fills" });
     expect(apply).toBeDisabled();
     const field = screen.getAllByRole("textbox")[0];
@@ -32,6 +32,9 @@ describe("coverage page", () => {
       expect(create).toHaveBeenCalled();
     });
     expect(create.mock.calls[0]?.[1]).toMatch(/with 1 fill$/);
+    expect(create.mock.calls[0]?.[2].usage).toEqual({
+      "aws_db_instance.main": { backup_stored_bytes: 30e9 },
+    });
     create.mockRestore();
   });
 
@@ -39,7 +42,12 @@ describe("coverage page", () => {
     const input = {
       unknown_fills: { attributes: { a: { x: 1 } }, variables: { v: 1 } },
     } as unknown as ScenarioInput;
-    const out = withFills(input, { attributes: { b: { y: 2 } }, variables: { w: 3 } });
+    const out = withFills(input, {
+      attributes: { b: { y: 2 } },
+      variables: { w: 3 },
+      usage: { c: { z: 4 } },
+    });
+    expect(out.usage).toEqual({ c: { z: 4 } });
     expect(out.unknown_fills.attributes).toEqual({ a: { x: 1 }, b: { y: 2 } });
     expect(out.unknown_fills.variables).toEqual({ v: 1, w: 3 });
   });

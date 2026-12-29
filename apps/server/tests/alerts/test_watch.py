@@ -190,6 +190,24 @@ async def test_old_prices(app: FastAPI, repo: Repo) -> None:
     assert (await raised(repo))[0]["ending"] == "The prices are up to date again."
 
 
+async def test_prices_that_a_new_pull_had_to_keep_are_old(app: FastAPI, repo: Repo) -> None:
+    await repo.commit(SMALL)
+    await rule(repo, "old_prices", "7")
+    old = (datetime.now(UTC) - timedelta(days=9)).isoformat()
+    states = {
+        "AmazonEC2": {"state": "read", "read_at": datetime.now(UTC).isoformat()},
+        "AmazonRDS": {"state": "kept", "read_at": old, "why": "HTTP 503"},
+        "AmazonGone": {"state": "missing", "read_at": None, "why": "not listed"},
+    }
+    async with services(app).sessionmaker() as db:
+        await db.execute(update(PriceSnapshot).values(meta={"service_states": states}))
+        await db.commit()
+    services(app).jobs.check_alerts()
+    assert await run_jobs(app) == ["check_alerts"]
+    (alert,) = await raised(repo)
+    assert alert["title"] == "The AWS prices of AmazonRDS are 9 days old"
+
+
 async def test_other_branches_and_unknown_prices_say_nothing(app: FastAPI, repo: Repo) -> None:
     await repo.commit(SMALL)
     await rule(repo, "budget", "10")

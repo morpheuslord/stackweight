@@ -1,0 +1,11 @@
+type: aws_media_store_container
+provider: aws
+references:
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/media_store_container
+components: []
+gaps:
+  - id: retired
+    when: "true"
+    reason: >-
+      AWS has ended Elemental MediaStore, as its provider page says; keep the files in
+      S3 or use MediaPackage

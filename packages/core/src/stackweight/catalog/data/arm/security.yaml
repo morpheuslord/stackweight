@@ -71,11 +71,19 @@ types:
   Microsoft.Security/pricings:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/pricings
     type: azurerm_security_center_subscription_pricing
-    attributes: {resource_type: _.name, tier: properties.pricingTier, subplan: properties.subPlan}
+    attributes: {resource_type: _.name, tier: properties.pricingTier, subplan: properties.subPlan, extension: {each: properties.extensions, object: {name: name, enabled: isEnabled}}}
   Microsoft.Security/defenderForStorageSettings:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/defenderforstoragesettings
     type: azurerm_security_center_storage_defender
-    attributes: {storage_account_id: _.parent}
+    attributes: {storage_account_id: _.parent, malware_scanning_on_upload_enabled: properties.malwareScanning.onUpload.isEnabled, malware_scanning_on_upload_cap_gb_per_month: properties.malwareScanning.onUpload.capGBPerMonth}
+  Microsoft.CodeSigning/codeSigningAccounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.codesigning/codesigningaccounts
+    type: azurerm_trusted_signing_account
+    attributes: {sku_name: properties.sku.name}
+  Microsoft.Security/iotSecuritySolutions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/iotsecuritysolutions
+    type: azurerm_iot_security_solution
+    attributes: {iothub_ids: properties.iotHubs}
 free:
   - Microsoft.Authorization/locks
   - Microsoft.Authorization/policyAssignments

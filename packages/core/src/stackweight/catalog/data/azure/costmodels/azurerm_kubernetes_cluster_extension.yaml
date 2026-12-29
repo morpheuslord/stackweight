@@ -1,0 +1,15 @@
+# azurerm_kubernetes_cluster_extension: extensions of Microsoft are free by themselves; one with a
+# marketplace plan is billed by its publisher.
+type: azurerm_kubernetes_cluster_extension
+provider: azure
+references:
+  - https://learn.microsoft.com/en-us/azure/aks/cluster-extensions
+components: []
+gaps:
+  - id: price
+    when: "has(attrs.plan)"
+    reason: >-
+      the publisher bills this extension through the Azure marketplace; add the price of its plan as
+      an outside service
+no_charge: >-
+  the extensions of Microsoft are free by themselves

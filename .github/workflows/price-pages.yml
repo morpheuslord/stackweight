@@ -3,6 +3,10 @@ name: Published prices
 # Cloudflare, Vercel and the other platforms publish prices as web pages. Once a week this
 # reads each page and fails when a price is no longer where the catalogue looks for it, so a
 # page that changed is fixed before costs that need it show as unknown. It stores no prices.
+#
+# It also reads the price lists of AWS and Azure for one region and compares what the catalogue
+# picks from them with the figures in packages/core/tests/realism/cases, which people read from
+# the providers' pages. Google Cloud's list needs an API key, so it is not checked here.
 
 on:
   schedule:
@@ -26,3 +30,37 @@ jobs:
           python-version: "3.13"
       - run: uv sync --frozen --package stackweight
       - run: uv run --frozen --package stackweight stackweight prices check-pages
+
+  lists:
+    name: Compare the ${{ matrix.provider }} price list with its pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {provider: aws, region: us-east-1}
+          - {provider: azure, region: eastus}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen --package stackweight
+      - name: Read the price list and compare it
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          REGION: ${{ matrix.region }}
+        run: |
+          args=()
+          while IFS= read -r service; do
+            args+=(--service "$service")
+          done < <(uv run --no-sync python -I tools/ci/release_price_services.py "$PROVIDER")
+          test "${#args[@]}" -gt 0
+          uv run --no-sync stackweight prices fetch "$PROVIDER" "${args[@]}" --region "$REGION" \
+            --out "$RUNNER_TEMP/prices.jsonl.gz"
+          uv run --no-sync stackweight prices check \
+            "packages/core/tests/realism/cases/$PROVIDER.yaml" \
+            --prices "$RUNNER_TEMP/prices.jsonl.gz"

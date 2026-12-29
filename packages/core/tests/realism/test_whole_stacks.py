@@ -493,9 +493,9 @@ def gcp_pipeline() -> Stack:
             / 2
             * usd("0.0000025"),
             ("google_cloud_run_v2_service.worker", "log_ingestion"): 60 * usd("0.50"),
-            ("google_storage_bucket.data", "storage"): 2048 * usd("0.020"),
-            ("google_storage_bucket.data", "class_a_operations"): 5000 * usd("0.005"),
-            ("google_storage_bucket.data", "class_b_operations"): 50_000 * usd("0.0004"),
+            ("google_storage_bucket.data", "storage"): (2048 - 5) * usd("0.020"),
+            ("google_storage_bucket.data", "class_a_operations"): (5000 - 5) * usd("0.005"),
+            ("google_storage_bucket.data", "class_b_operations"): (50_000 - 50) * usd("0.0004"),
             ("google_secret_manager_secret.key", "active_versions"): usd("0.06"),
             ("google_secret_manager_secret.key", "access_operations"): 5 * usd("0.03"),
             GCP_FREE: -(

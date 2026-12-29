@@ -10925,7 +10925,9 @@
                 "supabase",
                 "neon",
                 "mongodbatlas",
-                "upstash"
+                "upstash",
+                "twingate",
+                "tailscale"
               ],
               "type": "string",
               "title": "Provider"
@@ -11019,7 +11021,9 @@
                 "supabase",
                 "neon",
                 "mongodbatlas",
-                "upstash"
+                "upstash",
+                "twingate",
+                "tailscale"
               ],
               "type": "string",
               "title": "Provider"
@@ -11228,7 +11232,9 @@
                 "supabase",
                 "neon",
                 "mongodbatlas",
-                "upstash"
+                "upstash",
+                "twingate",
+                "tailscale"
               ],
               "type": "string",
               "title": "Provider"
@@ -12422,6 +12428,14 @@
             "title": "Reach",
             "default": []
           },
+          "private": {
+            "items": {
+              "$ref": "#/components/schemas/PrivateWay"
+            },
+            "type": "array",
+            "title": "Private",
+            "default": []
+          },
           "permissions": {
             "items": {
               "$ref": "#/components/schemas/RolePermission"
@@ -12442,7 +12456,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "AccessMap",
-        "description": "The access map of a stack: reach by address, permissions and findings."
+        "description": "The access map of a stack: reach by address, private ways in, permissions and findings."
       },
       "AccessOrigin": {
         "properties": {
@@ -12484,6 +12498,14 @@
         ],
         "title": "AccessOrigin",
         "description": "Who a rule lets in.\n\nAttributes:\n    kind: ``internet`` (any address), ``cloudflare`` or ``cloudfront`` (only that network's\n        published addresses), ``addresses`` (named public addresses), ``network``\n        (private addresses), ``group`` (members of a security group), ``service`` (a named\n        cloud service) or ``unknown``.\n    name: The addresses, the group's address in the stack, or why it is not known.\n    ports: The ports, such as ``443``, ``8080-8090`` or ``all``.\n    via: The address of the rule or group that says so."
+      },
+      "AccessService": {
+        "type": "string",
+        "enum": [
+          "twingate",
+          "tailscale",
+          "cloudflare"
+        ]
       },
       "ActionLatency": {
         "properties": {
@@ -18317,6 +18339,16 @@
             ],
             "title": "Viewers"
           },
+          "worked_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkedOutTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "clusters": {
             "items": {
               "$ref": "#/components/schemas/ClusterFit"
@@ -18335,7 +18367,7 @@
           "snapshot_ids"
         ],
         "title": "Estimate",
-        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded. Priced resources have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, or ``None`` when not\n        computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        the growth up to the middle of that month.\n    clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full\n        the nodes are and each workload's share of their cost. The shares are part of the\n        line items, not on top of them. Left out of JSON when there is no cluster.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
+        "description": "The result of one estimate run.\n\nAttributes:\n    line_items: Every line item, sorted by address, category and component.\n    resource_states: State per managed resource address.\n    resource_reasons: Why a resource is unpriced, free (listed as free, or its cost\n        carried by its parent) or excluded, or why a charge of a priced one has no price.\n        Resources priced in full have no entry.\n    totals: The expected monthly totals.\n    coverage: Coverage counts and score.\n    range_usd: Totals at the low and high usage multipliers, with the worked-out part at\n        its lowest and highest, or ``None`` when not computed.\n    snapshot_ids: The price snapshot used per provider.\n    display: The total in the display currency, when one is set.\n    alternatives: Cheaper ways to pay for some lines (a flat-rate plan, a free gateway\n        endpoint), with the saving; not in the totals.\n    month: The month of the stack's life priced: stored data is its starting figure plus\n        the growth up to the middle of that month.\n    clusters: For stacks with Kubernetes workloads: how many nodes the pods need, how full\n        the nodes are and each workload's share of their cost. The shares are part of the\n        line items, not on top of them. Left out of JSON when there is no cluster.\n    worked_out: The part of the total that rests on usage figures nobody gave, with its\n        lowest and highest cost. Left out of JSON when there is none.\n    viewers: Where the users are, as shares per edge geography, when a definition set or\n        scenario says; ``None`` when they are near the stack's region."
       },
       "EvaluationOut": {
         "properties": {
@@ -21100,6 +21132,16 @@
                 "type": "null"
               }
             ]
+          },
+          "worked_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkedOutCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -21115,7 +21157,7 @@
           "priced"
         ],
         "title": "LineItem",
-        "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced.\n    label: A plain-language name for an adjustment line, such as ``AWS free allowance:\n        CloudFront 1 TB data out``.\n    tier_pool: Set when the item's cost comes from tiers run on the summed quantity of\n        several items (see :class:`TierPool`)."
+        "description": "One priced (or unpriced) part of the estimate.\n\nAttributes:\n    address: The resource address, or ``adjustment.<provider>`` for adjustments that\n        belong to no one resource.\n    component_id: The cost component id; ``adjustment:<kind>`` for adjustments.\n    category: ``fixed``, ``usage`` or ``hidden``.\n    quantity: The monthly quantity in ``unit``; ``None`` when it is not known.\n    unit: The quantity's unit.\n    unit_price_usd: The price per unit; for a tiered price, the average over the\n        quantity. ``None`` when unpriced.\n    monthly_usd: The monthly cost; negative for savings; ``None`` when unpriced.\n    priced: Whether the item has a cost.\n    reason: Why it is unpriced, starting with an :class:`UnpricedReason` value.\n    price_skus: The SKUs of the price used.\n    alternatives: Other SKUs that matched and were not chosen.\n    snapshot_id: The price snapshot the price came from.\n    input_sources: Where each input the item read came from, by input name (attribute\n        name, ``usage.<key>``, ``region``, ``zone``).\n    rule_id: The hidden-cost rule that produced the item.\n    flow: The data flow a flow-scope hidden rule priced.\n    label: A plain-language name for an adjustment line, such as ``AWS free allowance:\n        CloudFront 1 TB data out``.\n    tier_pool: Set when the item's cost comes from tiers run on the summed quantity of\n        several items (see :class:`TierPool`).\n    worked_out: Set when the item rests on usage figures nobody gave, which were worked\n        out from the stack: its lowest and highest cost and the reasons."
       },
       "LoadChangeOut": {
         "properties": {
@@ -24312,7 +24354,9 @@
           "supabase",
           "neon",
           "mongodbatlas",
-          "upstash"
+          "upstash",
+          "twingate",
+          "tailscale"
         ]
       },
       "PricingAdjustments-Input": {
@@ -24382,6 +24426,11 @@
             "title": "Free Allowances",
             "default": true
           },
+          "worked_out_usage": {
+            "type": "boolean",
+            "title": "Worked Out Usage",
+            "default": true
+          },
           "month_hours": {
             "type": "integer",
             "maximum": 744.0,
@@ -24393,7 +24442,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given.\n    worked_out_usage: Work out the usage figures nobody gave from the stack and its load\n        (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no\n        price until someone gives the figure."
       },
       "PricingAdjustments-Output": {
         "properties": {
@@ -24448,6 +24497,11 @@
             "title": "Free Allowances",
             "default": true
           },
+          "worked_out_usage": {
+            "type": "boolean",
+            "title": "Worked Out Usage",
+            "default": true
+          },
           "month_hours": {
             "type": "integer",
             "maximum": 744.0,
@@ -24459,7 +24513,77 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PricingAdjustments",
-        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given."
+        "description": "A project's pricing settings.\n\nAttributes:\n    discount_pct: Percentage off per provider (0 to 100), applied after commitments.\n    commitments: Savings plans or reserved capacity, at most one per provider and kind.\n    credits_usd: Dollars of credit each provider's bill gets this month: the promotional\n        credit of a new account, or one from a support or startup programme. The person\n        says how much falls in the month, because a credit ends when it is used up or its\n        date passes. It pays for what is left after every discount, never more.\n    range_low: Usage multiplier for the low end of the range.\n    range_high: Usage multiplier for the high end of the range.\n    display: The display currency, if any.\n    free_allowances: Subtract the providers' always-free monthly allowances (CloudFront's\n        first 1 TB, the first 100 GB of internet egress and so on), each once per\n        account. Turn off for an account whose allowance is already used elsewhere.\n    month_hours: Hours the stack runs in the month: 730, the average month, unless set. Use\n        672 to 744 for one calendar month, or fewer for a stack that is switched off at\n        night. Everything billed by the hour follows it; usage figures and what is billed\n        by the month (storage, a key, a zone) stay as given.\n    worked_out_usage: Work out the usage figures nobody gave from the stack and its load\n        (see :mod:`stackweight.estimate.worked_out`). Without it, their charges have no\n        price until someone gives the figure."
+      },
+      "PrivateWay": {
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/AccessService"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "who": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Who",
+            "default": []
+          },
+          "reaches": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaches"
+          },
+          "ports": {
+            "type": "string",
+            "title": "Ports",
+            "default": "all"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets",
+            "default": []
+          },
+          "runs_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Runs On",
+            "default": []
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "service",
+          "address"
+        ],
+        "title": "PrivateWay",
+        "description": "A way into the network that is not open to the internet.\n\nAttributes:\n    service: The service that lets people in: ``twingate``, ``tailscale`` or ``cloudflare``.\n    address: The resource that says so, or what runs the service's program.\n    who: Groups, people or accounts that may use it, by name.\n    reaches: The address, name or range it leads to, as the code has it.\n    ports: The ports it leads to, or ``all``.\n    targets: Resources of the stack at that address or in that range.\n    runs_on: Machines and containers of the stack that run the service's program.\n    note: What the code leaves open, in plain words."
       },
       "ProfileInfo": {
         "properties": {
@@ -24853,6 +24977,16 @@
             ],
             "title": "Regions Limit"
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "anyOf": [
               {
@@ -24893,6 +25027,7 @@
           "configured",
           "not_configured",
           "regions_limit",
+          "schedule",
           "active",
           "running",
           "snapshots",
@@ -24917,6 +25052,8 @@
           "rediscloud",
           "snowflake",
           "databricks",
+          "twingate",
+          "tailscale",
           "kubernetes",
           "outside"
         ]
@@ -25029,6 +25166,13 @@
           "network",
           "closed",
           "unknown"
+        ]
+      },
+      "ReadBy": {
+        "type": "string",
+        "enum": [
+          "price",
+          "capacity"
         ]
       },
       "RefreshIn": {
@@ -25718,6 +25862,90 @@
         ],
         "title": "RestoreIn",
         "description": "The version to bring back."
+      },
+      "ReviewedUnknown": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribute"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "fillable": {
+            "type": "boolean",
+            "title": "Fillable"
+          },
+          "variable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variable"
+          },
+          "depends_on_vars": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Depends On Vars"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Readers"
+          },
+          "secret": {
+            "type": "boolean",
+            "title": "Secret",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address",
+          "attribute",
+          "reason",
+          "fillable"
+        ],
+        "title": "ReviewedUnknown",
+        "description": "An unknown value, with what it matters to.\n\nAttributes:\n    read_by: ``price`` when a cost model reads it, ``capacity`` when only a limit or a count\n        depends on it, ``None`` when no figure does.\n    readers: The resources with a price or a limit that depends on it.\n    secret: Whether it is a secret or names one. It is never asked for."
       },
       "RoleIn": {
         "properties": {
@@ -27280,6 +27508,25 @@
             "type": "object",
             "title": "Variable Fills"
           },
+          "usage": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0.0
+              },
+              "propertyNames": {
+                "maxLength": 200,
+                "minLength": 1
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Usage"
+          },
           "load_inputs": {
             "$ref": "#/components/schemas/LoadInputs-Input"
           },
@@ -27309,7 +27556,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ScenarioSpec",
-        "description": "What a scenario changes. Every field is optional; an empty spec is the baseline.\n\nAttributes:\n    overrides: New attribute values per resource address. Placement fields (``region``,\n        ``zone``, ``network_id``, ``subnet_id``) can be overridden too.\n    toggles: ``false`` switches a resource off (excluded); ``true`` keeps it on.\n    added_resources: Resources added by the scenario; their addresses start with\n        ``added.``.\n    attribute_fills: Values for unknown attributes per address. ``count`` on a placeholder\n        instance (``aws_instance.api[*]``) makes that many instances.\n    variable_fills: Values for unknown variables; they fill every attribute whose unknown\n        record names the variable.\n    load_inputs: Driver values and peak factor for the load engine.\n    pricing: Discounts, commitments and range; the project's settings when ``None``.\n    definition_set_version_id: The definition set version the load engine uses."
+        "description": "What a scenario changes. Every field is optional; an empty spec is the baseline.\n\nAttributes:\n    overrides: New attribute values per resource address. Placement fields (``region``,\n        ``zone``, ``network_id``, ``subnet_id``) can be overridden too.\n    toggles: ``false`` switches a resource off (excluded); ``true`` keeps it on.\n    added_resources: Resources added by the scenario; their addresses start with\n        ``added.``.\n    attribute_fills: Values for unknown attributes per address. ``count`` on a placeholder\n        instance (``aws_instance.api[*]``) makes that many instances.\n    variable_fills: Values for unknown variables; they fill every attribute whose unknown\n        record names the variable.\n    usage: Monthly usage figures per address and usage key; they win over figures from the\n        load and over worked-out ones.\n    load_inputs: Driver values and peak factor for the load engine.\n    pricing: Discounts, commitments and range; the project's settings when ``None``.\n    definition_set_version_id: The definition set version the load engine uses."
       },
       "ScenarioSpec-Output": {
         "properties": {
@@ -27379,6 +27626,25 @@
             "type": "object",
             "title": "Variable Fills"
           },
+          "usage": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0.0
+              },
+              "propertyNames": {
+                "maxLength": 200,
+                "minLength": 1
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "maxLength": 1000,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Usage"
+          },
           "load_inputs": {
             "$ref": "#/components/schemas/LoadInputs-Output"
           },
@@ -27408,7 +27674,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ScenarioSpec",
-        "description": "What a scenario changes. Every field is optional; an empty spec is the baseline.\n\nAttributes:\n    overrides: New attribute values per resource address. Placement fields (``region``,\n        ``zone``, ``network_id``, ``subnet_id``) can be overridden too.\n    toggles: ``false`` switches a resource off (excluded); ``true`` keeps it on.\n    added_resources: Resources added by the scenario; their addresses start with\n        ``added.``.\n    attribute_fills: Values for unknown attributes per address. ``count`` on a placeholder\n        instance (``aws_instance.api[*]``) makes that many instances.\n    variable_fills: Values for unknown variables; they fill every attribute whose unknown\n        record names the variable.\n    load_inputs: Driver values and peak factor for the load engine.\n    pricing: Discounts, commitments and range; the project's settings when ``None``.\n    definition_set_version_id: The definition set version the load engine uses."
+        "description": "What a scenario changes. Every field is optional; an empty spec is the baseline.\n\nAttributes:\n    overrides: New attribute values per resource address. Placement fields (``region``,\n        ``zone``, ``network_id``, ``subnet_id``) can be overridden too.\n    toggles: ``false`` switches a resource off (excluded); ``true`` keeps it on.\n    added_resources: Resources added by the scenario; their addresses start with\n        ``added.``.\n    attribute_fills: Values for unknown attributes per address. ``count`` on a placeholder\n        instance (``aws_instance.api[*]``) makes that many instances.\n    variable_fills: Values for unknown variables; they fill every attribute whose unknown\n        record names the variable.\n    usage: Monthly usage figures per address and usage key; they win over figures from the\n        load and over worked-out ones.\n    load_inputs: Driver values and peak factor for the load engine.\n    pricing: Discounts, commitments and range; the project's settings when ``None``.\n    definition_set_version_id: The definition set version the load engine uses."
       },
       "ScheduleOut": {
         "properties": {
@@ -27502,6 +27768,56 @@
           "gke",
           "self-managed"
         ]
+      },
+      "ServicePricesOut": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "read",
+              "unchanged",
+              "partly",
+              "kept",
+              "missing"
+            ],
+            "title": "State"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "state",
+          "read_at"
+        ],
+        "title": "ServicePricesOut",
+        "description": "How current the prices of one service in a snapshot are."
       },
       "SessionOut": {
         "properties": {
@@ -27984,6 +28300,13 @@
             "type": "integer",
             "title": "Kept Rows"
           },
+          "service_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ServicePricesOut"
+            },
+            "type": "array",
+            "title": "Service Prices"
+          },
           "estimated_bytes": {
             "anyOf": [
               {
@@ -28013,6 +28336,7 @@
           "services",
           "problems",
           "kept_rows",
+          "service_prices",
           "estimated_bytes"
         ],
         "title": "SnapshotDetailOut",
@@ -29693,7 +30017,7 @@
         "properties": {
           "unknowns": {
             "items": {
-              "$ref": "#/components/schemas/UnknownRecord"
+              "$ref": "#/components/schemas/ReviewedUnknown"
             },
             "type": "array",
             "title": "Unknowns"
@@ -29717,7 +30041,7 @@
           "warnings"
         ],
         "title": "UnknownsView",
-        "description": "The scan's unknown values and the parser's warnings."
+        "description": "The scan's unknown values, each once with what it matters to, and the parser's warnings."
       },
       "UnpricedCode": {
         "type": "string",
@@ -29833,6 +30157,46 @@
         ],
         "title": "Unserved",
         "description": "Demand that no resource serves.\n\nAttributes:\n    operation: The operation.\n    relation_index: The relation's position in ``relations``.\n    action: The action causing it.\n    per_s_avg: The demand lost, in the operation's unit, at average load.\n    reason: ``target_excluded`` when the target is switched off in the scenario,\n        ``no_match`` when the target matches no resource.\n    target: The target that could not take it.\n    path: Where the relation is in the definition."
+      },
+      "UsageFigure": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "low",
+          "high",
+          "reason",
+          "reference"
+        ],
+        "title": "UsageFigure",
+        "description": "A usage figure nobody gave, worked out from the stack and its load.\n\nAttributes:\n    key: The usage key.\n    value: The monthly figure the cost rests on.\n    low: The lowest figure to expect.\n    high: The highest figure to expect.\n    reason: How it was worked out, in plain words.\n    reference: The page that documents what is counted."
       },
       "UserOut": {
         "properties": {
@@ -30136,6 +30500,65 @@
         ],
         "title": "WhoAmIOut",
         "description": "What the calling agent key acts on, and what it may do there."
+      },
+      "WorkedOutCost": {
+        "properties": {
+          "low_usd": {
+            "type": "string",
+            "title": "Low Usd"
+          },
+          "high_usd": {
+            "type": "string",
+            "title": "High Usd"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/UsageFigure"
+            },
+            "type": "array",
+            "title": "Figures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "low_usd",
+          "high_usd",
+          "figures"
+        ],
+        "title": "WorkedOutCost",
+        "description": "What a line item costs at the ends of the worked-out figures it rests on.\n\nAttributes:\n    low_usd: The monthly cost at the lowest figures.\n    high_usd: The monthly cost at the highest figures.\n    figures: The figures, by key."
+      },
+      "WorkedOutTotal": {
+        "properties": {
+          "usd": {
+            "type": "string",
+            "title": "Usd"
+          },
+          "low_usd": {
+            "type": "string",
+            "title": "Low Usd"
+          },
+          "high_usd": {
+            "type": "string",
+            "title": "High Usd"
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "usd",
+          "low_usd",
+          "high_usd",
+          "lines"
+        ],
+        "title": "WorkedOutTotal",
+        "description": "The part of the total that rests on worked-out usage figures.\n\nAttributes:\n    usd: What those figures add to the total, after free allowances and discounts.\n    low_usd: What they add at their lowest.\n    high_usd: What they add at their highest.\n    lines: How many line items rest on them."
       },
       "WorkloadFit": {
         "properties": {

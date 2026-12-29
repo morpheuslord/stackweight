@@ -30,3 +30,5 @@ components:
       filters:
         productName: Azure Cosmos DB autoscale
         meterName: AP1 100 RUs
+no_charge: >-
+  throughput is set on its database or account, which pays for it

@@ -1,0 +1,19 @@
+# Query logs that CloudWatch delivers. Where they are kept is billed there, and so is a stream
+# that takes them in.
+type: aws_route53_resolver_query_log_config
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+  - https://aws.amazon.com/route53/pricing/
+components:
+  - id: delivered
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_ingested_bytes_per_month / unit_bytes"
+    usage_keys: [log_ingested_bytes_per_month]
+    when: "!attrs.destination_arn.contains(':firehose:')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "${attrs.destination_arn.contains(':s3:') ? 'S3-Egress-Bytes' : 'VendedLog-Bytes'}"

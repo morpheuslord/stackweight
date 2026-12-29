@@ -1,0 +1,12 @@
+# google_vertex_ai_training_pipeline: machine hours of the training that the pipeline starts.
+type: google_vertex_ai_training_pipeline
+provider: gcp
+references:
+  - https://cloud.google.com/vertex-ai/pricing
+components: []
+gaps:
+  - id: training
+    when: "true"
+    reason: >-
+      the machines and the hours of the training are in its own input document; add them under
+      services in the load definitions

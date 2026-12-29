@@ -1,0 +1,17 @@
+# google_alloydb_backup: data a backup keeps. The cluster's own automatic backups are priced on
+# the cluster.
+type: google_alloydb_backup
+provider: gcp
+references:
+  - https://cloud.google.com/alloydb/pricing
+components:
+  - id: storage
+    unit: GiB-hour
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * month_hours"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: AlloyDB
+      filters:
+        description_prefix: AlloyDB Backup Storage in

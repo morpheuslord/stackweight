@@ -1,0 +1,65 @@
+# google_colab_runtime: the machine of a notebook runtime while it is switched on, and its data
+# disk all month. The size comes from the runtime template. The boot disk is not counted, as
+# neither the code nor the price page gives its size.
+type: google_colab_runtime
+provider: gcp
+references:
+  - https://cloud.google.com/colab/pricing
+tables:
+  family:
+    "n1": "N1"
+    "n2": "N2"
+    "e2": "E2"
+    "a2": "A2"
+    "g2": "G2"
+  gpus:
+    "NVIDIA_TESLA_T4": "T4"
+    "NVIDIA_TESLA_V100": "V100"
+    "NVIDIA_TESLA_P100": "P100"
+    "NVIDIA_TESLA_P4": "P4"
+    "NVIDIA_TESLA_A100": "A100(40 GB)"
+    "NVIDIA_A100_80GB": "A100(80 GB)"
+    "NVIDIA_L4": "L4"
+  disks:
+    "pd-standard": "Standard"
+    "pd-ssd": "SSD"
+    "pd-balanced": "Balanced"
+    "pd-extreme": "Extreme"
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.uptime_hours_per_month * double(spec.vcpu)"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex Colab CPU for GCE usage - ${tables.family[attrs.machine_spec[0].machine_type.capture('^([a-z0-9]+)')]} Instance Cores in"
+  - id: memory_hours
+    unit: GiB-hour
+    quantity: "usage.uptime_hours_per_month * spec.memory_gib"
+    usage_keys: [uptime_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex Colab RAM for GCE usage - ${tables.family[attrs.machine_spec[0].machine_type.capture('^([a-z0-9]+)')]} Instance Ram in"
+  - id: gpu_hours
+    unit: GPU-hour
+    quantity: "usage.uptime_hours_per_month * double(has(attrs.machine_spec[0].accelerator_count) ? attrs.machine_spec[0].accelerator_count : 1)"
+    usage_keys: [uptime_hours_per_month]
+    when: "has(attrs.machine_spec[0].accelerator_type)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex Colab GPU for GCE usage - ${tables.gpus[attrs.machine_spec[0].accelerator_type]} in"
+  - id: data_disk
+    unit: GiB-month
+    quantity: "double(attrs.data_persistent_disk_spec[0].disk_size_gb)"
+    when: "has(attrs.data_persistent_disk_spec) && size(attrs.data_persistent_disk_spec) > 0 && has(attrs.data_persistent_disk_spec[0].disk_size_gb)"
+    filters_checked: 2026-12-28
+    price:
+      service: Vertex AI
+      filters:
+        description_prefix: "Vertex Colab Storage for GCE usage - ${tables.disks[has(attrs.data_persistent_disk_spec[0].disk_type) ? attrs.data_persistent_disk_spec[0].disk_type : 'pd-standard']} Persistent Disk in"

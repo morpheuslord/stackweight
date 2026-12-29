@@ -1,0 +1,26 @@
+# azurerm_elastic_san: the base units (capacity with performance) and the units that only add
+# capacity, each 1 TiB. Volumes share what is bought here and cost nothing more.
+type: azurerm_elastic_san
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/elastic-san/
+components:
+  - id: base_capacity
+    unit: GiB-month
+    quantity: "attrs.base_size_in_tib * 1024.0"
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: Azure Elastic SAN
+        meterName: "${attrs.sku[0].name.replace('_', ' ')} Provisioned Base Unit"
+  - id: extended_capacity
+    unit: GiB-month
+    quantity: "attrs.extended_size_in_tib * 1024.0"
+    when: "has(attrs.extended_size_in_tib) && attrs.extended_size_in_tib > 0"
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: Azure Elastic SAN
+        meterName: "${attrs.sku[0].name.replace('_', ' ')} Provisioned Capacity Unit"

@@ -1,8 +1,11 @@
 import pytest
 
+from stackweight.catalog import Catalog
 from stackweight.catalog.filters import filter_problem, matches, render_filters, render_value
 from stackweight.expr import ExpressionError
 from stackweight.models.values import Unknown
+from stackweight.pricing.fetchers.azure import _ATTRIBUTES as azure_attributes
+from stackweight.pricing.matcher import operator_attribute
 
 
 def test_render_templates():
@@ -49,3 +52,21 @@ def test_matches(pattern, actual, expected):
 def test_filter_problem_accepts_valid_values():
     assert filter_problem("*${attrs.a * 2}-Hours") is None
     assert filter_problem("") == "filter value is empty"
+
+
+@pytest.mark.parametrize(
+    ("provider", "written"),
+    [
+        ("azure", set(azure_attributes)),
+        ("gcp", {"skuId", "description", "resourceFamily", "resourceGroup", "usageType"}),
+    ],
+)
+def test_filters_name_attributes_the_price_pull_writes(provider: str, written: set[str]) -> None:
+    # A filter on an attribute that no pulled row has finds nothing, in any region.
+    catalog = Catalog.load_builtin()
+    components = [
+        c for model in catalog.cost_models() if model.provider == provider for c in model.components
+    ]
+    components += [c for rule in catalog.hidden_rules(provider) for c in rule.components]
+    asked = {operator_attribute(key) or key for c in components for key in c.price.filters}
+    assert asked <= written

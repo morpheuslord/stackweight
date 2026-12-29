@@ -1,5 +1,6 @@
 # azurerm_hdinsight_interactive_query_cluster: two head nodes, the worker nodes and three
 # ZooKeeper nodes.
+# The price list names some sizes in its own way (Dv23 is a D3 v2), which the filters follow.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_hdinsight_interactive_query_cluster
 provider: azure
@@ -10,24 +11,27 @@ components:
   - id: head_node_hours
     unit: hour
     quantity: "month_hours * 2.0"
+    filters_checked: 2026-12-29
     price:
       service: HDInsight
       unit: "1 Hour"
       filters:
-        armSkuName: "${attrs.roles[0].head_node[0].vm_size}"
+        armSkuName: "${attrs.roles[0].head_node[0].vm_size.matches('^Standard_DS?[0-9]+_[Vv]2$') ? 'Standard_Dv2' + attrs.roles[0].head_node[0].vm_size.capture('^Standard_DS?([0-9]+)_') : attrs.roles[0].head_node[0].vm_size.matches('^Standard_[DE][0-9]+a_[Vv]4$') ? attrs.roles[0].head_node[0].vm_size.replace('_V4', ' v4').replace('_v4', ' v4') : attrs.roles[0].head_node[0].vm_size.matches('^Standard_[DE][0-9]+ads_[Vv]5$') ? attrs.roles[0].head_node[0].vm_size.replace('Standard_', '').replace('_V5', ' v5').replace('_v5', ' v5') : attrs.roles[0].head_node[0].vm_size == 'Medium' ? 'Standard_A2' : attrs.roles[0].head_node[0].vm_size == 'Large' ? 'Standard_A3' : attrs.roles[0].head_node[0].vm_size == 'ExtraLarge' ? 'Standard_A4' : attrs.roles[0].head_node[0].vm_size.replace('_V', '_v')}"
   - id: worker_node_hours
     unit: hour
     quantity: "month_hours * attrs.roles[0].worker_node[0].target_instance_count"
+    filters_checked: 2026-12-29
     price:
       service: HDInsight
       unit: "1 Hour"
       filters:
-        armSkuName: "${attrs.roles[0].worker_node[0].vm_size}"
+        armSkuName: "${attrs.roles[0].worker_node[0].vm_size.matches('^Standard_DS?[0-9]+_[Vv]2$') ? 'Standard_Dv2' + attrs.roles[0].worker_node[0].vm_size.capture('^Standard_DS?([0-9]+)_') : attrs.roles[0].worker_node[0].vm_size.matches('^Standard_[DE][0-9]+a_[Vv]4$') ? attrs.roles[0].worker_node[0].vm_size.replace('_V4', ' v4').replace('_v4', ' v4') : attrs.roles[0].worker_node[0].vm_size.matches('^Standard_[DE][0-9]+ads_[Vv]5$') ? attrs.roles[0].worker_node[0].vm_size.replace('Standard_', '').replace('_V5', ' v5').replace('_v5', ' v5') : attrs.roles[0].worker_node[0].vm_size == 'Medium' ? 'Standard_A2' : attrs.roles[0].worker_node[0].vm_size == 'Large' ? 'Standard_A3' : attrs.roles[0].worker_node[0].vm_size == 'ExtraLarge' ? 'Standard_A4' : attrs.roles[0].worker_node[0].vm_size.replace('_V', '_v')}"
   - id: zookeeper_node_hours
     unit: hour
     quantity: "month_hours * 3.0"
+    filters_checked: 2026-12-29
     price:
       service: HDInsight
       unit: "1 Hour"
       filters:
-        armSkuName: "${attrs.roles[0].zookeeper_node[0].vm_size}"
+        armSkuName: "${attrs.roles[0].zookeeper_node[0].vm_size.matches('^Standard_DS?[0-9]+_[Vv]2$') ? 'Standard_Dv2' + attrs.roles[0].zookeeper_node[0].vm_size.capture('^Standard_DS?([0-9]+)_') : attrs.roles[0].zookeeper_node[0].vm_size.matches('^Standard_[DE][0-9]+a_[Vv]4$') ? attrs.roles[0].zookeeper_node[0].vm_size.replace('_V4', ' v4').replace('_v4', ' v4') : attrs.roles[0].zookeeper_node[0].vm_size.matches('^Standard_[DE][0-9]+ads_[Vv]5$') ? attrs.roles[0].zookeeper_node[0].vm_size.replace('Standard_', '').replace('_V5', ' v5').replace('_v5', ' v5') : attrs.roles[0].zookeeper_node[0].vm_size == 'Medium' ? 'Standard_A2' : attrs.roles[0].zookeeper_node[0].vm_size == 'Large' ? 'Standard_A3' : attrs.roles[0].zookeeper_node[0].vm_size == 'ExtraLarge' ? 'Standard_A4' : attrs.roles[0].zookeeper_node[0].vm_size.replace('_V', '_v')}"

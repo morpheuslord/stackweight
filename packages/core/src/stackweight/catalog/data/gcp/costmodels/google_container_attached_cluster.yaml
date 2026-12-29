@@ -1,0 +1,13 @@
+# google_container_attached_cluster: the vCPU hours of a cluster elsewhere that is managed from
+# Google Cloud.
+type: google_container_attached_cluster
+provider: gcp
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+components: []
+gaps:
+  - id: vcpus
+    when: "true"
+    reason: >-
+      the price of attached clusters is on the pricing page of GKE but not in the price list that
+      Stackweight reads; add it under services in the load definitions

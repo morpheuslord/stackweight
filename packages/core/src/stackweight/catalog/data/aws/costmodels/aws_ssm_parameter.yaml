@@ -16,3 +16,5 @@ components:
       service: AWSSystemsManager
       filters:
         usagetype_suffix: PS-Advanced-Param-Tier1
+no_charge: >-
+  standard parameters are free

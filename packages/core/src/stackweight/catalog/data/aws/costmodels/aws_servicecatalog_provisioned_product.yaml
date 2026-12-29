@@ -1,0 +1,14 @@
+type: aws_servicecatalog_provisioned_product
+provider: aws
+references:
+  - https://aws.amazon.com/servicecatalog/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.api_requests_per_month"
+    usage_keys: [api_requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSServiceCatalog
+      filters:
+        usagetype_name: SC-API-Calls

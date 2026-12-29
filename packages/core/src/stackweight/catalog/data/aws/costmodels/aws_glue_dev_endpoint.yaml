@@ -1,0 +1,14 @@
+# An endpoint is billed for every hour it exists.
+type: aws_glue_dev_endpoint
+provider: aws
+references:
+  - https://aws.amazon.com/glue/pricing/
+components:
+  - id: dpu_hours
+    unit: DPU-hour
+    quantity: "month_hours * (has(attrs.worker_type) ? attrs.number_of_workers * (attrs.worker_type == 'G.2X' ? 2.0 : 1.0) : attrs.number_of_nodes)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSGlue
+      filters:
+        usagetype_name: DEVED-DPU-Hour

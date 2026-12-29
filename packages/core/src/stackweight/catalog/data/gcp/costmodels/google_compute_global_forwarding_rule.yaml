@@ -20,6 +20,7 @@ components:
       region: global
       filters:
         description_prefix: Cloud Load Balancer Forwarding Rule Minimum Global
+    filters_checked: 2026-12-29
   - id: data_processed
     unit: GiB
     unit_bytes: 1073741824
@@ -30,6 +31,7 @@ components:
       service: Networking
       filters:
         description_prefix: "${(has(attrs.load_balancing_scheme) ? attrs.load_balancing_scheme : 'EXTERNAL') == 'INTERNAL_MANAGED' ? 'Cross Regional Internal Application Load Balancer Inbound Data Processing' : 'Global External Application Load Balancer Inbound Data Processing'}"
+    filters_checked: 2026-12-29
   - id: proxy_instance_hours
     unit: hour
     quantity: "month_hours * 3"
@@ -38,6 +40,7 @@ components:
       service: Networking
       filters:
         description_prefix: Cross Regional Internal Application Load Balancer Proxy Instance Charge
+    filters_checked: 2026-12-29
   - id: endpoint_hours
     unit: hour
     quantity: "month_hours"
@@ -46,3 +49,4 @@ components:
       service: Networking
       filters:
         description_prefix: Networking Private Service Connect Consumer End Point
+    filters_checked: 2026-12-29

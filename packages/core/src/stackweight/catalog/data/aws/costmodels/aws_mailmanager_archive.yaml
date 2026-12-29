@@ -1,0 +1,25 @@
+type: aws_mailmanager_archive
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: archived_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.archived_bytes_per_month / unit_bytes"
+    usage_keys: [archived_bytes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: ArchiveIngestedSize-Byte
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: ArchiveStorageSize-ByteHrs

@@ -318,36 +318,46 @@ export function toUnknowns(scanId: string, u: ServerUnknowns): UnknownsView {
     const target = r.variable
       ? `var.${r.variable}`
       : [r.address, r.attribute].filter(Boolean).join(".");
+    const readBy = r.read_by ?? null;
+    const asked = readBy !== null && r.fillable;
     return {
       id: `u${String(i)}`,
-      group: r.variable ? "variable_without_value" : "assumption",
+      group: readBy === null ? "other" : r.variable ? "variable" : "attribute",
       address: r.address,
       attribute: r.attribute,
       variable: r.variable ?? null,
-      depends_on_vars: r.depends_on_vars ?? [],
+      readers: r.readers ?? [],
+      read_by: readBy,
       title: target || "Unresolved value",
       detail: r.reason,
-      fill: r.fillable
+      fill: asked
         ? { label: r.variable ?? r.attribute ?? "Value", unit: null, kind: fillKind(r.attribute) }
         : null,
-      rescan_hint: r.fillable ? null : "Set this value in the stack and scan again.",
+      rescan_hint: null,
     };
   });
-  const warnings: UnknownItem[] = u.warnings.map((w, i) => ({
-    id: `w${String(i)}`,
-    group: "not_priced",
-    address: null,
-    attribute: null,
-    variable: null,
-    depends_on_vars: [],
-    title: w.code.replaceAll("_", " "),
-    detail: w.message,
-    fill: null,
-    rescan_hint: w.origin
-      ? `${w.origin.file}${w.origin.line ? `:${String(w.origin.line)}` : ""}`
-      : null,
-  }));
-  return { scan_id: scanId, items: [...items, ...warnings] };
+  const seen = new Set<string>();
+  const notes: UnknownItem[] = [];
+  for (const [i, w] of u.warnings.entries()) {
+    if (seen.has(w.message)) continue;
+    seen.add(w.message);
+    notes.push({
+      id: `w${String(i)}`,
+      group: "note",
+      address: null,
+      attribute: null,
+      variable: null,
+      readers: [],
+      read_by: null,
+      title: w.code.replaceAll("_", " "),
+      detail: w.message,
+      fill: null,
+      rescan_hint: w.origin
+        ? `${w.origin.file}${w.origin.line ? `:${String(w.origin.line)}` : ""}`
+        : null,
+    });
+  }
+  return { scan_id: scanId, items: [...items, ...notes] };
 }
 
 /* ---------- Scenarios ---------- */
@@ -379,6 +389,7 @@ export function toScenario(s: ScenarioOut): Scenario {
       attributes: spec.attribute_fills ?? {},
       variables: spec.variable_fills ?? {},
     },
+    usage: spec.usage ?? {},
     load_inputs: loadInputs(spec),
     pricing_adjustments: spec.pricing ?? null,
   };
@@ -393,6 +404,7 @@ export function toSpec(input: ScenarioInput): SpecIn {
     added_resources: input.added_resources,
     attribute_fills: input.unknown_fills.attributes,
     variable_fills: input.unknown_fills.variables,
+    ...(input.usage && Object.keys(input.usage).length > 0 ? { usage: input.usage } : {}),
     load_inputs: {
       driver_values: drivers,
       peak_factor,
@@ -438,6 +450,13 @@ function toLineItem(
     reason: li.reason ?? null,
     why: li.priced ? null : (why.get(noteKey(li.address, li.component_id)) ?? null),
     label: li.label ?? null,
+    worked_out: li.worked_out
+      ? {
+          low: num(li.worked_out.low_usd) ?? 0,
+          high: num(li.worked_out.high_usd) ?? 0,
+          figures: li.worked_out.figures,
+        }
+      : null,
     tier_pool: li.tier_pool
       ? { quantity: num(li.tier_pool.quantity) ?? 0, lines: li.tier_pool.lines }
       : null,
@@ -517,6 +536,13 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
           total: num(e.display.total) ?? 0,
           rate: e.display.usd_rate,
           note: e.display.note,
+        }
+      : null,
+    worked_out: e.worked_out
+      ? {
+          total: num(e.worked_out.usd) ?? 0,
+          low: num(e.worked_out.low_usd) ?? 0,
+          high: num(e.worked_out.high_usd) ?? 0,
         }
       : null,
     totals_by_provider: Object.fromEntries(

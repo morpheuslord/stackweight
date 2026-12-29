@@ -1,0 +1,12 @@
+# azurerm_vmware_cluster: hosts by the hour, added to a private cloud.
+type: azurerm_vmware_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-vmware/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      each host has an hourly price by its SKU; add cluster_node_count hosts with your price as an
+      outside service

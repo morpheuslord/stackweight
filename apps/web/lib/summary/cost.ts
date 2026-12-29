@@ -51,6 +51,8 @@ function byReason(
 export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
   const est = evaluation.estimate;
   const unpriced = est.coverage.unpriced;
+  const partly = est.coverage.partly_priced;
+  const guessed = est.worked_out;
   const total = est.total_monthly;
   const known = new Set(view.resources.map((r) => r.address));
   const sections: Summary["sections"] = [];
@@ -73,15 +75,21 @@ export function costSummary(view: GraphView, evaluation: Evaluation): Summary {
           leftOut,
         ]
       : [
-          unpriced + lost > 0 ? "At least " : "About ",
+          unpriced + partly + lost > 0 ? "At least " : "About ",
           `${money(total)} a month`,
           range
             ? `, between ${money(est.range.low)} and ${money(est.range.high)} depending on usage`
             : "",
           ".",
+          guessed && guessed.high >= 1
+            ? ` ${money(guessed.total)} of it rests on usage that nobody gave, worked out from the stack: between ${money(guessed.low)} and ${money(guessed.high)}.`
+            : "",
           allowed > 0 ? ` That is after ${money(allowed)} of free allowances.` : "",
           unpriced > 0
             ? ` ${plural(unpriced, "resource")} ${unpriced === 1 ? "has" : "have"} no price yet, so the real total is higher.`
+            : "",
+          partly > 0
+            ? ` ${plural(partly, "resource")} ${partly === 1 ? "has" : "have"} a charge without a price.`
             : "",
           leftOut,
         ];

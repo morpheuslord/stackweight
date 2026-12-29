@@ -1,4 +1,5 @@
-# azurerm_traffic_manager_external_endpoint: the monthly health check of an endpoint.
+# azurerm_traffic_manager_external_endpoint: the monthly health check of an endpoint, and
+# more for one every ten seconds or over HTTPS.
 # Follows Infracost's cost model for this type (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 type: azurerm_traffic_manager_external_endpoint
 provider: azure
@@ -9,9 +10,29 @@ components:
   - id: health_check
     unit: endpoint-month
     quantity: "1"
+    filters_checked: 2026-12-29
     price:
       service: Traffic Manager
-      region: Zone 1
+      region: Global
       filters:
-        skuName: Non-Azure Endpoint
         meterName: Non-Azure Endpoint Health Checks
+  - id: fast_interval
+    unit: endpoint-month
+    quantity: "1"
+    when: "has(attrs.check_interval) && attrs.check_interval == 10"
+    filters_checked: 2026-12-29
+    price:
+      service: Traffic Manager
+      region: Global
+      filters:
+        meterName: Non-Azure Endpoint Fast Interval Health Check Add-ons
+  - id: https_check
+    unit: endpoint-month
+    quantity: "1"
+    when: "has(attrs.check_protocol) && attrs.check_protocol.matches('^[Hh][Tt][Tt][Pp][Ss]$')"
+    filters_checked: 2026-12-29
+    price:
+      service: Traffic Manager
+      region: Global
+      filters:
+        meterName: Non-Azure Endpoint HTTPS Health Check Add-On

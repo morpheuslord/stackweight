@@ -26,3 +26,4 @@ components:
       service: AWSIAMAccessAnalyzer
       filters:
         usagetype_name: AccessFinding-Monitored-AWS-Resources
+no_charge: a finding of access from outside is free; only unused and internal access are billed

@@ -1,0 +1,20 @@
+# azurerm_api_management_workspace: the first five workspaces of a gateway are included. Beyond
+# them, each started pack of five costs by the hour at the tier of the service.
+type: azurerm_api_management_workspace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/api-management/
+components:
+  - id: workspace_packs
+    unit: pack-hour
+    quantity: "month_hours * usage.workspace_packs"
+    usage_keys: [workspace_packs]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: API Management
+      filters:
+        productName: API Management
+        meterName: "${attrs.service_sku.startsWith('PremiumV2') ? 'Premium v2' : attrs.service_sku.startsWith('StandardV2') ? 'Standard v2' : attrs.service_sku.part('_', 0)} Workspace Pack"
+no_charge: >-
+  the first five workspaces of a service are included

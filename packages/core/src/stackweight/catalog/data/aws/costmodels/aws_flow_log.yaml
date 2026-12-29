@@ -27,3 +27,4 @@ components:
       service: AmazonCloudWatch
       filters:
         usagetype_name: FH-Egress-Bytes
+no_charge: what it sends to CloudWatch Logs is priced as the logs that come in

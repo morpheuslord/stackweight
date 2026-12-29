@@ -21,3 +21,4 @@ components:
       service: Cloud Memorystore
       filters:
         description_prefix: "${tables.node[has(attrs.node_type) ? attrs.node_type : 'HIGHMEM_MEDIUM']} Node"
+    filters_checked: 2026-12-29

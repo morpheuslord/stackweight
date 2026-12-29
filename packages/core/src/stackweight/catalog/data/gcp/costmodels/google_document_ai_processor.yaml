@@ -1,0 +1,31 @@
+# google_document_ai_processor: pages read, by the kind of processor.
+type: google_document_ai_processor
+provider: gcp
+references:
+  - https://cloud.google.com/document-ai/pricing
+tables:
+  kind:
+    "CUSTOM_EXTRACTION_PROCESSOR": "Number of pages processed by Custom Document Extractor"
+    "CUSTOM_CLASSIFICATION_PROCESSOR": "Number of pages processed by Custom Document Classifier"
+    "CUSTOM_SPLITTING_PROCESSOR": "Number of pages processed by Custom Document Splitter"
+    "LAYOUT_PARSER_PROCESSOR": "Number of pages processed by Doc AI Layout Parser for parsing"
+    "INVOICE_PROCESSOR": "Number of invoice statements process by Invoice parser"
+    "UTILITY_PROCESSOR": "Number of invoice statements process by Invoice parser"
+    "EXPENSE_PROCESSOR": "Number of expense statements"
+components:
+  - id: pages
+    unit: page
+    quantity: "usage.pages_per_month"
+    usage_keys: [pages_per_month]
+    when: "attrs.type in tables.kind"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Document AI API
+      filters:
+        description_prefix: "${tables.kind[attrs.type]}"
+gaps:
+  - id: kind
+    when: "!(attrs.type in tables.kind)"
+    reason: >-
+      the price of this kind of processor is on the Document AI pricing page; add it under
+      services in the load definitions

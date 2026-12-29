@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { bytes, unitPrice } from "@/components/admin/PricesPanel";
+import { OlderPrices, bytes, unitPrice } from "@/components/admin/PricesPanel";
 import { LineItems, lineProvider, priceLink } from "@/components/inspector/LineItems";
 import { searchQuery, searchReady } from "@/lib/api/prices-source";
 import type { LineItem } from "@/lib/api/types";
@@ -73,5 +73,33 @@ describe("price used", () => {
       provider: "aws",
       region: "ap-south-1",
     });
+  });
+});
+
+describe("services that were not read", () => {
+  it("says how old their prices are and what went wrong", () => {
+    const read_at = "2026-12-19T02:00:00Z";
+    renderWithClient(
+      <OlderPrices
+        services={[
+          { service: "AmazonEC2", state: "read", read_at, why: null },
+          { service: "AmazonRDS", state: "kept", read_at, why: "answered HTTP 503" },
+          { service: "AmazonGone", state: "missing", read_at: null, why: null },
+        ]}
+      />,
+    );
+    expect(screen.getByText("2 services were not read in full")).toBeInTheDocument();
+    expect(screen.queryByText("AmazonEC2")).not.toBeInTheDocument();
+    expect(screen.getByText(/stay in use \(answered HTTP 503\)/)).toBeInTheDocument();
+    expect(screen.getByText(/its costs show as unknown/)).toBeInTheDocument();
+  });
+
+  it("shows nothing when every service was read", () => {
+    renderWithClient(
+      <OlderPrices
+        services={[{ service: "AmazonEC2", state: "unchanged", read_at: null, why: null }]}
+      />,
+    );
+    expect(screen.queryByText(/not read in full/)).not.toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ components:
       service: AlloyDB
       filters:
         description_prefix: AlloyDB Instance vCPU Cores in
+    filters_checked: 2026-12-29
   - id: memory_hours
     unit: GiB-hour
     quantity: "month_hours * 8.0 * double(attrs.machine_config[0].cpu_count) * (has(attrs.instance_type) && attrs.instance_type == 'READ_POOL' ? double(attrs.read_pool_config[0].node_count) : (has(attrs.availability_type) && attrs.availability_type == 'ZONAL' ? 1.0 : 2.0))"
@@ -19,3 +20,4 @@ components:
       service: AlloyDB
       filters:
         description_prefix: AlloyDB Instance RAM Usage in
+    filters_checked: 2026-12-29

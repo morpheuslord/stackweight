@@ -1,0 +1,15 @@
+# azurerm_data_protection_backup_instance_mysql_flexible_server: in preview. A fee for each 250 GB of the database,
+# and what the vault stores, which is billed on the vault.
+type: azurerm_data_protection_backup_instance_mysql_flexible_server
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+  - https://learn.microsoft.com/en-us/azure/backup/backup-azure-mysql-flexible-server-about
+components: []
+gaps:
+  - id: protected_instance
+    when: "true"
+    reason: >-
+      the backup of MySQL flexible servers is in preview and Microsoft lists no price yet for its
+      fee, one for each 250 GB of the database; add it as an outside service when it is on the
+      Azure Backup page

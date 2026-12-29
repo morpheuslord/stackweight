@@ -21,6 +21,7 @@ components:
       service: Cloud Filestore
       filters:
         description_prefix: "Filestore Capacity ${tables.tier[attrs.tier]}"
+    filters_checked: 2026-12-29
   - id: small_instance_fee
     unit: hour
     quantity: "month_hours"
@@ -29,3 +30,4 @@ components:
       service: Cloud Filestore
       filters:
         description_prefix: Filestore Small Instance Provisioning Fee
+    filters_checked: 2026-12-29

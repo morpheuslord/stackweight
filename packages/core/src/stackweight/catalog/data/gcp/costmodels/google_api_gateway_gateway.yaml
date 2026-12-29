@@ -1,0 +1,14 @@
+# google_api_gateway_gateway: a gateway has no price; each call through it is billed, and the
+# price is not in the list that Stackweight reads.
+type: google_api_gateway_gateway
+provider: gcp
+references:
+  - https://cloud.google.com/api-gateway/pricing
+components: []
+gaps:
+  - id: calls
+    when: "true"
+    reason: >-
+      API Gateway bills its calls through Service Control, whose price is not in the price list
+      under a name of its own; two million calls a month are free, and further ones can go under
+      services in the load definitions

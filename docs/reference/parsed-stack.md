@@ -112,7 +112,7 @@ Unknown fields are rejected when a `ParsedStack` is read.
 | Field | Meaning |
 | --- | --- |
 | `address` | Unique address, for example `module.app.aws_instance.api[0]`; `[*]` marks an instance whose count is unknown |
-| `provider` | `aws`, `azure`, `gcp`, `kubernetes`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `rediscloud`, `snowflake`, `databricks`, or `outside` for a service that no code declares |
+| `provider` | `aws`, `azure`, `gcp`, `kubernetes`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `rediscloud`, `snowflake`, `databricks`, `twingate`, `tailscale`, or `outside` for a service that no code declares |
 | `type`, `name`, `mode` | Terraform type name, block name, `managed` or `data` |
 | `attributes` | Map of attribute name to AttrValue. When a Terraform provider block sets tags for everything, `tags_all` (AWS) or `effective_labels` (Google Cloud) holds them with the resource's own |
 | `placement` | `region`, `zone`, `network_id`, `subnet_id`, each an AttrValue. Regions have their short names: `westeurope` for a `location` of `West Europe` |

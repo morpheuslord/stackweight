@@ -42,6 +42,7 @@ FILTERS = [
     {"usagetype_contains": "t3"},
     {"operation_not_contains": "SV0"},
     {"operation_not_contains": "_"},
+    {"operation_not_contains": "SV0|_"},
     {"usagetype_prefix": "100%"},
     {"usagetype_contains": "%"},
     {"operation": "RunInstances", "capacitystatus": "Used"},

@@ -1,0 +1,37 @@
+# azurerm_eventgrid_namespace: throughput units by the hour, and events and MQTT messages in and
+# out. The first million of each a month are free. A message counts once for each 64 KB.
+type: azurerm_eventgrid_namespace
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/event-grid/
+components:
+  - id: throughput_units
+    unit: unit-hour
+    quantity: "month_hours * attrs.capacity"
+    filters_checked: 2026-12-28
+    price:
+      service: Event Grid
+      filters:
+        productName: Event Grid
+        meterName: Standard Throughput Unit
+  - id: event_operations
+    unit: million operations
+    quantity: "usage.operations_per_month / 1000000.0"
+    usage_keys: [operations_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Event Grid
+      filters:
+        productName: Event Grid
+        meterName: Standard Event Operations
+  - id: mqtt_operations
+    unit: million operations
+    quantity: "usage.mqtt_operations_per_month / 1000000.0"
+    usage_keys: [mqtt_operations_per_month]
+    when: "has(attrs.topic_spaces_configuration)"
+    filters_checked: 2026-12-28
+    price:
+      service: Event Grid
+      filters:
+        productName: Event Grid
+        meterName: Standard MQTT Operations

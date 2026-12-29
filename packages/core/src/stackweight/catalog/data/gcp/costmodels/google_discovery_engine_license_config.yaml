@@ -1,0 +1,28 @@
+# google_discovery_engine_license_config: the seats of a Gemini Enterprise subscription by edition
+# and term.
+type: google_discovery_engine_license_config
+provider: gcp
+references:
+  - https://cloud.google.com/generative-ai-app-builder/pricing
+tables:
+  tier:
+    "SUBSCRIPTION_TIER_NOTEBOOK_LM": "Gemini Notebook Enterprise"
+    "SUBSCRIPTION_TIER_FRONTLINE_WORKER": "Gemini Enterprise Frontline"
+    "SUBSCRIPTION_TIER_AGENTSPACE_BUSINESS": "Gemini Business"
+    "SUBSCRIPTION_TIER_ENTERPRISE": "Gemini Enterprise Standard"
+components:
+  - id: seats
+    unit: seat-month
+    quantity: "double(attrs.license_count)"
+    when: "attrs.subscription_tier in tables.tier && attrs.subscription_term in ['SUBSCRIPTION_TERM_ONE_MONTH', 'SUBSCRIPTION_TERM_ONE_YEAR'] && !(has(attrs.free_trial) && attrs.free_trial == true)"
+    filters_checked: 2026-12-29
+    price:
+      service: Vertex AI Search
+      filters:
+        description: "${tables.tier[attrs.subscription_tier]}: Subscription - one ${attrs.subscription_term.endsWith('YEAR') ? 'year' : 'month'} term"
+gaps:
+  - id: edition
+    when: "!(attrs.subscription_tier in tables.tier && attrs.subscription_term in ['SUBSCRIPTION_TERM_ONE_MONTH', 'SUBSCRIPTION_TERM_ONE_YEAR'] && !(has(attrs.free_trial) && attrs.free_trial == true)) && !(has(attrs.free_trial) && attrs.free_trial == true)"
+    reason: >-
+      the price list has no monthly price for this edition and term; add it under services in the
+      load definitions

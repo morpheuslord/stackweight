@@ -16,3 +16,5 @@ components:
       filters:
         productName: Azure App Service SSL Connections
         meterName: IP SSL Connection
+no_charge: >-
+  only a binding with an IP address of its own is billed

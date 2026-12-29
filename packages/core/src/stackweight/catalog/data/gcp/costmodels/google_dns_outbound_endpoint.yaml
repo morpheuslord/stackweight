@@ -1,0 +1,12 @@
+# google_dns_outbound_endpoint: hours of the endpoint once the service leaves its preview.
+type: google_dns_outbound_endpoint
+provider: gcp
+references:
+  - https://cloud.google.com/dns/pricing
+components: []
+gaps:
+  - id: endpoint
+    when: "true"
+    reason: >-
+      the charge starts on 25 January 2027 and its price is not in the list that Stackweight
+      reads; from then on add it under services in the load definitions

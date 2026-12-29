@@ -1,13 +1,21 @@
-# azurerm_data_protection_backup_vault: backup data and protected instances of newer Azure
-# Backup workloads.
+# azurerm_data_protection_backup_vault: the backup data kept in the vault, by its redundancy. The
+# fee of each protected instance is priced on the backup instance.
 type: azurerm_data_protection_backup_vault
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/backup/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the vault pays for each protected instance and the data kept; add both as an outside
-      service with the prices from the Backup page
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        skuName: Standard
+        meterName: "Standard ${tables.redundancy[attrs.redundancy]} Data Stored"
+tables:
+  redundancy: {LocallyRedundant: LRS, ZoneRedundant: ZRS, GeoRedundant: GRS}

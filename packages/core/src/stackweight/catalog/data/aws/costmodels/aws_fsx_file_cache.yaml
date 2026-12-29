@@ -1,0 +1,15 @@
+# The storage for metadata, 2,400 GiB, is billed like the storage of the cache.
+type: aws_fsx_file_cache
+provider: aws
+references:
+  - https://aws.amazon.com/filecache/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    quantity: "attrs.storage_capacity + attrs.lustre_configuration[0].metadata_configuration[0].storage_capacity"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonFSx
+      filters:
+        usagetype_name: Storage.1000
+        operation: "CreateFileCache:Lustre"

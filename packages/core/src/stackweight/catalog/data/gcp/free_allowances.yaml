@@ -86,7 +86,7 @@
   label: Cloud Run functions 2 million invocations
   service: Cloud Run Functions
   filters:
-    description_contains: Invocations
+    description: Cloud Run Functions Invocations
   unit: invocation
   amount: 2000000
   scope: account
@@ -112,6 +112,36 @@
   scope: account
   source: https://cloud.google.com/functions/pricing
   checked: 2026-12-25
+- id: functions_first_gen_invocations
+  label: Cloud Run functions (1st gen) 2 million invocations
+  service: Cloud Run Functions
+  filters:
+    description: Cloud Run Functions (1st Gen) Invocations
+  unit: invocation
+  amount: 2000000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
+- id: functions_first_gen_cpu
+  label: Cloud Run functions (1st gen) 200,000 GHz-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions (1st Gen) CPU
+  unit: GHz-second
+  amount: 200000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
+- id: functions_first_gen_memory
+  label: Cloud Run functions (1st gen) 400,000 GiB-seconds
+  service: Cloud Run Functions
+  filters:
+    description_prefix: Cloud Run functions (1st Gen) Memory
+  unit: GiB-second
+  amount: 400000
+  scope: account
+  source: https://cloud.google.com/free/docs/free-cloud-features
+  checked: 2026-12-29
 - id: cloud_logging
   label: Cloud Logging 50 GiB
   service: Cloud Logging
@@ -166,7 +196,8 @@
   label: BigQuery 10 GiB stored
   service: BigQuery
   filters:
-    description_prefix: Active Logical Storage
+    description_prefix: Active
+    description_contains: ical Storage
   unit: GiB-month
   amount: 10
   scope: account
@@ -273,3 +304,83 @@
   scope: account
   source: https://cloud.google.com/firestore/pricing
   checked: 2026-12-25
+- id: app_engine_frontend
+  label: App Engine 28 frontend instance hours a day
+  service: App Engine
+  filters:
+    description_prefix: Frontend Instances
+  unit: hour
+  amount: 851.67
+  scope: account
+  source: https://cloud.google.com/appengine/pricing
+  checked: 2026-12-28
+- id: app_engine_backend
+  label: App Engine 9 backend instance hours a day
+  service: App Engine
+  filters:
+    description_prefix: Backend Instances
+  unit: hour
+  amount: 273.75
+  scope: account
+  source: https://cloud.google.com/appengine/pricing
+  checked: 2026-12-28
+- id: firebase_hosting_storage
+  label: Firebase Hosting 10 GiB stored
+  service: Firebase Hosting
+  filters:
+    description: Storage
+  unit: GiB-month
+  amount: 10
+  scope: account
+  source: https://cloud.google.com/skus
+  checked: 2026-12-28
+- id: firebase_hosting_data_out
+  label: Firebase Hosting 360 MiB out a day
+  service: Firebase Hosting
+  filters:
+    description: Outgoing Bandwidth
+  unit: GiB
+  amount: 10.69
+  scope: account
+  source: https://cloud.google.com/skus
+  checked: 2026-12-28
+- id: firebase_database_storage
+  label: Realtime Database 1 GiB stored
+  service: Firebase Realtime Database
+  filters:
+    description: Storage
+  unit: GiB-month
+  amount: 1
+  scope: account
+  source: https://cloud.google.com/skus
+  checked: 2026-12-28
+- id: firebase_database_data_out
+  label: Realtime Database 360 MiB out a day
+  service: Firebase Realtime Database
+  filters:
+    description: Outgoing Bandwidth
+  unit: GiB
+  amount: 10.69
+  scope: account
+  source: https://cloud.google.com/skus
+  checked: 2026-12-28
+- id: firebase_sql_connect_operations
+  label: Firebase SQL Connect 250,000 operations
+  service: Firebase Data Connect
+  filters:
+    description: Firebase SQL Connect number of operation requests
+  unit: operation
+  amount: 250000
+  scope: account
+  source: https://cloud.google.com/skus
+  checked: 2026-12-28
+- id: cloud_deploy_pipeline
+  label: Cloud Deploy first delivery pipeline
+  service: Cloud Deploy
+  filters:
+    description: Active Multiple Target Delivery Pipelines
+  unit: pipeline-month
+  amount: 1
+  scope: account
+  source: https://cloud.google.com/deploy/pricing
+  checked: 2026-12-29

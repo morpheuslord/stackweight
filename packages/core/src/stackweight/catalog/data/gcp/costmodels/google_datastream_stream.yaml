@@ -13,6 +13,7 @@ components:
       service: Datastream
       filters:
         description_prefix: CDC Bytes Processed
+    filters_checked: 2026-12-29
   - id: backfill
     unit: GiB
     unit_bytes: 1073741824
@@ -23,3 +24,4 @@ components:
       service: Datastream
       filters:
         description_prefix: Backfill Bytes Processed
+    filters_checked: 2026-12-29

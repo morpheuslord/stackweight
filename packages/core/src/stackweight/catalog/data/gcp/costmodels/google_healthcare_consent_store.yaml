@@ -1,0 +1,27 @@
+# google_healthcare_consent_store: consents that are active or drafts, and data kept. Requests to
+# it cost nothing.
+type: google_healthcare_consent_store
+provider: gcp
+references:
+  - https://cloud.google.com/healthcare-api/pricing
+components:
+  - id: consents
+    unit: consent-month
+    quantity: "usage.managed_consents"
+    usage_keys: [managed_consents]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Consent Management
+  - id: storage
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      filters:
+        description_prefix: Consent Structured Storage

@@ -1,0 +1,39 @@
+# azurerm_security_center_storage_defender: Defender for Storage of one account by the hour, and each GB
+# that malware scanning reads, up to the cap. The plan of the subscription leaves these accounts out.
+type: azurerm_security_center_storage_defender
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  - https://learn.microsoft.com/en-us/azure/defender-for-cloud/introduction-malware-scanning
+components:
+  - id: storage_account
+    unit: account-hour
+    quantity: "month_hours"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Standard
+        meterName: Standard Node
+  - id: storage_transactions
+    unit: million transactions
+    quantity: "usage.transactions_over_limit_per_month / 1000000.0"
+    usage_keys: [transactions_over_limit_per_month]
+    skip_without_usage: true
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Standard
+        meterName: Standard Transactions
+  - id: malware_scanning
+    unit: GB
+    quantity: "(has(attrs.malware_scanning_on_upload_cap_gb_per_month) && attrs.malware_scanning_on_upload_cap_gb_per_month > 0 && usage.malware_scanned_bytes_per_month / 1073741824.0 > attrs.malware_scanning_on_upload_cap_gb_per_month ? attrs.malware_scanning_on_upload_cap_gb_per_month : usage.malware_scanned_bytes_per_month / 1073741824.0)"
+    usage_keys: [malware_scanned_bytes_per_month]
+    when: "has(attrs.malware_scanning_on_upload_enabled) && attrs.malware_scanning_on_upload_enabled"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Malware Scanning
+        meterName: Malware Scanning Data Ingested

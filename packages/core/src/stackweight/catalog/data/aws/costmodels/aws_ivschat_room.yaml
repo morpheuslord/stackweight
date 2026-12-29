@@ -1,0 +1,25 @@
+# Each hour of a channel's input has 2,700 messages sent and 270,000 delivered in it, so give
+# what goes beyond.
+type: aws_ivschat_room
+provider: aws
+references:
+  - https://aws.amazon.com/ivs/pricing/
+components:
+  - id: messages_sent
+    unit: message
+    quantity: "usage.messages_per_month"
+    usage_keys: [messages_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVSChat
+      filters:
+        usagetype_name: Messaging-Requests
+  - id: messages_delivered
+    unit: message
+    quantity: "usage.messages_delivered_per_month"
+    usage_keys: [messages_delivered_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonIVSChat
+      filters:
+        usagetype_name: Messaging-Deliveries

@@ -330,7 +330,7 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
 - Hidden-cost rules add items with `category="hidden"` and `rule_id`.
 - `PricingAdjustments` holds per-provider discounts, commitments, credits (`credits_usd`), the
   range multipliers (`range_low` 0.7, `range_high` 1.5), an optional display currency,
-  `free_allowances` (on by default) and `month_hours` (730 by default). Discounts,
+  `free_allowances` and `worked_out_usage` (both on by default) and `month_hours` (730 by default). Discounts,
   commitments, credits, free allowances and the discounts a provider applies by itself appear
   as their own negative line items (`adjustment:discount`, `adjustment:reserved`,
   `adjustment:savings_plan`, `adjustment:credit`, `adjustment:automatic_discount` and
@@ -341,7 +341,8 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
   (`stackweight.estimate.account`); such items carry `tier_pool`. Where a free allowance
   replaces a free first tier of the price list, its line items show the price before the
   allowance.
-- `range_usd` is the total with usage-driven items at the low and high multipliers.
+- `range_usd` is the total with usage-driven items at the low and high multipliers. Items on
+  worked-out figures count at the lowest and highest of those figures instead (`worked_out`).
   `display` holds the total and range in the display currency with the note
   `converted at <rate> on <date>`; USD figures are unchanged.
 - `coverage.score` is `(priced + priced_with_assumptions + free) / (total - excluded)`. A priced
@@ -416,7 +417,7 @@ from stackweight.scenario.compare import compare
 ```
 
 A `Scenario` holds attribute `overrides`, `toggles`, `added_resources` (addresses get the
-`added.` prefix), `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. A
+`added.` prefix), `attribute_fills`, `variable_fills`, `usage`, `load_inputs` and `pricing`. A
 `count` fill on a placeholder such as `aws_instance.api[*]` creates `[0]` to `[n-1]`; a
 `count` override on a group's base address resizes it; `placement.region` and
 `placement.zone` move a resource. Every value a scenario sets has the source `override`.

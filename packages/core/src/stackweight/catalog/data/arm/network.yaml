@@ -605,10 +605,12 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/azureendpoints
     type: azurerm_traffic_manager_azure_endpoint
     attributes: {profile_id: _.parent, target_resource_id: properties.targetResourceId, weight: properties.weight, priority: properties.priority}
+    references: [{path: _.parent, type: azurerm_traffic_manager_profile, attribute: profile_id}]
   Microsoft.Network/trafficManagerProfiles/externalEndpoints:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/externalendpoints
     type: azurerm_traffic_manager_external_endpoint
     attributes: {profile_id: _.parent, target: properties.target, weight: properties.weight, priority: properties.priority}
+    references: [{path: _.parent, type: azurerm_traffic_manager_profile, attribute: profile_id}]
   Microsoft.Network/trafficManagerProfiles/nestedEndpoints:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/trafficmanagerprofiles/nestedendpoints
     type: azurerm_traffic_manager_nested_endpoint
@@ -702,7 +704,59 @@ types:
         object:
           enabled: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.enabled
           workspace_resource_id: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.workspaceResourceId
+          interval_in_minutes: properties.flowAnalyticsConfiguration.networkWatcherFlowAnalyticsConfiguration.trafficAnalyticsInterval
     references: [{path: _.parent, type: azurerm_network_watcher, attribute: network_watcher_name}]
+  Microsoft.ServiceNetworking/trafficControllers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicenetworking/trafficcontrollers
+    type: azurerm_application_load_balancer
+  Microsoft.ServiceNetworking/trafficControllers/frontends:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicenetworking/trafficcontrollers/frontends
+    type: azurerm_application_load_balancer_frontend
+    references: [{path: _.parent, type: azurerm_application_load_balancer, attribute: application_load_balancer_id}]
+    attributes: {application_load_balancer_id: _.parent}
+  Microsoft.ServiceNetworking/trafficControllers/associations:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicenetworking/trafficcontrollers/associations
+    type: azurerm_application_load_balancer_subnet_association
+    references: [{path: _.parent, type: azurerm_application_load_balancer, attribute: application_load_balancer_id}]
+    attributes: {application_load_balancer_id: _.parent, subnet_id: properties.subnet.id}
+  Microsoft.ServiceNetworking/trafficControllers/securityPolicies:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.servicenetworking/trafficcontrollers/securitypolicies
+    type: azurerm_application_load_balancer_security_policy
+    references: [{path: _.parent, type: azurerm_application_load_balancer, attribute: application_load_balancer_id}]
+    attributes: {application_load_balancer_id: _.parent, policy_type: properties.policyType, web_application_firewall_policy_id: properties.wafPolicy.id}
+  Microsoft.Network/expressRouteCircuits/peerings/connections:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/expressroutecircuits/peerings/connections
+    type: azurerm_express_route_circuit_connection
+    references:
+      - {path: _.parent, type: azurerm_express_route_circuit_peering, attribute: peering_id}
+      - {path: properties.peerExpressRouteCircuitPeering.id, type: azurerm_express_route_circuit_peering, attribute: peer_peering_id}
+    attributes: {peering_id: _.parent, peer_peering_id: properties.peerExpressRouteCircuitPeering.id, address_prefix_ipv4: properties.addressPrefix}
+  Microsoft.Network/networkWatchers/connectionMonitors:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkwatchers/connectionmonitors
+    type: azurerm_network_connection_monitor
+    attributes: {network_watcher_id: _.parent, test_group: {each: properties.testGroups, object: {name: name, enabled: {from: disable, values: {"true": false, "false": true}}, source_endpoints: sources, destination_endpoints: destinations, test_configuration_names: testConfigurations}}}
+  Microsoft.Network/networkWatchers/packetCaptures:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkwatchers/packetcaptures
+    type: azurerm_virtual_machine_packet_capture
+    attributes: {network_watcher_id: _.parent, virtual_machine_id: properties.target}
+  Microsoft.Network/networkManagers/ipamPools:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkmanagers/ipampools
+    type: azurerm_network_manager_ipam_pool
+    attributes: {network_manager_id: _.parent, address_prefixes: properties.addressPrefixes}
+  Microsoft.Cdn/edgeActions:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.cdn/edgeactions
+    type: azurerm_cdn_frontdoor_edge_action
+  PaloAltoNetworks.Cloudngfw/firewalls:
+    docs: https://learn.microsoft.com/en-us/azure/templates/paloaltonetworks.cloudngfw/firewalls
+    type: azurerm_palo_alto_next_generation_firewall_virtual_network_local_rulestack
+  Microsoft.Network/networkVirtualAppliances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/networkvirtualappliances
+    type: azurerm_palo_alto_virtual_network_appliance
+    attributes: {virtual_hub_id: properties.virtualHub.id}
+  Microsoft.Network/securityPartnerProviders:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.network/securitypartnerproviders
+    type: azurerm_virtual_hub_security_partner_provider
+    attributes: {virtual_hub_id: properties.virtualHub.id, security_provider_name: properties.securityProviderName}
 free:
   - Microsoft.Network/privateEndpoints/privateDnsZoneGroups
   - Microsoft.Network/privateDnsZones/TXT

@@ -1,0 +1,60 @@
+# google_healthcare_dicom_store: images kept, their searchable tags, requests by how much work
+# they are, and images converted on the way out. Storing or fetching several images in one
+# request counts each of them as a multi-operation request.
+type: google_healthcare_dicom_store
+provider: gcp
+references:
+  - https://cloud.google.com/healthcare-api/pricing
+components:
+  - id: images
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.blob_stored_bytes / unit_bytes"
+    usage_keys: [blob_stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      filters:
+        description_prefix: Blob Storage
+  - id: tags
+    unit: GiB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      filters:
+        description_prefix: Structured Storage
+  - id: complex_requests
+    unit: request
+    quantity: "usage.complex_requests_per_month"
+    usage_keys: [complex_requests_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Complex Requests
+  - id: multi_operation_requests
+    unit: request
+    quantity: "usage.multi_operation_requests_per_month"
+    usage_keys: [multi_operation_requests_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Multi-operation Requests
+  - id: converted_data
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.transcoded_bytes_per_month / unit_bytes"
+    usage_keys: [transcoded_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Healthcare
+      region: global
+      filters:
+        description: Transcoded Data

@@ -1,0 +1,23 @@
+type: aws_evidently_project
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: events
+    unit: event
+    quantity: "usage.events_per_month"
+    usage_keys: [events_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:Evidently-event"
+  - id: analysis_units
+    unit: analysis unit
+    quantity: "usage.analysis_units_per_month"
+    usage_keys: [analysis_units_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:Evidently-eau"

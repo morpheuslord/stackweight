@@ -7,7 +7,7 @@ current version, with its options and exit codes. The guides show how to use the
 | To | Command | Guide |
 | --- | --- | --- |
 | Check that a stack can be read | [`parse`](#stackweight-parse) | The guide of its format, such as [Terraform](../getting-started/terraform.md) |
-| Get prices | [`prices fetch`](#stackweight-prices-fetch), [`import`](#stackweight-prices-import), [`verify`](#stackweight-prices-verify), [`check-pages`](#stackweight-prices-check-pages) | [Price snapshots](../getting-started/estimate.md#price-snapshots) |
+| Get prices | [`prices fetch`](#stackweight-prices-fetch), [`import`](#stackweight-prices-import), [`verify`](#stackweight-prices-verify), [`check`](#stackweight-prices-check), [`check-pages`](#stackweight-prices-check-pages) | [Price snapshots](../getting-started/estimate.md#price-snapshots) |
 | Know what a stack costs | [`estimate`](#stackweight-estimate) | [Estimate monthly cost](../getting-started/estimate.md) |
 | Know what it costs and holds under a load | [`evaluate`](#stackweight-evaluate) | [Evaluate load and bottlenecks](../getting-started/load.md) |
 | See response times, limits and what a spike does | [`load`](#stackweight-load) | [Load over time](../getting-started/load.md#load-over-time) |
@@ -114,6 +114,24 @@ price list. The report is deterministic, so a checked-in copy can be compared in
 
 Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed option.
 
+## `stackweight catalog missing`
+
+```text
+stackweight catalog missing [--out FILE] [--dir DIRECTORY]
+```
+
+Writes what has no price, for each cloud: resource types of the Terraform provider that the catalog does
+not know, types whose price is not public, with the reason, charges that ask for a usage figure or are left
+out until somebody gives it, and price filters that were never compared with a real price row. It is the
+part about prices of the page [What is missing](../benchmarks/missing.md).
+
+| Option | Meaning |
+|---|---|
+| `--out FILE` | Write to `FILE`. In a page that exists, only the part between the command's two marks changes |
+| `--dir DIRECTORY` | Report on this catalog directory instead of the shipped one |
+
+Exit code 0 on success, 1 when the page has no marks or the catalog has problems.
+
 ## `stackweight parse`
 
 ```text
@@ -216,9 +234,11 @@ account. A rule that cannot be read is shown as not known, never as open or clos
 | `--catalog DIRECTORY` | no | Catalog directory to use instead of the one shipped with the package |
 | `--env`, `--var-file`, `--var`, `--workspace`, `--extra-var`, `--cluster` | no | As for `stackweight parse`. Ignored, with a warning, when `PATH` is a `ParsedStack` file |
 
-The table has three parts: who can reach each resource (anyone on the internet, only Cloudflare or
+The table has up to four parts: who can reach each resource (anyone on the internet, only Cloudflare or
 CloudFront, named addresses, only its own network, nobody, or not known) and where that is allowed;
-what each role may do and on what; and the findings.
+the ways in that are [not open to the internet](../getting-started/private-access.md), with who gets in
+through Twingate, Tailscale or a Cloudflare tunnel and to what; what each role may do and on what; and
+the findings.
 [Map everything outside the stack](../getting-started/outside-services.md#see-who-can-reach-what)
 shows an example.
 
@@ -271,7 +291,7 @@ Reads a provider's public list prices over HTTPS and writes a price snapshot fil
 
 | Argument or option | Required | Meaning |
 |---|---|---|
-| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API), `gcp` (GCP Cloud Billing Catalog API), or `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` and `upstash`, whose prices are read from their published pricing pages |
+| `PROVIDER` | yes | `aws` (AWS Price List Bulk API), `azure` (Azure Retail Prices API), `gcp` (GCP Cloud Billing Catalog API), or `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas`, `upstash`, `twingate` and `tailscale`, whose prices are read from their published pricing pages |
 | `--service NAME` | for `aws`, `azure` and `gcp` | Service to fetch, as the provider names it (`AmazonEC2`, `Virtual Machines`, `Compute Engine`). Repeat for several. The other platforms' services are all read when it is not given |
 | `--region REGION` | no | Region to keep. Repeat for several; every region when not given |
 | `--out FILE` | yes | Snapshot file to write. It is replaced only once the new file is complete |
@@ -284,8 +304,30 @@ Output: `wrote FILE: N PROVIDER price rows` on standard output.
 | Exit code | When |
 |---|---|
 | 0 | The snapshot was written |
-| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind |
+| 1 | The price list could not be read (the HTTP status or error is printed), the GCP key is missing, nothing matched the services and regions given, a region does not exist (the nearest name is offered), or the file could not be written. No file is left behind, except when only some services failed: the file then holds the others and the missing ones are named |
 | 2 | Usage error: unknown provider, `--out` missing, or `--service` missing for `aws`, `azure` or `gcp` |
+
+## `stackweight prices check`
+
+```text
+stackweight prices check CASES... --prices FILE [--prices FILE]... [--all]
+```
+
+Compares what a price file gives with figures that somebody read on the providers' own pricing
+pages. A case is a small stack, its usage, what the page says it costs, the page's address and
+the day it was read. The repository keeps its cases in `packages/core/tests/realism/cases`, and
+prices none of them itself. To run them against prices of today:
+
+```bash
+stackweight prices fetch aws --service AmazonEC2 --service AWSLambda --region us-east-1 --out aws.jsonl.gz
+stackweight prices check packages/core/tests/realism/cases/aws.yaml --prices aws.jsonl.gz
+```
+
+`python tools/ci/release_price_services.py aws` prints every service the catalog reads. A case that differs
+means that a filter picks the wrong price, or that the page has changed since. Cases whose page
+works with sample prices of its own are skipped. `--all` lists the figures that agree as well.
+
+Exit code 0 when every figure agrees, 1 when one differs or a charge has no price.
 
 ## `stackweight prices check-pages`
 
@@ -421,7 +463,7 @@ cost](../getting-started/estimate.md) for a walk-through.
 | `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
 | `--prices FILE` | yes | Price snapshot file. Repeat for several providers; two files for one provider are an error |
 | `--usage FILE` | no | YAML or JSON mapping of resource address to usage key to monthly figure. Keys about bytes also take size literals such as `500 GiB` |
-| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `credits_usd`, `month_hours`, `range_low`, `range_high`, `display` and `free_allowances`; see [Adjustments](../getting-started/estimate.md#adjustments) |
+| `--adjustments FILE` | no | YAML or JSON with `discount_pct`, `commitments`, `credits_usd`, `month_hours`, `range_low`, `range_high`, `display`, `free_allowances` and `worked_out_usage`; see [Adjustments](../getting-started/estimate.md#adjustments) |
 | `--format` | no | `table` (default) or `json`. JSON has sorted keys and is the same, byte for byte, for the same inputs |
 | `--out FILE` | no | Write the output to `FILE`; standard output then gets `wrote FILE: total X USD per month` |
 | `--catalog DIRECTORY` | no | Use this catalog directory instead of the shipped one. It must pass `catalog validate` |
@@ -467,7 +509,7 @@ library's capacities, then the stack is priced with the usage the load produced.
 | `PATH` | yes | A stack directory, a `.zip` archive, or a `ParsedStack` JSON file written by `stackweight parse` |
 | `--prices FILE` | yes | Price snapshot file. Repeat for several providers |
 | `--definitions FILE` | yes | Load definition file: drivers, actions and relations in YAML |
-| `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
+| `--scenario FILE` | no | YAML or JSON scenario with `name`, `overrides`, `toggles`, `added_resources`, `attribute_fills`, `variable_fills`, `usage`, `load_inputs` and `pricing`. Without it the baseline (no changes) is evaluated; a file with no `name` is called `scenario` |
 | `--usage FILE` | no | Usage figures as for `estimate`. Each figure replaces the load's figure for the same address and key, at every sweep scale |
 | `--adjustments FILE` | no | Pricing adjustments as for `estimate`. Replaces the scenario's `pricing` |
 | `--benchmarks DIR` | no | Your own benchmarks: every `*.yaml` file under `DIR`. What you measured (`user_measured`, as `stackweight benchmarks import` writes it) goes before the shipped library, as in a project on a server. Any other entries replace the library |
@@ -1019,7 +1061,7 @@ The message is on standard error. Each command's section says exactly when.
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check-pages`, `report fix`) |
+| 1 | An input could not be used or an output could not be written. Also `access --fail-on-findings` with a warning, and a check that found something (`catalog validate`, `benchmarks validate`, `prices verify`, `prices check`, `prices check-pages`, `report fix`) |
 | 2 | Usage error: an unknown option, a missing one, or a file that does not exist |
 | 3 | `load --check`: something breaks or a goal is missed. `report check`: the text is not a report. Commands that talk to a server: it could not be reached or refused the request |
 | 4 | `agent scan --wait`: the scan failed on the server |

@@ -155,7 +155,14 @@ function ProviderPulls({ p, onPull }: { p: ProviderLibrary; onPull: (p: PricePro
             <dd className="text-ink">
               {p.regions_limit ? `only ${p.regions_limit.join(", ")}` : "every region"}
             </dd>
+            <dt className="text-ink-3">Schedule</dt>
+            <dd className="text-ink">
+              {p.schedule?.next_runs[0]
+                ? `next on ${utc(p.schedule.next_runs[0])} UTC`
+                : "only on demand"}
+            </dd>
           </dl>
+          <OlderPrices services={active.service_prices} />
         </>
       ) : (
         <p className="text-caption text-ink-2">
@@ -218,6 +225,30 @@ function ProviderPulls({ p, onPull }: { p: ProviderLibrary; onPull: (p: PricePro
   );
 }
 
+/** Services whose prices are older than the snapshot, because the last pull could not read them. */
+export function OlderPrices({ services }: { services: PriceSnapshotDetail["service_prices"] }) {
+  const behind = services.filter((s) => !["read", "unchanged"].includes(s.state));
+  if (!behind.length) return null;
+  return (
+    <details className="text-caption">
+      <summary className="cursor-pointer font-medium text-band-mid">
+        {behind.length} {behind.length === 1 ? "service was" : "services were"} not read in full
+      </summary>
+      <ul className="mt-1 flex flex-col gap-1">
+        {behind.map((s) => (
+          <li key={s.service} className="break-words text-ink-3">
+            <span className="text-ink">{s.service}</span>:{" "}
+            {s.read_at
+              ? `prices of ${utc(s.read_at)} UTC stay in use`
+              : "no prices yet, so its costs show as unknown"}
+            {s.why ? ` (${s.why})` : null}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
   const all: PriceSnapshotDetail[] = providers.flatMap((p) => p.snapshots);
   if (!all.length)
@@ -253,8 +284,9 @@ function SnapshotsTable({ providers }: { providers: ProviderLibrary[] }) {
                 {s.failure ? <span className="mt-0.5 block text-ink-3">{s.failure}</span> : null}
                 {s.problems.length ? (
                   <span className="mt-0.5 block text-ink-3">
-                    {s.problems.length} {s.problems.length === 1 ? "price" : "prices"} not found on
-                    the page
+                    {s.service_prices.length
+                      ? `${s.problems.length} not read in full`
+                      : `${s.problems.length} ${s.problems.length === 1 ? "price" : "prices"} not found on the page`}
                   </span>
                 ) : null}
                 {s.forced ? (

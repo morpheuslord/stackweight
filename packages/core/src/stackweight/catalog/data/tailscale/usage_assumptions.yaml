@@ -1,0 +1,21 @@
+# How many people and tagged devices a tailnet has when nobody says.
+- types: [tailscale_tailnet]
+  usage_key: access_users
+  value: "attrs.declared_users"
+  range: [1, 1.5]
+  when: "has(attrs.declared_users)"
+  reason: The people that the tailnet's policy names; others may have an account too
+  reference: https://tailscale.com/pricing
+- types: [tailscale_tailnet]
+  usage_key: access_users
+  value: "5.0"
+  range: [0.2, 5]
+  reason: "Assumed: a small team of five, since the code names nobody"
+  reference: https://tailscale.com/pricing
+- types: [tailscale_tailnet]
+  usage_key: tagged_devices
+  value: "attrs.tagged_devices"
+  range: [1, 3]
+  when: "has(attrs.tagged_devices) && attrs.tagged_devices > 50.0"
+  reason: One device for each key or device in the code that has a tag
+  reference: https://tailscale.com/pricing

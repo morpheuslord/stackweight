@@ -334,3 +334,84 @@
   via: [target]
   target: google_alloydb_instance
   value: "'endpoint'"
+- type: google_colab_runtime
+  attribute: machine_spec
+  via: [notebook_runtime_template_ref]
+  target: google_colab_runtime_template
+  value: "attrs.machine_spec"
+- type: google_colab_runtime
+  attribute: data_persistent_disk_spec
+  via: [notebook_runtime_template_ref]
+  target: google_colab_runtime_template
+  value: "attrs.data_persistent_disk_spec"
+- type: google_workstations_workstation
+  attribute: host
+  via: [workstation_config_id]
+  target: google_workstations_workstation_config
+  value: "attrs.host"
+- type: google_workstations_workstation
+  attribute: persistent_directories
+  via: [workstation_config_id]
+  target: google_workstations_workstation_config
+  value: "attrs.persistent_directories"
+# What an external address is used by decides its price.
+- type: google_compute_address
+  attribute: used_by
+  via: [nat_ips, drain_nat_ips]
+  target: google_compute_router_nat
+  value: "'nat'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [ip_address]
+  target: google_compute_forwarding_rule
+  value: "'rule'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [network_interface, access_config]
+  target: google_compute_instance
+  value: "has(attrs.scheduling) && size(attrs.scheduling) > 0 && ((has(attrs.scheduling[0].preemptible) && attrs.scheduling[0].preemptible == true) || (has(attrs.scheduling[0].provisioning_model) && attrs.scheduling[0].provisioning_model == 'SPOT')) ? 'spot' : 'machine'"
+  reverse: true
+- type: google_compute_address
+  attribute: used_by
+  via: [network_interface, access_config]
+  target: google_compute_instance_template
+  value: "'machine'"
+  reverse: true
+# Only a move from another kind of database is billed.
+- type: google_database_migration_service_migration_job
+  attribute: source_kind
+  via: [source]
+  target: google_database_migration_service_connection_profile
+  value: "(has(attrs.oracle) && size(attrs.oracle) > 0) || (has(attrs.sqlserver) && size(attrs.sqlserver) > 0) ? 'other' : 'same'"
+- type: google_compute_instant_snapshot
+  attribute: disk_type
+  via: [source_disk]
+  target: google_compute_disk
+  value: "attrs.type"
+- type: google_compute_region_instant_snapshot
+  attribute: disk_type
+  via: [source_disk]
+  target: google_compute_region_disk
+  value: "attrs.type"
+- type: google_compute_disk_async_replication
+  attribute: disk_type
+  via: [primary_disk]
+  target: google_compute_disk
+  value: "attrs.type"
+- type: google_compute_disk_async_replication
+  attribute: disk_size
+  via: [primary_disk]
+  target: google_compute_disk
+  value: "attrs.size"
+- type: google_kms_crypto_key_version
+  attribute: key_level
+  via: [crypto_key]
+  target: google_kms_crypto_key
+  value: "has(attrs.version_template) && size(attrs.version_template) > 0 && has(attrs.version_template[0].protection_level) ? attrs.version_template[0].protection_level : 'SOFTWARE'"
+- type: google_kms_crypto_key_version
+  attribute: key_purpose
+  via: [crypto_key]
+  target: google_kms_crypto_key
+  value: "has(attrs.purpose) ? attrs.purpose : 'ENCRYPT_DECRYPT'"

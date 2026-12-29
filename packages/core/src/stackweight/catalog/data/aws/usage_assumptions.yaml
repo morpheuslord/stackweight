@@ -1,0 +1,2375 @@
+# Usage figures nobody gave, worked out from the stack and its load (docs/reference/catalog.md).
+# A figure from the load, the load definitions or the usage file always wins. Rules that test for
+# a figure with has(usage...) wait until no other rule and no link between resources gives it.
+#
+# What ends up in a log group, a bucket or at a key is added up from what sends it there: the
+# sent_log_* and delivered_log_* figures below, followed by stackweight/estimate/usage_links.py.
+
+# --- Security services ---
+
+- types: [aws_config_configuration_recorder]
+  usage_key: configuration_items_per_month
+  value: "stack.resources * 6.0"
+  range: [0.3, 3]
+  reason: "Assumed: each resource of the stack is recorded six times a month, for deployments and daily changes"
+  reference: https://docs.aws.amazon.com/config/latest/developerguide/config-concepts.html
+- types: [aws_guardduty_detector, aws_cloudtrail]
+  usage_key: management_events_per_month
+  value: "stack.resources * 5000.0"
+  range: [0.2, 5]
+  reason: "Assumed: 5,000 API calls a month for each resource of the stack, by people, tools and AWS services"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html
+# GuardDuty reads flow and DNS logs of its own, whether the network has a flow log or not.
+- types: [aws_guardduty_detector]
+  usage_key: log_bytes_analysed_per_month
+  value: >-
+    ((stack.types['aws_instance'] + stack.types['aws_autoscaling_group'] * 2.0 +
+    stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_ecs_service'] * 2.0 +
+    stack.types['aws_db_instance'] + stack.types['aws_lb'] * 2.0 +
+    stack.types['aws_nat_gateway'] + stack.types['aws_vpc_endpoint'] +
+    stack.types['aws_network_interface'] + 1.0) * month_hours * 6.0 * 50.0
+    + (has(stack.requests_per_month) ? stack.requests_per_month : 0.0)) * 110.0
+  range: [0.1, 10]
+  reason: "Assumed: fifty flows of 110 bytes every ten minutes at each network interface of the stack, and one for each request of the load"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html
+- types: [aws_guardduty_detector]
+  usage_key: data_events_per_month
+  when: "'S3_DATA_EVENTS' in attrs.enabled_features"
+  value: "stack.types['aws_s3_bucket'] * 30000.0"
+  range: [0.1, 30]
+  reason: "Assumed, light use: a thousand object reads and writes a day in each bucket of the stack"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/s3-protection.html
+- types: [aws_guardduty_detector]
+  usage_key: audit_events_per_month
+  when: "'EKS_AUDIT_LOGS' in attrs.enabled_features"
+  value: "stack.types['aws_eks_cluster'] * 5000000.0"
+  range: [0.2, 10]
+  reason: "Assumed: five million audit events a month for each cluster of the stack, two a second"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/kubernetes-protection.html
+- types: [aws_guardduty_detector]
+  usage_key: monitored_vcpus
+  when: "'RUNTIME_MONITORING' in attrs.enabled_features || 'EKS_RUNTIME_MONITORING' in attrs.enabled_features"
+  value: "stack.vcpus"
+  range: [0.5, 2]
+  reason: The vCPUs of the machines in the stack
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/runtime-monitoring.html
+- types: [aws_guardduty_detector]
+  usage_key: function_log_bytes_analysed_per_month
+  when: "'LAMBDA_NETWORK_LOGS' in attrs.enabled_features"
+  value: "stack.types['aws_lambda_function'] * 10000.0 * 2.0 * 110.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10,000 calls a month of each function of the stack, with two flows of 110 bytes each"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/lambda-protection.html
+- types: [aws_guardduty_detector]
+  usage_key: monitored_database_vcpus
+  when: "'RDS_LOGIN_EVENTS' in attrs.enabled_features"
+  value: "stack.types['aws_rds_cluster_instance'] * 2.0 + stack.types['aws_db_instance'] * 2.0"
+  range: [0.5, 8]
+  reason: "Assumed: two vCPUs for each database instance of the stack"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/rds-protection.html
+- types: [aws_guardduty_detector]
+  usage_key: malware_scanned_bytes_per_month
+  when: "'EBS_MALWARE_PROTECTION' in attrs.enabled_features"
+  value: "stack.types['aws_instance'] * 0.1 * 107374182400.0"
+  range: [0, 10]
+  reason: "Assumed: a finding on one in ten instances of the stack each month, which scans its disks of 100 GB"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection.html
+- types: [aws_macie2_account]
+  usage_key: monitored_buckets
+  value: "stack.types['aws_s3_bucket']"
+  range: [1, 2]
+  reason: The buckets of the stack; other buckets of the account count too
+  reference: https://docs.aws.amazon.com/macie/latest/user/account-mgmt-costs-calculations.html
+
+# --- What writes logs ---
+
+- types: [aws_flow_log]
+  usage_key: log_bytes_ingested_per_month
+  value: >-
+    ((stack.types['aws_instance'] + stack.types['aws_autoscaling_group'] * 2.0 +
+    stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_ecs_service'] * 2.0 +
+    stack.types['aws_db_instance'] + stack.types['aws_lb'] * 2.0 +
+    stack.types['aws_nat_gateway'] + stack.types['aws_vpc_endpoint'] +
+    stack.types['aws_network_interface'] + 1.0) * month_hours * 50.0
+    * (has(attrs.max_aggregation_interval) && attrs.max_aggregation_interval == 60.0 ? 60.0 : 6.0)
+    + (has(stack.requests_per_month) ? stack.requests_per_month : 0.0)) * 110.0
+  range: [0.1, 10]
+  reason: "Assumed: fifty flows of 110 bytes in each interval at each network interface of the stack, and one for each request of the load"
+  reference: https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html
+- types: [aws_lambda_function]
+  usage_key: log_bytes_ingested_per_month
+  value: "usage.invocations_per_month * 1024.0"
+  range: [0.3, 10]
+  reason: "Assumed: a call writes 1 KB, the lines Lambda adds itself and a few more"
+  reference: https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html
+- types: [aws_lambda_function]
+  usage_key: avg_duration_ms
+  value: "(has(attrs.timeout) ? attrs.timeout : 3.0) * 100.0"
+  range: [0.1, 4]
+  reason: "Assumed: a call takes a tenth of the function's timeout"
+  reference: https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html
+- types: [aws_cloudtrail]
+  usage_key: sent_log_bytes_per_month
+  when: "has(attrs.cloud_watch_logs_group_arn)"
+  value: "(usage.management_events_per_month + (has(usage.data_events_per_month) ? usage.data_events_per_month : 0.0)) * 1500.0"
+  range: [0.7, 2]
+  reason: "Assumed: an event holds 1.5 KB"
+  reference: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/send-cloudtrail-events-to-cloudwatch-logs.html
+
+# --- What writes to a bucket ---
+
+- types: [aws_cloudtrail]
+  usage_key: delivered_log_bytes_per_month
+  value: "(usage.management_events_per_month + (has(usage.data_events_per_month) ? usage.data_events_per_month : 0.0)) * 150.0"
+  range: [0.7, 2]
+  reason: "Assumed: an event holds 1.5 KB, compressed to a tenth"
+  reference: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-examples.html
+- types: [aws_cloudtrail]
+  usage_key: delivered_log_objects_per_month
+  value: "month_hours * 13.0"
+  range: [0.5, 10]
+  reason: One log file about every five minutes and a digest file every hour, more with several regions
+  reference: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/get-and-view-cloudtrail-log-files.html
+- types: [aws_config_delivery_channel]
+  usage_key: delivered_log_bytes_per_month
+  value: "stack.resources * 6.0 * 500.0 + 30.0 * stack.resources * 500.0"
+  range: [0.3, 5]
+  reason: "Assumed: half a KB, compressed, for each change recorded and for each resource in a daily snapshot"
+  reference: https://docs.aws.amazon.com/config/latest/developerguide/manage-delivery-channel.html
+- types: [aws_config_delivery_channel]
+  usage_key: delivered_log_objects_per_month
+  value: "month_hours / 6.0 + 30.0"
+  range: [0.5, 5]
+  reason: One history file every six hours and a snapshot a day, more with several kinds of resource
+  reference: https://docs.aws.amazon.com/config/latest/developerguide/manage-delivery-channel.html
+- types: [aws_guardduty_publishing_destination]
+  usage_key: delivered_log_bytes_per_month
+  value: "stack.resources * 5000.0"
+  range: [0.1, 10]
+  reason: "Assumed: one finding a month of 5 KB for each resource of the stack"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_exportfindings.html
+- types: [aws_guardduty_publishing_destination]
+  usage_key: delivered_log_objects_per_month
+  value: "stack.resources"
+  range: [0.1, 10]
+  reason: "Assumed: one finding a month for each resource of the stack"
+  reference: https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_exportfindings.html
+- types: [aws_flow_log]
+  usage_key: delivered_log_bytes_per_month
+  when: "has(attrs.log_destination_type) && attrs.log_destination_type == 's3'"
+  value: "usage.log_bytes_ingested_per_month * 0.1"
+  range: [0.7, 2]
+  reason: "Assumed: the files are compressed to a tenth"
+  reference: https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3-path.html
+- types: [aws_flow_log]
+  usage_key: delivered_log_objects_per_month
+  when: "has(attrs.log_destination_type) && attrs.log_destination_type == 's3'"
+  value: "month_hours * 12.0"
+  range: [0.5, 10]
+  reason: One log file every five minutes, more for a network with much traffic
+  reference: https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3-path.html
+- types: [aws_kinesis_firehose_delivery_stream]
+  usage_key: delivered_log_bytes_per_month
+  value: "usage.received_bytes_per_month"
+  range: [0.1, 1]
+  reason: What the stream takes in, less when it is compressed
+  reference: https://docs.aws.amazon.com/firehose/latest/dev/basic-deliver.html
+- types: [aws_kinesis_firehose_delivery_stream]
+  usage_key: delivered_log_objects_per_month
+  value: "month_hours * 12.0"
+  range: [0.1, 5]
+  reason: One object each time the buffer is emptied, every five minutes when little comes in
+  reference: https://docs.aws.amazon.com/firehose/latest/dev/basic-deliver.html
+
+# --- When nothing else says what a log group, a bucket or a key takes in ---
+
+- types: [aws_cloudwatch_log_group]
+  usage_key: log_bytes_ingested_per_month
+  when: "!has(usage.log_bytes_ingested_per_month)"
+  value: "1073741824"
+  range: [0, 20]
+  reason: "Assumed: 1 GB of logs a month, as nothing in the code says what writes here"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_s3_bucket]
+  usage_key: put_requests_per_month
+  when: "!has(usage.put_requests_per_month)"
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 objects written a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3_bucket]
+  usage_key: get_requests_per_month
+  when: "!has(usage.get_requests_per_month)"
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 objects read a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3_bucket]
+  usage_key: stored_bytes
+  when: "!has(usage.stored_bytes)"
+  value: "10737418240"
+  range: [0, 50]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_kms_key]
+  usage_key: requests_per_month
+  when: "!has(usage.requests_per_month)"
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 requests a month"
+  reference: https://aws.amazon.com/kms/pricing/
+
+# --- Light use of everything else ---
+
+- types: [aws_globalaccelerator_accelerator]
+  usage_key: accelerated_bytes_per_month
+  value: "has(stack.bytes_out_per_month) ? stack.bytes_out_per_month : 10737418240.0"
+  range: [0, 10]
+  reason: "What the load sends out of the stack; without a load, assumed 10 GB a month"
+  reference: https://aws.amazon.com/global-accelerator/pricing/
+- types: [aws_sesv2_dedicated_ip_pool]
+  usage_key: active_addresses
+  value: "2"
+  range: [0.5, 5]
+  reason: "Assumed: two dedicated addresses, so that one can warm up"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_vpc_ipam]
+  usage_key: active_addresses
+  value: >-
+    stack.types['aws_instance'] + stack.types['aws_autoscaling_group'] * 2.0 +
+    stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_ecs_service'] * 2.0 +
+    stack.types['aws_db_instance'] + stack.types['aws_lb'] * 2.0 +
+    stack.types['aws_nat_gateway'] + stack.types['aws_vpc_endpoint'] +
+    stack.types['aws_network_interface']
+  range: [0.5, 3]
+  reason: "The network interfaces that the stack's resources have"
+  reference: https://aws.amazon.com/vpc/pricing/
+- types: [aws_lb]
+  usage_key: active_connections
+  value: "60"
+  range: [0, 20]
+  reason: "Assumed, light use: 60 connections open at a time"
+  reference: https://aws.amazon.com/elasticloadbalancing/pricing/
+- types: [aws_apprunner_service]
+  usage_key: active_instance_hours_per_month
+  value: "month_hours * 0.1"
+  range: [0, 10]
+  reason: "Assumed: one instance serves requests a tenth of the time"
+  reference: https://aws.amazon.com/apprunner/pricing/
+- types: [aws_vpc_ipam_pool]
+  usage_key: active_ip_addresses
+  value: >-
+    stack.types['aws_instance'] + stack.types['aws_autoscaling_group'] * 2.0 +
+    stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_ecs_service'] * 2.0 +
+    stack.types['aws_db_instance'] + stack.types['aws_lb'] * 2.0 +
+    stack.types['aws_nat_gateway'] + stack.types['aws_vpc_endpoint'] +
+    stack.types['aws_network_interface']
+  range: [0.5, 3]
+  reason: "The network interfaces that the stack's resources have"
+  reference: https://aws.amazon.com/vpc/pricing/
+- types: [aws_ec2_network_insights_path]
+  usage_key: analyses_per_month
+  value: "1"
+  range: [0, 10]
+  reason: "Assumed: the path is analysed once a month"
+  reference: https://aws.amazon.com/vpc/pricing/
+- types: [aws_secretsmanager_secret]
+  usage_key: api_calls_per_month
+  value: "10000"
+  range: [0.1, 20]
+  reason: "Assumed: the secret is read 10,000 times a month, about every four minutes"
+  reference: https://aws.amazon.com/secrets-manager/pricing/
+- types: [aws_glacier_vault]
+  usage_key: archive_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0, 10]
+  reason: "Assumed: 100 GB of archives"
+  reference: https://aws.amazon.com/s3/glacier/pricing/
+- types: [aws_glue_job]
+  usage_key: avg_duration_ms
+  value: "600000"
+  range: [0.1, 6]
+  reason: "Assumed: a run takes ten minutes"
+  reference: https://aws.amazon.com/glue/pricing/
+- types: [aws_sagemaker_endpoint_configuration]
+  usage_key: avg_duration_ms
+  value: "500"
+  range: [0.1, 10]
+  reason: "Assumed: a call takes half a second"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sfn_state_machine]
+  usage_key: avg_duration_ms
+  value: "1000"
+  range: [0.1, 10]
+  reason: "Assumed: a run takes one second"
+  reference: https://aws.amazon.com/step-functions/pricing/
+- types: [aws_rds_cluster]
+  usage_key: backtrack_records_per_month
+  value: "1000000"
+  range: [0, 20]
+  reason: "Assumed: a million changes a month"
+  reference: https://aws.amazon.com/rds/aurora/pricing/
+- types: [aws_rds_cluster]
+  usage_key: backup_stored_bytes
+  value: >-
+    usage.stored_bytes * 0.05 * ((has(attrs.backup_retention_period) ?
+    attrs.backup_retention_period : 1.0) - 1.0)
+  range: [0, 4]
+  reason: "Backups are free up to the size of the cluster; assumed that a day's changes are 5% of it"
+  reference: https://aws.amazon.com/rds/aurora/pricing/
+- types: [aws_backup_vault]
+  usage_key: backup_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB of backups"
+  reference: https://aws.amazon.com/backup/pricing/
+- types: [aws_fsx_backup]
+  usage_key: backup_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB of backups"
+  reference: https://aws.amazon.com/fsx/pricing/
+- types: [aws_db_instance_automated_backups_replication]
+  usage_key: backup_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 20 GB of backups"
+  reference: https://aws.amazon.com/rds/pricing/
+- types: [aws_elasticache_cluster, aws_elasticache_replication_group]
+  usage_key: backup_stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 5 GB of snapshots beyond the free one"
+  reference: https://aws.amazon.com/elasticache/pricing/
+- types: [aws_amplify_app]
+  usage_key: build_minutes_per_month
+  value: "300"
+  range: [0, 10]
+  reason: "Assumed: 300 build minutes a month, about ten builds a week of seven minutes"
+  reference: https://aws.amazon.com/amplify/pricing/
+- types: [aws_codebuild_project]
+  usage_key: build_minutes_per_month
+  value: "300"
+  range: [0, 10]
+  reason: "Assumed: 300 build minutes a month, about ten builds a week of seven minutes"
+  reference: https://aws.amazon.com/codebuild/pricing/
+- types: [aws_codepipeline]
+  usage_key: build_minutes_per_month
+  value: "300"
+  range: [0, 10]
+  reason: "Assumed: 300 build minutes a month, about ten builds a week of seven minutes"
+  reference: https://aws.amazon.com/codepipeline/pricing/
+- types: [aws_redshiftserverless_workgroup]
+  usage_key: busy_hours_per_month
+  value: "40"
+  range: [0, 10]
+  reason: "Assumed: queries run for 40 hours a month, two each working day"
+  reference: https://aws.amazon.com/redshift/pricing/
+- types: [aws_cloudfront_distribution, aws_cloudfront_multitenant_distribution]
+  usage_key: bytes_out_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- types: [aws_lb, aws_elb]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/elasticloadbalancing/pricing/
+- types: [aws_vpc_endpoint]
+  usage_key: bytes_processed_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed: 1 GB a month of calls to the service"
+  reference: https://aws.amazon.com/privatelink/pricing/
+- types: [aws_ec2_transit_gateway_connect, aws_ec2_transit_gateway_vpc_attachment]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/transit-gateway/pricing/
+- types: [aws_networkfirewall_firewall]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/network-firewall/pricing/
+- types:
+    - aws_networkmanager_connect_attachment
+    - aws_networkmanager_dx_gateway_attachment
+    - aws_networkmanager_site_to_site_vpn_attachment
+    - aws_networkmanager_vpc_attachment
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/cloud-wan/pricing/
+- types: [aws_verifiedaccess_endpoint]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/verified-access/pricing/
+- types: [aws_vpclattice_service]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/vpc/lattice/pricing/
+- types: [aws_appflow_flow]
+  usage_key: bytes_processed_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 1 GB a month"
+  reference: https://aws.amazon.com/appflow/pricing/
+- types: [aws_datasync_task]
+  usage_key: bytes_processed_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB copied in the month"
+  reference: https://aws.amazon.com/datasync/pricing/
+- types: [aws_rds_export_task]
+  usage_key: bytes_processed_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB copied in the month"
+  reference: https://aws.amazon.com/rds/pricing/
+- types: [aws_kinesisanalyticsv2_application]
+  usage_key: capacity_unit_hours_per_month
+  value: "month_hours * 2.0"
+  range: [0.5, 4]
+  reason: "One processing unit for the application and one for its management, all month"
+  reference: https://aws.amazon.com/managed-service-apache-flink/pricing/
+- types: [aws_apigatewayv2_api]
+  usage_key: connection_minutes_per_month
+  value: "100000"
+  range: [0, 20]
+  reason: "Assumed, light use: two or three clients connected at a time"
+  reference: https://aws.amazon.com/api-gateway/pricing/
+- types: [aws_ec2_client_vpn_endpoint]
+  usage_key: connection_minutes_per_month
+  value: "48000"
+  range: [0, 10]
+  reason: "Assumed: five people connected through the working day"
+  reference: https://aws.amazon.com/vpn/pricing/
+- types: [aws_cloudtrail]
+  usage_key: data_events_per_month
+  value: "100000"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 100,000 object reads and writes or function calls a month"
+  reference: https://aws.amazon.com/cloudtrail/pricing/
+- types: [aws_glue_crawler]
+  usage_key: dpu_hours_per_month
+  value: "10"
+  range: [0.1, 10]
+  reason: "Assumed: a run of ten minutes on two units each day"
+  reference: https://aws.amazon.com/glue/pricing/
+- types: [aws_networkmanager_core_network]
+  usage_key: edge_locations
+  value: "1"
+  range: [1, 4]
+  reason: "Assumed: one edge location"
+  reference: https://aws.amazon.com/cloud-wan/pricing/
+- types: [aws_grafana_workspace]
+  usage_key: editor_users
+  value: "3"
+  range: [0.3, 5]
+  reason: "Assumed: three people who edit"
+  reference: https://aws.amazon.com/grafana/pricing/
+- types: [aws_ses_domain_identity, aws_sesv2_email_identity]
+  usage_key: emails_per_month
+  value: "10000"
+  range: [0, 20]
+  reason: "Assumed, light use: 10,000 emails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types:
+    - aws_config_config_rule
+    - aws_config_organization_custom_policy_rule
+    - aws_config_organization_custom_rule
+    - aws_config_organization_managed_rule
+  usage_key: evaluations_per_month
+  value: "30.0 + stack.resources"
+  range: [0.3, 5]
+  reason: "Assumed: a rule runs once a day and once for each resource of the stack"
+  reference: https://aws.amazon.com/config/pricing/
+- types: [aws_config_conformance_pack, aws_config_organization_conformance_pack]
+  usage_key: evaluations_per_month
+  value: "20.0 * (30.0 + stack.resources)"
+  range: [0.2, 5]
+  reason: "Assumed: a pack has twenty rules that each run once a day and once for each resource of the stack"
+  reference: https://aws.amazon.com/config/pricing/
+- types: [aws_s3_directory_bucket, aws_s3tables_table_bucket]
+  usage_key: get_requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 objects read a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_inspector2_enabler]
+  usage_key: images_per_month
+  value: "stack.types['aws_ecr_repository'] * 10.0"
+  range: [0.1, 10]
+  reason: "Assumed: ten images a month pushed to each registry of the stack"
+  reference: https://aws.amazon.com/inspector/pricing/
+- types: [aws_lambda_function]
+  usage_key: invocations_per_month
+  value: "10000"
+  range: [0.1, 10]
+  reason: "Assumed, light use: 10,000 calls a month, about one every four minutes"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_cloudfront_function]
+  usage_key: invocations_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls a month"
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- types: [aws_cloudwatch_event_api_destination]
+  usage_key: invocations_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_sagemaker_endpoint_configuration]
+  usage_key: invocations_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls a month"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sfn_state_machine]
+  usage_key: invocations_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls a month"
+  reference: https://aws.amazon.com/step-functions/pricing/
+- types: [aws_appflow_flow]
+  usage_key: invocations_per_month
+  value: "30"
+  range: [0.1, 24]
+  reason: "Assumed: it runs once a day"
+  reference: https://aws.amazon.com/appflow/pricing/
+- types: [aws_glue_job]
+  usage_key: invocations_per_month
+  value: "30"
+  range: [0.1, 24]
+  reason: "Assumed: it runs once a day"
+  reference: https://aws.amazon.com/glue/pricing/
+- types: [aws_docdb_cluster]
+  usage_key: io_requests_per_month
+  value: "10000000"
+  range: [0, 20]
+  reason: "Assumed, light use: ten million reads and writes a month, four a second"
+  reference: https://aws.amazon.com/documentdb/pricing/
+- types: [aws_neptune_cluster]
+  usage_key: io_requests_per_month
+  value: "10000000"
+  range: [0, 20]
+  reason: "Assumed, light use: ten million reads and writes a month, four a second"
+  reference: https://aws.amazon.com/neptune/pricing/
+- types: [aws_rds_cluster]
+  usage_key: io_requests_per_month
+  value: "10000000"
+  range: [0, 20]
+  reason: "Assumed, light use: ten million reads and writes a month, four a second"
+  reference: https://aws.amazon.com/rds/aurora/pricing/
+- types: [aws_ebs_volume, aws_ebs_volume_copy]
+  usage_key: io_requests_per_month
+  value: "10000000"
+  range: [0, 20]
+  reason: "Assumed, light use: ten million reads and writes a month, four a second"
+  reference: https://aws.amazon.com/ebs/pricing/
+- types: [aws_ecs_task_definition, aws_api_gateway_stage]
+  usage_key: log_bytes_ingested_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed: 1 GB of logs a month"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_cloudwatch_log_data_protection_policy, aws_cloudwatch_log_delivery]
+  usage_key: log_ingested_bytes_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed: 1 GB of logs a month"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_batch_compute_environment]
+  usage_key: memory_gb_hours_per_month
+  value: "200"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with 2 GB"
+  reference: https://aws.amazon.com/batch/pricing/
+- types: [aws_bedrockagentcore_agent_runtime]
+  usage_key: memory_gb_hours_per_month
+  value: "200"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with 2 GB"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_emrserverless_application]
+  usage_key: memory_gb_hours_per_month
+  value: "200"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with 2 GB"
+  reference: https://aws.amazon.com/emr/pricing/
+- types: [aws_eks_fargate_profile]
+  usage_key: memory_gb_hours_per_month
+  value: "month_hours * 2.0"
+  range: [0.25, 10]
+  reason: "Assumed: two pods of 1 GB all month"
+  reference: https://aws.amazon.com/fargate/pricing/
+- types: [aws_sfn_state_machine]
+  usage_key: memory_gib
+  value: "0.0625"
+  range: [1, 2]
+  reason: "An express run is billed in steps of 64 MB; a small one uses the first"
+  reference: https://aws.amazon.com/step-functions/pricing/
+- types: [aws_timestreamwrite_table]
+  usage_key: memory_stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 1 GB in memory"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_apigatewayv2_api]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/api-gateway/pricing/
+- types: [aws_cloudwatch_event_bus, aws_pipes_pipe]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_iot_topic_rule]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/iot-core/pricing/
+- types: [aws_kinesis_firehose_delivery_stream]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/firehose/pricing/
+- types: [aws_kinesis_stream]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_rum_app_monitor]
+  usage_key: messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_prometheus_scraper, aws_prometheus_workspace]
+  usage_key: metric_samples_per_month
+  value: "1000.0 * month_hours * 120.0"
+  range: [0.1, 20]
+  reason: "Assumed: a thousand series read every 30 seconds"
+  reference: https://aws.amazon.com/prometheus/pricing/
+- types: [aws_cloudwatch_metric_stream]
+  usage_key: metric_updates_per_month
+  value: "stack.resources * 5.0 * month_hours * 60.0"
+  range: [0.1, 5]
+  reason: "Assumed: five metrics for each resource of the stack, once a minute"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_accessanalyzer_analyzer]
+  usage_key: monitored_identities
+  value: "stack.types['aws_iam_role'] + stack.types['aws_iam_user']"
+  range: [1, 10]
+  reason: "The roles and users of the stack; the rest of the account counts too"
+  reference: https://aws.amazon.com/iam/access-analyzer/pricing/
+- types:
+    - aws_s3_bucket_analytics_configuration
+    - aws_s3_bucket_intelligent_tiering_configuration
+    - aws_s3_bucket_inventory
+  usage_key: monitored_objects
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed: 100,000 objects in the bucket"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_accessanalyzer_analyzer]
+  usage_key: monitored_resources
+  value: >-
+    stack.types['aws_s3_bucket'] + stack.types['aws_dynamodb_table'] +
+    stack.types['aws_db_snapshot'] + stack.types['aws_rds_cluster_snapshot']
+  range: [1, 10]
+  reason: "The buckets, tables and snapshots of the stack; the rest of the account counts too"
+  reference: https://aws.amazon.com/iam/access-analyzer/pricing/
+- types: [aws_cognito_user_pool]
+  usage_key: monthly_active_users
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 people sign in during the month"
+  reference: https://aws.amazon.com/cognito/pricing/
+- types: [aws_codecommit_repository]
+  usage_key: monthly_active_users
+  value: "5"
+  range: [0.2, 10]
+  reason: "Assumed: five people use the repository"
+  reference: https://aws.amazon.com/codecommit/pricing/
+- types: [aws_lb]
+  usage_key: new_connections_per_s
+  value: "0.5"
+  range: [0, 20]
+  reason: "Assumed, light use: one new connection every two seconds"
+  reference: https://aws.amazon.com/elasticloadbalancing/pricing/
+- types: [aws_s3_bucket_metadata_configuration]
+  usage_key: object_updates_per_month
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 objects written or deleted a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_msk_serverless_cluster]
+  usage_key: partitions
+  value: "10"
+  range: [0.3, 10]
+  reason: "Assumed: ten partitions"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_dsql_cluster]
+  usage_key: processing_units_per_month
+  value: "100000"
+  range: [0, 20]
+  reason: "Assumed, light use: 100,000 processing units a month"
+  reference: https://aws.amazon.com/rds/aurora/dsql/pricing/
+- types: [aws_elasticache_serverless_cache]
+  usage_key: processing_units_per_month
+  value: "10000000"
+  range: [0, 20]
+  reason: "Assumed, light use: ten million simple commands a month, four a second"
+  reference: https://aws.amazon.com/elasticache/pricing/
+- types: [aws_sns_topic]
+  usage_key: publishes_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/sns/pricing/
+- types: [aws_s3_directory_bucket, aws_s3tables_table_bucket]
+  usage_key: put_requests_per_month
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 objects written a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_route53_record, aws_route53_resolver_endpoint, aws_route53_resolver_firewall_rule_group_association]
+  usage_key: queries_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 lookups a month"
+  reference: https://aws.amazon.com/route53/pricing/
+- types: [aws_efs_file_system]
+  usage_key: read_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB read a month"
+  reference: https://aws.amazon.com/efs/pricing/
+- types: [aws_s3files_file_system]
+  usage_key: read_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB read a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_dynamodb_table]
+  usage_key: read_request_units_per_month
+  value: "1000000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads a month"
+  reference: https://aws.amazon.com/dynamodb/pricing/provisioned/
+- types: [aws_keyspaces_table]
+  usage_key: read_request_units_per_month
+  value: "1000000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads a month"
+  reference: https://aws.amazon.com/keyspaces/pricing/
+- types: [aws_appsync_api]
+  usage_key: realtime_messages_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 messages a month"
+  reference: https://aws.amazon.com/appsync/pricing/
+- types: [aws_kinesis_firehose_delivery_stream]
+  usage_key: received_bytes_per_month
+  value: "usage.messages_per_month * 1024.0"
+  range: [0.2, 5]
+  reason: "Assumed: a message holds 1 KB"
+  reference: https://aws.amazon.com/firehose/pricing/
+- types: [aws_kinesis_stream]
+  usage_key: received_bytes_per_month
+  value: "usage.messages_per_month * 1024.0"
+  range: [0.2, 5]
+  reason: "Assumed: a message holds 1 KB"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_sns_topic]
+  usage_key: received_bytes_per_month
+  value: "usage.publishes_per_month * 1024.0"
+  range: [0.2, 5]
+  reason: "Assumed: a message holds 1 KB"
+  reference: https://aws.amazon.com/sns/pricing/
+- types: [aws_cloudwatch_event_archive]
+  usage_key: received_bytes_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 1 GB a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_timestreamwrite_table]
+  usage_key: received_bytes_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 1 GB a month"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_cloudtrail_event_data_store]
+  usage_key: received_bytes_per_month
+  value: "stack.resources * 5000.0 * 1500.0"
+  range: [0.2, 10]
+  reason: "Assumed: 5,000 API calls a month for each resource of the stack, each event of 1.5 KB"
+  reference: https://aws.amazon.com/cloudtrail/pricing/
+- types: [aws_detective_graph]
+  usage_key: received_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/detective/pricing/
+- types: [aws_securitylake_data_lake]
+  usage_key: received_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/security-lake/pricing/
+- types: [aws_kinesis_video_stream]
+  usage_key: received_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/kinesis/video-streams/pricing/
+- types: [aws_msk_cluster, aws_msk_serverless_cluster]
+  usage_key: received_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_transfer_server]
+  usage_key: received_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/aws-transfer-family/pricing/
+- types: [aws_s3_bucket_replication_configuration]
+  usage_key: replicated_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB copied a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3_bucket_replication_configuration]
+  usage_key: replicated_requests_per_month
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 objects copied a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_api_gateway_rest_api, aws_apigatewayv2_api]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/api-gateway/pricing/
+- types: [aws_appsync_graphql_api]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/appsync/pricing/
+- types: [aws_cloudfront_distribution, aws_cloudfront_multitenant_distribution]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/cloudfront/pricing/
+- types: [aws_codeartifact_repository]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/codeartifact/pricing/
+- types: [aws_paymentcryptography_key]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/payment-cryptography/pricing/
+- types: [aws_s3vectors_vector_bucket]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_schemas_discoverer]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_sqs_queue]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/sqs/pricing/
+- types: [aws_transfer_connector]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/aws-transfer-family/pricing/
+- types: [aws_verifiedpermissions_policy_store]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/verified-permissions/pricing/
+- types: [aws_waf_web_acl, aws_wafregional_web_acl, aws_wafv2_web_acl]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/waf/pricing/
+- types: [aws_kms_external_key, aws_kms_replica_external_key, aws_kms_replica_key]
+  usage_key: requests_per_month
+  value: "10000"
+  range: [0, 50]
+  reason: "Assumed, light use: 10,000 requests a month"
+  reference: https://aws.amazon.com/kms/pricing/
+- types: [aws_kinesis_stream]
+  usage_key: retained_bytes
+  value: "usage.received_bytes_per_month / month_hours * (attrs.retention_period - 24.0)"
+  range: [1, 1]
+  reason: "What comes in during the hours it is kept beyond the first day"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_lb]
+  usage_key: rule_evaluations_per_s
+  value: "0.0"
+  range: [1, 1]
+  reason: "Light use stays within the ten rules a request that are not billed"
+  reference: https://aws.amazon.com/elasticloadbalancing/pricing/
+- types: [aws_batch_compute_environment]
+  usage_key: running_hours_per_month
+  value: "100"
+  range: [0, 7]
+  reason: "Assumed: jobs run 100 hours a month"
+  reference: https://aws.amazon.com/batch/pricing/
+- types: [aws_athena_workgroup]
+  usage_key: scanned_bytes_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: queries read 100 GB a month"
+  reference: https://aws.amazon.com/athena/pricing/
+- types: [aws_inspector2_enabler]
+  usage_key: scanned_functions
+  value: "stack.types['aws_lambda_function']"
+  range: [1, 1.5]
+  reason: "The functions of the stack; other functions of the account count too"
+  reference: https://aws.amazon.com/inspector/pricing/
+- types: [aws_inspector2_enabler]
+  usage_key: scanned_instances
+  value: >-
+    stack.types['aws_instance'] + stack.types['aws_autoscaling_group'] * 2.0 +
+    stack.types['aws_eks_node_group'] * 2.0
+  range: [1, 2]
+  reason: "The instances of the stack, two for each group of them; other instances of the account count too"
+  reference: https://aws.amazon.com/inspector/pricing/
+- types: [aws_securityhub_account]
+  usage_key: security_checks_per_month
+  value: "(100.0 + stack.resources * 4.0) * 30.0"
+  range: [0.3, 4]
+  reason: "Assumed: a hundred checks of the account and four of each resource of the stack, once a day"
+  reference: https://aws.amazon.com/security-hub/pricing/
+- types: [aws_amplify_app]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/amplify/pricing/
+- types: [aws_transfer_connector, aws_transfer_server]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/aws-transfer-family/pricing/
+- types: [aws_kinesis_stream_consumer]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_msk_serverless_cluster]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 10 GB a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_kinesis_stream_consumer]
+  usage_key: shards
+  value: "1"
+  range: [1, 10]
+  reason: "Assumed: a stream of one shard"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_db_cluster_snapshot, aws_db_snapshot, aws_db_snapshot_copy]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: a snapshot of 20 GB"
+  reference: https://aws.amazon.com/rds/pricing/
+- types: [aws_docdb_cluster_snapshot]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: a snapshot of 20 GB"
+  reference: https://aws.amazon.com/documentdb/pricing/
+- types: [aws_ebs_snapshot_copy]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: a snapshot of 20 GB"
+  reference: https://aws.amazon.com/ebs/pricing/
+- types: [aws_memorydb_snapshot]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: a snapshot of 20 GB"
+  reference: https://aws.amazon.com/memorydb/pricing/
+- types: [aws_neptune_cluster_snapshot]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: a snapshot of 20 GB"
+  reference: https://aws.amazon.com/neptune/pricing/
+- types: [aws_backup_plan]
+  usage_key: snapshot_stored_bytes
+  value: "stack.types['aws_backup_vault'] > 0 ? 0.0 : 107374182400.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB of backups, counted at the vault when the stack has one"
+  reference: https://aws.amazon.com/ebs/pricing/
+- types: [aws_dlm_lifecycle_policy]
+  usage_key: snapshot_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB of snapshots"
+  reference: https://aws.amazon.com/ebs/pricing/
+- types: [aws_sfn_state_machine]
+  usage_key: state_transitions_per_month
+  value: "50000"
+  range: [0, 20]
+  reason: "Assumed, light use: 10,000 runs a month of five steps"
+  reference: https://aws.amazon.com/step-functions/pricing/
+- types: [aws_amplify_app]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/amplify/pricing/
+- types: [aws_dynamodb_table]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/dynamodb/pricing/provisioned/
+- types: [aws_dynamodb_table_replica]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+- types: [aws_dsql_cluster]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/rds/aurora/dsql/pricing/
+- types: [aws_keyspaces_table]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/keyspaces/pricing/
+- types: [aws_cloudwatch_event_archive]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_elasticache_serverless_cache]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/elasticache/pricing/
+- types: [aws_prometheus_workspace]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/prometheus/pricing/
+- types: [aws_s3vectors_vector_bucket]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 50]
+  reason: "Assumed, light use: 1 GB stored"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_codeartifact_repository]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: 5 GB, some ten versions"
+  reference: https://aws.amazon.com/codeartifact/pricing/
+- types: [aws_ecr_repository, aws_ecrpublic_repository]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: 5 GB, some ten versions"
+  reference: https://aws.amazon.com/ecr/pricing/
+- types: [aws_docdb_cluster, aws_docdbelastic_cluster]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 50]
+  reason: "Assumed, light use: 10 GB of data, the smallest size a cluster is billed for"
+  reference: https://aws.amazon.com/documentdb/pricing/
+- types: [aws_neptune_cluster]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 50]
+  reason: "Assumed, light use: 10 GB of data, the smallest size a cluster is billed for"
+  reference: https://aws.amazon.com/neptune/pricing/
+- types: [aws_rds_cluster]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 50]
+  reason: "Assumed, light use: 10 GB of data, the smallest size a cluster is billed for"
+  reference: https://aws.amazon.com/rds/aurora/pricing/
+- types: [aws_efs_file_system, aws_efs_replication_configuration]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/efs/pricing/
+- types: [aws_kinesis_video_stream]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/kinesis/video-streams/pricing/
+- types: [aws_mq_broker]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/amazon-mq/pricing/
+- types: [aws_msk_cluster, aws_msk_serverless_cluster]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_opensearchserverless_collection]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/opensearch-service/pricing/
+- types: [aws_s3_directory_bucket, aws_s3files_file_system, aws_s3tables_table_bucket]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_timestreamwrite_table]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed, light use: 10 GB stored"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_redshift_cluster, aws_redshiftserverless_namespace]
+  usage_key: stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB stored"
+  reference: https://aws.amazon.com/redshift/pricing/
+- types: [aws_storagegateway_gateway]
+  usage_key: stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 10]
+  reason: "Assumed: 100 GB stored"
+  reference: https://aws.amazon.com/storagegateway/pricing/
+- types: [aws_ecs_service]
+  usage_key: task_memory_gib
+  value: "1"
+  range: [0.5, 16]
+  reason: "The task definition is not in the code; assumed 1 GB for each task"
+  reference: https://aws.amazon.com/fargate/pricing/
+- types: [aws_ecs_service]
+  usage_key: task_vcpu
+  value: "0.5"
+  range: [0.5, 8]
+  reason: "The task definition is not in the code; assumed half a vCPU for each task"
+  reference: https://aws.amazon.com/fargate/pricing/
+- types: [aws_msk_cluster]
+  usage_key: tiered_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0, 10]
+  reason: "Assumed: 100 GB in low-cost storage"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_batch_compute_environment]
+  usage_key: vcpu_hours_per_month
+  value: "100"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with one vCPU"
+  reference: https://aws.amazon.com/batch/pricing/
+- types: [aws_bedrockagentcore_agent_runtime]
+  usage_key: vcpu_hours_per_month
+  value: "100"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with one vCPU"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_emrserverless_application]
+  usage_key: vcpu_hours_per_month
+  value: "100"
+  range: [0, 10]
+  reason: "Assumed: 100 hours a month with one vCPU"
+  reference: https://aws.amazon.com/emr/pricing/
+- types: [aws_eks_fargate_profile]
+  usage_key: vcpu_hours_per_month
+  value: "month_hours * 0.5"
+  range: [0.5, 10]
+  reason: "Assumed: two pods of a quarter vCPU all month"
+  reference: https://aws.amazon.com/fargate/pricing/
+- types: [aws_grafana_workspace]
+  usage_key: viewer_users
+  value: "5"
+  range: [0, 5]
+  reason: "Assumed: five people who look"
+  reference: https://aws.amazon.com/grafana/pricing/
+- types: [aws_elasticsearch_domain, aws_opensearch_domain]
+  usage_key: warm_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0, 10]
+  reason: "Assumed: 100 GB in warm storage"
+  reference: https://aws.amazon.com/blogs/big-data/lower-your-amazon-opensearch-service-storage-cost-with-gp3-amazon-ebs-volumes/
+- types: [aws_efs_file_system]
+  usage_key: write_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 5 GB written a month"
+  reference: https://aws.amazon.com/efs/pricing/
+- types: [aws_memorydb_cluster]
+  usage_key: write_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 5 GB written a month"
+  reference: https://aws.amazon.com/memorydb/pricing/
+- types: [aws_s3files_file_system, aws_s3vectors_vector_bucket]
+  usage_key: write_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 5 GB written a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_storagegateway_gateway]
+  usage_key: write_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 5 GB written a month"
+  reference: https://aws.amazon.com/storagegateway/pricing/
+- types: [aws_dynamodb_table]
+  usage_key: write_request_units_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month"
+  reference: https://aws.amazon.com/dynamodb/pricing/provisioned/
+- types: [aws_keyspaces_table]
+  usage_key: write_request_units_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month"
+  reference: https://aws.amazon.com/keyspaces/pricing/
+- types: [aws_dynamodb_table_replica]
+  usage_key: write_requests_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+
+# --- Types added in December 2026 ---
+
+- types: [aws_agentregistry_registry]
+  usage_key: stored_records
+  value: "20"
+  range: [0.1, 50]
+  reason: "Assumed, light use: twenty agents and tools listed"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_agentregistry_registry]
+  usage_key: search_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 searches a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_agentregistry_registry]
+  usage_key: read_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 reads a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_appfabric_app_bundle, aws_workspacesweb_portal]
+  usage_key: active_users
+  value: "25"
+  range: [0.04, 40]
+  reason: "Assumed: a team of 25 people uses it each month"
+  reference: https://aws.amazon.com/appfabric/pricing/
+- types: [aws_appstream_fleet]
+  usage_key: active_users
+  value: "25"
+  range: [0.04, 40]
+  reason: "Assumed: a team of 25 people uses the fleet each month"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_appstream_fleet]
+  usage_key: streaming_hours_per_month
+  value: "25.0 * 80.0"
+  range: [0.05, 10]
+  reason: "Assumed: 25 people stream for 80 hours each month, half of their working time"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_appstream_image_builder]
+  usage_key: running_hours_per_month
+  value: "16"
+  range: [0.1, 10]
+  reason: "Assumed: two working days a month to build and test images; it is stopped the rest of the time"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_auditmanager_assessment]
+  usage_key: evaluations_per_month
+  value: "stack.resources * 300.0"
+  range: [0.1, 20]
+  reason: "Assumed: ten pieces of evidence a day for each resource of the stack"
+  reference: https://aws.amazon.com/audit-manager/pricing/
+- types: [aws_bedrock_custom_model]
+  usage_key: trained_tokens_per_month
+  value: "1000000"
+  range: [0, 100]
+  reason: "Assumed, light use: one training run a month over a million tokens"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_guardrail]
+  usage_key: text_units_per_month
+  value: "has(stack.requests_per_month) ? stack.requests_per_month * 0.01 * 4.0 : 40000.0"
+  range: [0, 100]
+  reason: "Assumed: one in a hundred requests of the load, or 10,000 requests a month without a load, asks a model; its question and answer are four text units"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_guardrail]
+  usage_key: images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only text is checked, as no resource says that images are sent; give the number when they are"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_model_invocation_job]
+  usage_key: input_tokens_per_month
+  value: "100000000"
+  range: [0.001, 100]
+  reason: "Assumed, light use: 100,000 records of a thousand tokens a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_model_invocation_job]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.2"
+  range: [0.1, 5]
+  reason: "Assumed: an answer has a fifth of the tokens of its question"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_flow]
+  usage_key: state_transitions_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 runs a month through five nodes"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: agentic_requests_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: questions use the plain search; agentic retrieval is chosen in each request, which no resource shows"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 10 GB of documents"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 questions a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: input_tokens_per_month
+  value: "10000000.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: ten million tokens a month, for new documents and questions"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types:
+    - aws_bedrockagentcore_browser
+    - aws_bedrockagentcore_code_interpreter
+    - aws_bedrockagentcore_harness
+  usage_key: vcpu_hours_per_month
+  value: "10000.0 / 60.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 10,000 sessions a month that use one vCPU for a minute each"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types:
+    - aws_bedrockagentcore_browser
+    - aws_bedrockagentcore_code_interpreter
+    - aws_bedrockagentcore_harness
+  usage_key: memory_gb_hours_per_month
+  when: "has(usage.vcpu_hours_per_month)"
+  value: "usage.vcpu_hours_per_month * 2.0"
+  range: [0.5, 4]
+  reason: "Assumed: 2 GB of memory for each vCPU in use"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway, aws_bedrockagentcore_policy_engine]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 tool calls a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: search_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 tool searches a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: indexed_tools
+  value: "20"
+  range: [0.1, 20]
+  reason: "Assumed: twenty tools behind the gateway"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: bytes_to_vpc_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: the targets are not in a private network, or little is sent to them; give the amount when a target is"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: events_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: 5,000 conversations a month of ten messages"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: avg_event_bytes
+  value: "2000"
+  range: [0.1, 30]
+  reason: "Assumed: a message of about 2 KB; one is billed as 12 KB at least"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: events_read_per_month
+  when: "has(usage.events_per_month)"
+  value: "usage.events_per_month"
+  range: [0, 10]
+  reason: "Assumed: each event is read once"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: records_retrieved_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 searches of the long-term memory a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory_strategy]
+  usage_key: stored_records
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 memories kept"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_online_evaluation_config]
+  usage_key: input_tokens_per_month
+  value: "5000000"
+  range: [0, 100]
+  reason: "Assumed, light use: a thousand sessions a month judged, of 5,000 tokens each"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_online_evaluation_config]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.1"
+  range: [0.1, 5]
+  reason: "Assumed: a judgement has a tenth of the tokens it reads"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: audio_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: video_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_connect_instance]
+  usage_key: voice_minutes_per_month
+  value: "2000.0 * 5.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 2,000 calls a month of five minutes"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: outbound_call_minutes_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 minutes of calls out a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: messages_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 chats a month of ten messages"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: emails_per_month
+  value: "500"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 mails a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: tasks_per_month
+  value: "500"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 tasks a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_phone_number]
+  usage_key: voice_minutes_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 calls a month of five minutes to this number"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_ivs_channel]
+  usage_key: streaming_hours_per_month
+  value: "60"
+  range: [0, 12]
+  reason: "Assumed, light use: two hours a day on air"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: sd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 20.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, a fifth of them in SD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: hd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 40.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, two fifths of them in HD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: full_hd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 40.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, two fifths of them in full HD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivschat_room]
+  usage_key: messages_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 messages a month"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivschat_room]
+  usage_key: messages_delivered_per_month
+  when: "has(usage.messages_per_month)"
+  value: "usage.messages_per_month * 100.0"
+  range: [0.01, 100]
+  reason: "Assumed: a hundred people in the room get each message"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_kendra_data_source]
+  usage_key: running_hours_per_month
+  value: "30"
+  range: [0.1, 24]
+  reason: "Assumed: a sync of an hour each day"
+  reference: https://aws.amazon.com/kendra/pricing/
+- types: [aws_kendra_data_source]
+  usage_key: documents_scanned_per_month
+  value: "10000.0 * 30.0"
+  range: [0.01, 30]
+  reason: "Assumed: 10,000 documents looked at in each daily sync"
+  reference: https://aws.amazon.com/kendra/pricing/
+- types: [aws_lexv2models_bot]
+  usage_key: text_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 text messages a month"
+  reference: https://aws.amazon.com/lex/pricing/
+- types: [aws_lexv2models_bot]
+  usage_key: speech_requests_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: the bot is written to, not spoken to; give the number when it takes calls"
+  reference: https://aws.amazon.com/lex/pricing/
+- types: [aws_lightsail_bucket]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB stored, which the bundle includes"
+  reference: https://aws.amazon.com/lightsail/pricing/
+- types: [aws_lightsail_bucket, aws_lightsail_distribution]
+  usage_key: bytes_out_per_month
+  value: "25.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 25 GB sent out a month, which the bundle includes"
+  reference: https://aws.amazon.com/lightsail/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: stored_geofences
+  value: "1000"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 1,000 geofences"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: positions_evaluated_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 positions checked a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: write_requests_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 geofences written a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_map]
+  usage_key: tiles_per_month
+  value: "500000"
+  range: [0, 100]
+  reason: "Assumed, light use: 50,000 map views a month of ten tiles"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_place_index, aws_location_route_calculator]
+  usage_key: requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 requests a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_place_index]
+  usage_key: suggestions_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: five suggestions while someone types for each of 10,000 searches a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_tracker]
+  usage_key: positions_written_per_month
+  value: "100.0 * 8.0 * 60.0 * 22.0"
+  range: [0.01, 100]
+  reason: "Assumed: a hundred devices send their position each minute of a working day"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_tracker]
+  usage_key: read_requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 reads a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_macie2_classification_job]
+  usage_key: scanned_bytes_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB of objects read a month"
+  reference: https://aws.amazon.com/macie/pricing/
+- types: [aws_msk_channel, aws_msk_replicator]
+  usage_key: bytes_processed_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB of messages a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_neptunegraph_graph]
+  usage_key: snapshot_stored_bytes
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: no snapshot is kept, as none is made unless someone asks for it"
+  reference: https://aws.amazon.com/neptune/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: pages_per_month
+  when: "!has(attrs.custom_output_configuration)"
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 pages of documents a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: pages_per_month
+  when: "has(attrs.custom_output_configuration)"
+  value: "0"
+  range: [0, 1]
+  reason: "The project has blueprints, so its pages are billed as pages read with a blueprint"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_pages_per_month
+  when: "has(attrs.custom_output_configuration)"
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 pages of documents a month, read with the project's blueprints"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_pages_per_month
+  when: "!has(attrs.custom_output_configuration)"
+  value: "0"
+  range: [0, 1]
+  reason: "The project has no blueprints"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_audio_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_video_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_dynamodb_global_secondary_index]
+  usage_key: read_request_units_per_month
+  value: "1000000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads a month"
+  reference: https://aws.amazon.com/dynamodb/pricing/on-demand/
+- types: [aws_dynamodb_global_secondary_index]
+  usage_key: write_request_units_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month, as assumed for the table"
+  reference: https://aws.amazon.com/dynamodb/pricing/on-demand/
+- types: [aws_dynamodb_global_secondary_index]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB kept in the index"
+  reference: https://aws.amazon.com/dynamodb/pricing/on-demand/
+- types: [aws_dynamodb_kinesis_streaming_destination]
+  usage_key: change_units_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month, as assumed for the table"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+- types: [aws_dynamodb_table_export]
+  usage_key: exported_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: an export of 5 GB"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+- types:
+    - aws_redshift_cluster_snapshot
+    - aws_redshiftserverless_snapshot
+    - aws_redshift_snapshot_copy
+  usage_key: snapshot_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB kept"
+  reference: https://aws.amazon.com/redshift/pricing/
+- types: [aws_redshift_snapshot_copy]
+  usage_key: copied_bytes_per_month
+  value: "50.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 50 GB of changes copied a month"
+  reference: https://aws.amazon.com/redshift/pricing/
+- types: [aws_memorydb_multi_region_cluster]
+  usage_key: replicated_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed, light use: 5 GB written a month"
+  reference: https://aws.amazon.com/memorydb/pricing/
+- types: [aws_rds_cluster_snapshot_copy]
+  usage_key: snapshot_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.05, 100]
+  reason: "Assumed, light use: 20 GB kept"
+  reference: https://aws.amazon.com/rds/aurora/pricing/
+- types: [aws_ami_copy, aws_ami_from_instance, aws_ebs_snapshot_import]
+  usage_key: snapshot_stored_bytes
+  value: "8.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: 8 GB kept, the size of a small system disk"
+  reference: https://aws.amazon.com/ebs/pricing/
+- types: [aws_cloudformation_type]
+  usage_key: handler_operations_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 operations a month"
+  reference: https://aws.amazon.com/cloudformation/pricing/
+- types: [aws_codeguruprofiler_profiling_group]
+  usage_key: sampling_hours_per_month
+  value: "month_hours"
+  range: [0.1, 20]
+  reason: "Assumed: one machine or task is profiled all month"
+  reference: https://aws.amazon.com/codeguru/pricing/
+- types: [aws_codegurureviewer_repository_association]
+  usage_key: lines_of_code
+  value: "50000"
+  range: [0.02, 20]
+  reason: "Assumed: a repository of up to 100,000 lines"
+  reference: https://aws.amazon.com/codeguru/pricing/
+- types: [aws_fis_experiment_template]
+  usage_key: action_minutes_per_month
+  value: "20"
+  range: [0, 20]
+  reason: "Assumed: one experiment a month of two actions for ten minutes each"
+  reference: https://aws.amazon.com/fis/pricing/
+- types: [aws_fis_experiment_template]
+  usage_key: reports_per_month
+  value: "1"
+  range: [0, 10]
+  reason: "Assumed: one experiment a month"
+  reference: https://aws.amazon.com/fis/pricing/
+- types: [aws_devicefarm_project]
+  usage_key: device_minutes_per_month
+  value: "200"
+  range: [0, 50]
+  reason: "Assumed, light use: 200 device minutes a month"
+  reference: https://aws.amazon.com/device-farm/pricing/
+- types: [aws_devicefarm_test_grid_project]
+  usage_key: browser_minutes_per_month
+  value: "1000"
+  range: [0, 50]
+  reason: "Assumed, light use: 1,000 browser minutes a month"
+  reference: https://aws.amazon.com/device-farm/pricing/
+- types: [aws_sagemaker_training_job, aws_sagemaker_hyper_parameter_tuning_job]
+  usage_key: running_hours_per_month
+  value: "2"
+  range: [0.05, 100]
+  reason: "Assumed: two hours; how long a training job runs depends on its data"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sagemaker_data_quality_job_definition, aws_sagemaker_monitoring_schedule]
+  usage_key: running_hours_per_month
+  value: "30.0 * 24.0 / 6.0"
+  range: [0.01, 6]
+  reason: "Assumed: a run each hour that takes ten minutes"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sagemaker_feature_group]
+  usage_key: write_request_units_per_month
+  value: "200000"
+  range: [0, 50]
+  reason: "Assumed, light use: 200,000 writes a month"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sagemaker_feature_group]
+  usage_key: read_request_units_per_month
+  value: "1000000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads a month"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sagemaker_feature_group]
+  usage_key: stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB in the online store"
+  reference: https://aws.amazon.com/sagemaker/ai/pricing/
+- types: [aws_sagemaker_labeling_job]
+  usage_key: labeled_objects_per_month
+  value: "1000"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 1,000 objects"
+  reference: https://aws.amazon.com/sagemaker/groundtruth/pricing/
+- types: [aws_glue_catalog_table_optimizer]
+  usage_key: dpu_hours_per_month
+  value: "5"
+  range: [0, 50]
+  reason: "Assumed, light use: 5 hours of one unit a month"
+  reference: https://aws.amazon.com/glue/pricing/
+- types: [aws_kinesisanalyticsv2_application_snapshot]
+  usage_key: snapshot_stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB kept"
+  reference: https://aws.amazon.com/managed-service-apache-flink/pricing/
+- types: [aws_datapipeline_pipeline]
+  usage_key: activities
+  value: "2"
+  range: [0.5, 10]
+  reason: "Assumed: two activities that run once a day"
+  reference: https://aws.amazon.com/datapipeline/pricing/
+- types: [aws_cloudsearch_domain]
+  usage_key: batch_uploads_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 batches of documents a month"
+  reference: https://aws.amazon.com/cloudsearch/pricing/
+- types: [aws_datazone_domain]
+  usage_key: api_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 requests a month"
+  reference: https://aws.amazon.com/datazone/pricing/
+- types: [aws_datazone_domain]
+  usage_key: metadata_stored_bytes
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB of metadata"
+  reference: https://aws.amazon.com/datazone/pricing/
+- types: [aws_datazone_domain]
+  usage_key: compute_units_per_month
+  value: "1"
+  range: [0, 50]
+  reason: "Assumed, light use: one unit a month"
+  reference: https://aws.amazon.com/datazone/pricing/
+- types: [aws_dataexchange_data_set]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB stored"
+  reference: https://aws.amazon.com/data-exchange/pricing/
+- types: [aws_guardduty_malware_protection_plan]
+  usage_key: scanned_bytes_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB of new objects a month"
+  reference: https://aws.amazon.com/guardduty/pricing/
+- types: [aws_guardduty_malware_protection_plan]
+  usage_key: objects_scanned_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 5,000 new objects a month"
+  reference: https://aws.amazon.com/guardduty/pricing/
+- types: [aws_s3control_storage_lens_configuration]
+  usage_key: monitored_objects
+  value: "(stack.types['aws_s3_bucket'] > 0.0 ? stack.types['aws_s3_bucket'] : 1.0) * 100000.0"
+  range: [0.01, 1000]
+  reason: "Assumed: 100,000 objects in each bucket of the stack, or in one bucket when it has none"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3control_multi_region_access_point]
+  usage_key: bytes_routed_per_month
+  value: "50.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 50 GB a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3tables_table_replication, aws_s3tables_table_bucket_replication]
+  usage_key: table_updates_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 updates a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_internetmonitor_monitor]
+  usage_key: city_networks
+  value: "100"
+  range: [0, 100]
+  reason: "Assumed: traffic from up to a hundred city-networks, which are free"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_evidently_project]
+  usage_key: events_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 events a month"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_evidently_project]
+  usage_key: analysis_units_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 analysis units a month"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_eventbridgev2_event_bus]
+  usage_key: received_bytes_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB of events a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_eventbridgev2_event_bus]
+  usage_key: delivered_bytes_per_month
+  when: "has(usage.received_bytes_per_month)"
+  value: "usage.received_bytes_per_month * 2.0"
+  range: [0, 10]
+  reason: "Assumed: each event goes to two subscribers"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_eventbridgev2_event_bus]
+  usage_key: stored_bytes
+  when: "has(usage.received_bytes_per_month)"
+  value: "usage.received_bytes_per_month"
+  range: [0, 12]
+  reason: "Assumed: events are kept for a month"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_qbusiness_application]
+  usage_key: lite_users
+  value: "20"
+  range: [0, 50]
+  reason: "Assumed: a team of 25 people, most with the Lite subscription"
+  reference: https://aws.amazon.com/q/business/pricing/
+- types: [aws_qbusiness_application]
+  usage_key: pro_users
+  value: "5"
+  range: [0, 50]
+  reason: "Assumed: a team of 25 people, five with the Pro subscription"
+  reference: https://aws.amazon.com/q/business/pricing/
+- types: [aws_vpn_concentrator]
+  usage_key: bytes_processed_per_month
+  value: "50.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 50 GB a month"
+  reference: https://aws.amazon.com/vpn/pricing/
+- types: [aws_drs_replication_configuration_template]
+  usage_key: replicating_servers
+  value: "stack.types['aws_instance'] > 0.0 ? stack.types['aws_instance'] : 1.0"
+  range: [0.5, 20]
+  reason: "Assumed: each EC2 instance of the stack, or one server when it has none"
+  reference: https://aws.amazon.com/disaster-recovery/pricing/
+- types: [aws_inspector_assessment_template]
+  usage_key: assessments_per_month
+  value: "stack.types['aws_instance'] * 4.0"
+  range: [0, 8]
+  reason: "Assumed: a run each week on every EC2 instance of the stack"
+  reference: https://aws.amazon.com/inspector/pricing/
+- types: [aws_comprehend_document_classifier, aws_comprehend_entity_recognizer]
+  usage_key: training_hours_per_month
+  value: "1"
+  range: [0.1, 10]
+  reason: "Assumed: one training run of an hour"
+  reference: https://aws.amazon.com/comprehend/pricing/
+- types: [aws_rekognition_collection]
+  usage_key: stored_faces
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 faces"
+  reference: https://aws.amazon.com/rekognition/pricing/
+- types: [aws_rekognition_project]
+  usage_key: training_hours_per_month
+  value: "2"
+  range: [0.2, 20]
+  reason: "Assumed: one training run of two hours a month"
+  reference: https://aws.amazon.com/rekognition/pricing/
+- types: [aws_rekognition_project]
+  usage_key: inference_hours_per_month
+  value: "20"
+  range: [0, 36]
+  reason: "Assumed: the model is started for an hour each working day"
+  reference: https://aws.amazon.com/rekognition/pricing/
+- types: [aws_sesv2_tenant, aws_sesv2_multi_region_endpoint]
+  usage_key: messages_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 mails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_mailmanager_archive]
+  usage_key: archived_bytes_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB of mail a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_mailmanager_archive]
+  usage_key: stored_bytes
+  when: "has(usage.archived_bytes_per_month)"
+  value: "usage.archived_bytes_per_month * 6.0"
+  range: [0.1, 20]
+  reason: "Assumed: mail is kept, six months of it so far"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_backup_logically_air_gapped_vault]
+  usage_key: backup_stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB kept"
+  reference: https://aws.amazon.com/backup/pricing/
+- types: [aws_devopsagent_agent_space]
+  usage_key: agent_hours_per_month
+  value: "2"
+  range: [0, 50]
+  reason: "Assumed: two hours of investigations a month"
+  reference: https://aws.amazon.com/devops-agent/pricing/
+- types: [aws_customerprofiles_domain]
+  usage_key: profiles_used_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 5,000 profiles used a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_devopsguru_resource_collection]
+  usage_key: monitored_resources_group_a
+  value: "stack.types['aws_lambda_function'] + stack.types['aws_s3_bucket']"
+  range: [0.5, 5]
+  reason: "Assumed: the functions and buckets of the stack"
+  reference: https://aws.amazon.com/devops-guru/pricing/
+- types: [aws_devopsguru_resource_collection]
+  usage_key: monitored_resources_group_b
+  value: "stack.types['aws_instance'] + stack.types['aws_db_instance'] + stack.types['aws_dynamodb_table'] + stack.types['aws_lb'] + stack.types['aws_ecs_service'] + stack.types['aws_sqs_queue'] + stack.types['aws_sns_topic'] + stack.types['aws_nat_gateway']"
+  range: [0.5, 5]
+  reason: "Assumed: the machines, databases, load balancers, services, queues, topics and gateways of the stack"
+  reference: https://aws.amazon.com/devops-guru/pricing/
+- types: [aws_swf_domain]
+  usage_key: started_workflows_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 workflows a month"
+  reference: https://aws.amazon.com/swf/pricing/
+- types: [aws_swf_domain]
+  usage_key: actions_per_month
+  when: "has(usage.started_workflows_per_month)"
+  value: "usage.started_workflows_per_month * 10.0"
+  range: [0.1, 20]
+  reason: "Assumed: ten tasks in each workflow"
+  reference: https://aws.amazon.com/swf/pricing/
+- types: [aws_lambdaweb_function]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 requests a month"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_lambdaweb_function]
+  usage_key: vcpu_hours_per_month
+  when: "has(usage.requests_per_month)"
+  value: "usage.requests_per_month * 0.1 / 3600.0"
+  range: [0.1, 20]
+  reason: "Assumed: a tenth of a second of one vCPU for each request"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_lambdamicrovms_microvm]
+  usage_key: vcpu_hours_per_month
+  value: "100"
+  range: [0, 15]
+  reason: "Assumed: active for a hundred hours a month with one vCPU, and suspended otherwise"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_lambdaweb_function, aws_lambdamicrovms_microvm]
+  usage_key: memory_gb_hours_per_month
+  when: "has(usage.vcpu_hours_per_month)"
+  value: "usage.vcpu_hours_per_month * 2.0"
+  range: [0.5, 4]
+  reason: "Assumed: 2 GB of memory for each vCPU in use"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_timestreamquery_scheduled_query]
+  usage_key: capacity_unit_hours_per_month
+  value: "5"
+  range: [0.1, 100]
+  reason: "Assumed: five hours of one compute unit a month"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_chimesdkvoice_sip_media_application]
+  usage_key: voice_minutes_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 calls a month of five minutes"
+  reference: https://aws.amazon.com/chime/chime-sdk/pricing/
+- types: [aws_msk_vpc_connection]
+  usage_key: bytes_processed_per_month
+  value: "20.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 20 GB a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_dynamodb_contributor_insights]
+  usage_key: events_per_month
+  value: "1200000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads and 200,000 writes a month, as assumed for the table"
+  reference: https://aws.amazon.com/dynamodb/pricing/
+- types: [aws_s3_bucket_accelerate_configuration]
+  usage_key: accelerated_bytes_in_per_month
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB uploaded a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_s3_bucket_accelerate_configuration]
+  usage_key: accelerated_bytes_out_per_month
+  value: "1.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB downloaded a month"
+  reference: https://aws.amazon.com/s3/pricing/
+- types: [aws_bedrockagent_agent]
+  usage_key: input_tokens_per_month
+  value: "10000.0 * 3000.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 calls of the model a month that read 3,000 tokens each"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_agent]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.1"
+  range: [0.1, 5]
+  reason: "Assumed: an answer has a tenth of the tokens the model reads"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_appconfig_deployment]
+  usage_key: configuration_requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 requests a month, one about every half minute"
+  reference: https://aws.amazon.com/systems-manager/pricing/
+- types: [aws_appconfig_deployment]
+  usage_key: configurations_received_per_month
+  value: "100"
+  range: [0, 100]
+  reason: "Assumed: ten clients that get ten new configurations a month"
+  reference: https://aws.amazon.com/systems-manager/pricing/
+- types: [aws_media_convert_queue]
+  usage_key: normalized_minutes_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 normalized minutes a month"
+  reference: https://aws.amazon.com/mediaconvert/pricing/
+- types: [aws_media_package_channel]
+  usage_key: received_bytes_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0, 30]
+  reason: "Assumed, light use: 100 GB of video taken in a month, about forty hours at 5 Mbit/s"
+  reference: https://aws.amazon.com/mediapackage/pricing/
+- types: [aws_media_package_channel]
+  usage_key: bytes_out_per_month
+  when: "has(usage.received_bytes_per_month)"
+  value: "usage.received_bytes_per_month * 3.0"
+  range: [0.3, 20]
+  reason: "Assumed: sent on three times, a cache answers the rest"
+  reference: https://aws.amazon.com/mediapackage/pricing/
+- types: [aws_cleanrooms_membership]
+  usage_key: capacity_unit_hours_per_month
+  value: "20"
+  range: [0, 50]
+  reason: "Assumed, light use: 20 hours of one unit a month"
+  reference: https://aws.amazon.com/clean-rooms/pricing/
+- types: [aws_chime_voice_connector]
+  usage_key: outbound_call_minutes_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 calls a month of five minutes"
+  reference: https://aws.amazon.com/chime/chime-sdk/pricing/
+- types: [aws_ses_receipt_rule]
+  usage_key: messages_received_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 mails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_ses_receipt_rule]
+  usage_key: received_bytes_per_month
+  when: "has(usage.messages_received_per_month)"
+  value: "usage.messages_received_per_month * 262144.0"
+  range: [0.1, 20]
+  reason: "Assumed: a mail fits in one part of 256 KB"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_sesv2_account_vdm_attributes]
+  usage_key: messages_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 mails a month"
+  reference: https://aws.amazon.com/ses/pricing/
+- types: [aws_route53_resolver_query_log_config]
+  usage_key: log_ingested_bytes_per_month
+  value: "(stack.types['aws_instance'] + stack.types['aws_ecs_service'] * 2.0 + stack.types['aws_eks_node_group'] * 2.0 + stack.types['aws_autoscaling_group'] * 2.0 + stack.types['aws_lambda_function'] + 1.0) * month_hours * 60.0 * 600.0"
+  range: [0.05, 20]
+  reason: "Assumed: each machine or service of the stack asks for one name a minute, in lines of 600 bytes"
+  reference: https://aws.amazon.com/cloudwatch/pricing/
+- types: [aws_timestreaminfluxdb_db_backup]
+  usage_key: backup_stored_bytes
+  value: "20.0 * 1073741824.0"
+  range: [0.05, 100]
+  reason: "Assumed, light use: 20 GB kept"
+  reference: https://aws.amazon.com/timestream/pricing/
+- types: [aws_lambdamicrovms_image]
+  usage_key: snapshot_stored_bytes
+  value: "2.0 * 1073741824.0"
+  range: [0.2, 10]
+  reason: "Assumed: 2 GB for the image and its memory"
+  reference: https://aws.amazon.com/lambda/pricing/
+- types: [aws_servicecatalog_provisioned_product]
+  usage_key: api_requests_per_month
+  value: "100"
+  range: [0, 100]
+  reason: "Assumed, light use: 100 requests a month, which are free"
+  reference: https://aws.amazon.com/servicecatalog/pricing/
+- types: [aws_cloud9_environment_ec2]
+  usage_key: running_hours_per_month
+  value: "160"
+  range: [0.1, 4.6]
+  reason: "Assumed: open during the working hours of a month; the machine stops when nobody uses it"
+  reference: https://aws.amazon.com/cloud9/pricing/
+- types: [aws_eks_cluster]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.enabled_cluster_log_types) && size(attrs.enabled_cluster_log_types) > 0"
+  value: "double(size(attrs.enabled_cluster_log_types)) * 2.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: 2 GB a month for each kind of control plane log that is switched on; audit logs grow with the cluster"
+  reference: https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html
+- types: [aws_db_instance, aws_rds_cluster, aws_docdb_cluster, aws_neptune_cluster]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.enabled_cloudwatch_logs_exports) && size(attrs.enabled_cloudwatch_logs_exports) > 0"
+  value: "double(size(attrs.enabled_cloudwatch_logs_exports)) * 0.5 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed: 0.5 GB a month for each kind of log the database sends"
+  reference: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Procedural.UploadtoCloudWatch.html
+- types: [aws_docdb_cluster, aws_neptune_cluster]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.backup_retention_period) && attrs.backup_retention_period > 1.0"
+  value: "usage.stored_bytes * (1.0 + 0.05 * (attrs.backup_retention_period - 1.0))"
+  range: [0.5, 4]
+  reason: "Assumed: a full copy and changes of 5% a day for the days past the first, which is free"
+  reference: https://docs.aws.amazon.com/documentdb/latest/developerguide/backup_restore.html
+- types: [aws_fsx_lustre_file_system, aws_fsx_windows_file_system, aws_fsx_openzfs_file_system, aws_fsx_ontap_file_system]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.automatic_backup_retention_days) && attrs.automatic_backup_retention_days > 0.0"
+  value: "attrs.storage_capacity * 0.5 * 1073741824.0 * (1.0 + 0.02 * (attrs.automatic_backup_retention_days - 1.0))"
+  range: [0.1, 4]
+  reason: "Assumed: half the capacity is in use, with a full copy of it and changes of 2% a day"
+  reference: https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-backups.html
+- types: [aws_elasticache_serverless_cache]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.snapshot_retention_limit) && attrs.snapshot_retention_limit > 0.0"
+  value: "usage.stored_bytes * attrs.snapshot_retention_limit"
+  range: [0.2, 1]
+  reason: "A snapshot a day of what is stored, for as many days as the code keeps them"
+  reference: https://aws.amazon.com/elasticache/pricing/
+- types: [aws_memorydb_cluster]
+  usage_key: snapshot_stored_bytes
+  when: "has(attrs.snapshot_retention_limit) && attrs.snapshot_retention_limit > 1.0"
+  value: "5.0 * 1073741824.0 * (attrs.snapshot_retention_limit - 1.0)"
+  range: [0.1, 20]
+  reason: "Assumed: 5 GB for each snapshot after the first day, which is free"
+  reference: https://aws.amazon.com/memorydb/pricing/
+- types: [aws_mwaa_environment]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0.2, 10]
+  reason: "Assumed: 5 GB in the metadata database"
+  reference: https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/
+- types: [aws_kinesis_stream]
+  usage_key: sent_bytes_per_month
+  value: "usage.received_bytes_per_month"
+  range: [1, 5]
+  reason: "Assumed: one reader takes everything that comes in"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_cloudtrail]
+  usage_key: extra_management_events_per_month
+  when: "stack.types['aws_cloudtrail'] > 1"
+  value: "usage.management_events_per_month * double(stack.types['aws_cloudtrail'] - 1) / double(stack.types['aws_cloudtrail'])"
+  range: [1, 1]
+  reason: "The first copy of the management events is free; each further trail of the stack is taken to pay for another"
+  reference: https://aws.amazon.com/cloudtrail/pricing/
+- types: [aws_scheduler_schedule]
+  usage_key: invocations_per_month
+  value: "month_hours"
+  range: [0.02, 60]
+  reason: "Assumed: one run an hour"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_service_discovery_service]
+  usage_key: registered_instances
+  when: "!has(attrs.dns_config)"
+  value: "2"
+  range: [0.5, 20]
+  reason: "Assumed: two instances are registered"
+  reference: https://aws.amazon.com/cloud-map/pricing/
+- types: [aws_service_discovery_service]
+  usage_key: requests_per_month
+  when: "!has(attrs.dns_config)"
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 lookups a month"
+  reference: https://aws.amazon.com/cloud-map/pricing/
+- types: [aws_shield_protection]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10 GB a month sent by what is protected"
+  reference: https://aws.amazon.com/shield/pricing/
+- types: [aws_xray_sampling_rule]
+  usage_key: traces_per_month
+  value: "(has(stack.requests_per_month) ? stack.requests_per_month : 100000.0) * (has(attrs.fixed_rate) ? attrs.fixed_rate : 0.05) / double(stack.types['aws_xray_sampling_rule'])"
+  range: [0, 10]
+  reason: "Assumed: the share of the requests that the rule samples, shared by the rules of the stack, with 100,000 requests a month when there is no load"
+  reference: https://aws.amazon.com/xray/pricing/
+- types: [aws_rds_global_cluster]
+  usage_key: replicated_writes_per_month
+  when: "stack.types['aws_rds_cluster'] > 1"
+  value: "1000000.0 * double(stack.types['aws_rds_cluster'] - 1) / double(stack.types['aws_rds_global_cluster'])"
+  range: [0, 100]
+  reason: "Assumed, light use: a million writes a month copied to each further cluster"
+  reference: https://aws.amazon.com/rds/aurora/pricing/

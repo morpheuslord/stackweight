@@ -1,0 +1,28 @@
+# azurerm_relay_hybrid_connection: each listener by the hour, one without a figure, and the data it
+# carries beyond the first 5 GB a month.
+type: azurerm_relay_hybrid_connection
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/service-bus/
+components:
+  - id: listeners
+    unit: listener-hour
+    quantity: "month_hours * (has(usage.active_connections) ? usage.active_connections : 1.0)"
+    optional_usage_keys: [active_connections]
+    filters_checked: 2026-12-29
+    price:
+      service: Service Bus
+      filters:
+        productName: Service Bus
+        meterName: Hybrid Connections Listener Unit
+  - id: data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: Service Bus
+      filters:
+        productName: Service Bus
+        meterName: Hybrid Connections Data Transfer

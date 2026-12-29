@@ -1,4 +1,6 @@
-# google_cloudbuild_worker_pool: build minutes of the private pool by vCPU and memory.
+# google_cloudbuild_worker_pool: build minutes of the private pool by the vCPU and memory of its
+# machines, and the disk above the 100 GB that come with them while builds run. N1 machines cost what
+# E2 machines of the size do, and e2-medium has one vCPU with 4 GB.
 type: google_cloudbuild_worker_pool
 provider: gcp
 references:
@@ -6,17 +8,30 @@ references:
 components:
   - id: vcpu_minutes
     unit: vCPU-minute
-    quantity: "usage.build_minutes_per_month * double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$'))"
+    quantity: "usage.build_minutes_per_month * (attrs.worker_config[0].machine_type == 'e2-medium' ? 1.0 : double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$')))"
     usage_keys: [build_minutes_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Cloud Build
       filters:
-        description_prefix: E2 cpu utilization per minute in
+        description_prefix: "${attrs.worker_config[0].machine_type.startsWith('c3-') ? 'C3 CPU' : attrs.worker_config[0].machine_type.startsWith('n2d-') ? 'N2D cpu' : 'E2 cpu'} utilization per minute in"
   - id: memory_minutes
     unit: GiB-minute
-    quantity: "usage.build_minutes_per_month * double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$')) * (attrs.worker_config[0].machine_type.contains('highmem') ? 8.0 : (attrs.worker_config[0].machine_type.contains('highcpu') ? 1.0 : 4.0))"
+    quantity: "usage.build_minutes_per_month * (attrs.worker_config[0].machine_type == 'e2-medium' ? 4.0 : double(attrs.worker_config[0].machine_type.capture('-([0-9]+)$')) * (attrs.worker_config[0].machine_type.contains('highmem') ? 8.0 : (attrs.worker_config[0].machine_type.contains('highcpu') ? (attrs.worker_config[0].machine_type.startsWith('c3-') ? 2.0 : 1.0) : 4.0)))"
     usage_keys: [build_minutes_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Cloud Build
       filters:
-        description_prefix: E2 ram utilization per minute in
+        description_prefix: "${attrs.worker_config[0].machine_type.startsWith('c3-') ? 'C3' : attrs.worker_config[0].machine_type.startsWith('n2d-') ? 'N2D' : 'E2'} ram utilization per minute in"
+  - id: extra_disk
+    unit: GiB-month
+    quantity: "usage.build_minutes_per_month / 60.0 / 730.0 * (double(attrs.worker_config[0].disk_size_gb) - 100.0)"
+    usage_keys: [build_minutes_per_month]
+    when: "has(attrs.worker_config[0].disk_size_gb) && double(attrs.worker_config[0].disk_size_gb) > 100.0"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Build
+      filters:
+        description_prefix: SSD Utilization per GiBy month in
+        description_contains: Private Pool

@@ -1,0 +1,49 @@
+# google_firebase_app_hosting_backend: data sent to visitors, and the Cloud Run service that
+# App Hosting runs the app on. Cached and uncached responses cost the same from every location,
+# so one price stands for all of them.
+# Singapore is the one App Hosting region with Cloud Run's Tier 2 prices.
+type: google_firebase_app_hosting_backend
+provider: gcp
+references:
+  - https://firebase.google.com/pricing
+  - https://cloud.google.com/run/pricing
+components:
+  - id: data_out
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_out_per_month / unit_bytes"
+    usage_keys: [bytes_out_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Firebase App Hosting
+      region: global
+      filters:
+        description: "Firebase App Hosting -- Uncached Response Bytes (from IAD)"
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Run
+      region: global
+      filters:
+        description: Requests
+  - id: vcpu_seconds
+    unit: vCPU-second
+    quantity: "usage.vcpu_hours_per_month * 3600.0"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: "${region == 'asia-southeast1' ? 'Services CPU Tier 2' : 'Services CPU (Request'}"
+  - id: memory_seconds
+    unit: GiB-second
+    quantity: "usage.memory_gb_hours_per_month * 3600.0"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Run
+      filters:
+        description_prefix: "${region == 'asia-southeast1' ? 'Services Memory Tier 2' : 'Services Memory (Request'}"

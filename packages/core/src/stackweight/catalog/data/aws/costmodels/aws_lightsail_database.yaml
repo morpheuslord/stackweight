@@ -1,0 +1,21 @@
+type: aws_lightsail_database
+provider: aws
+references:
+  - https://aws.amazon.com/lightsail/pricing/
+tables:
+  memory:
+    micro: "1GB"
+    small: "2GB"
+    medium: "4GB"
+    large: "8GB"
+    xlarge: "16GB"
+    "2xlarge": "32GB"
+components:
+  - id: bundle_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonLightsail
+      filters:
+        usagetype_name: "DatabaseUsage:${tables.memory[attrs.bundle_id.part('_', 0)]}${attrs.bundle_id.contains('_ha_') ? '_ha' : ''}"

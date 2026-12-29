@@ -16,3 +16,6 @@ components:
         productName: Key Vault
         skuName: Standard
         meterName: Certificate Renewal Request
+no_charge: >-
+  only the renewals of a public certificate authority have a fee; the operations are priced on the
+  vault

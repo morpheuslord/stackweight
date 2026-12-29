@@ -1,0 +1,16 @@
+# azurerm_virtual_machine_packet_capture: starting a capture is one check of the diagnostic tools.
+# The first 1,000 checks a month are free. The file is stored in your storage account.
+type: azurerm_virtual_machine_packet_capture
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+components:
+  - id: checks
+    unit: check
+    quantity: "1"
+    filters_checked: 2026-12-28
+    price:
+      service: Network Watcher
+      filters:
+        productName: Network Watcher
+        meterName: Standard Diagnostic Tool API

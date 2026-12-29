@@ -80,6 +80,7 @@ components:
       service: Cloud Run Functions
       filters:
         description: Cloud Run Functions Invocations
+    filters_checked: 2026-12-29
   - id: vcpu_seconds
     unit: vCPU-second
     quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * (has(attrs.service_config[0].available_cpu) ? (string(attrs.service_config[0].available_cpu).endsWith('m') ? double(string(attrs.service_config[0].available_cpu).replace('m', '')) / 1000.0 : double(attrs.service_config[0].available_cpu)) : tables.vcpu[attrs.service_config[0].available_memory])"
@@ -88,6 +89,7 @@ components:
       service: Cloud Run Functions
       filters:
         description_prefix: "Cloud Run functions CPU (Request-based billing) in"
+    filters_checked: 2026-12-29
   - id: memory_seconds
     unit: GiB-second
     quantity: "usage.invocations_per_month * usage.avg_duration_ms / 1000.0 * tables.memory_gib[attrs.service_config[0].available_memory]"
@@ -96,3 +98,4 @@ components:
       service: Cloud Run Functions
       filters:
         description_prefix: "Cloud Run functions Memory (Request-based billing) in"
+    filters_checked: 2026-12-29

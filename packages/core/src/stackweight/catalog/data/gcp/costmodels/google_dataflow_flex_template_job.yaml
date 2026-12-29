@@ -1,0 +1,85 @@
+# google_dataflow_flex_template_job: the vCPUs, memory and disks of the workers, and the data the
+# service shuffles or streams for them. A job with Streaming Engine is taken to be a streaming
+# job that runs all month; any other is a batch job that runs for the hours given. The number of
+# workers is the one the job starts with. Memory costs the same for batch and streaming. The price
+# list holds the vCPU rate of the oldest regions twice, under two names and at the same price.
+type: google_dataflow_flex_template_job
+provider: gcp
+references:
+  - https://cloud.google.com/dataflow/pricing
+components:
+  - id: streaming_vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * double(attrs.num_workers) * double(spec.vcpu)"
+    when: &streaming "has(attrs.enable_streaming_engine) && attrs.enable_streaming_engine == true"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Dataflow
+      filters:
+        description_prefix: "${attrs.machine_type.startsWith('t2a-') || attrs.machine_type.startsWith('c4a-') || attrs.machine_type.startsWith('n4a-') ? 'VCPU Time Arm Streaming' : 'vCPU Time Streaming'}"
+  - id: streaming_memory_hours
+    unit: GiB-hour
+    quantity: "month_hours * double(attrs.num_workers) * spec.memory_gib"
+    when: *streaming
+    filters_checked: 2026-12-28
+    price: &memory
+      service: Cloud Dataflow
+      filters:
+        description_prefix: "${attrs.machine_type.startsWith('t2a-') || attrs.machine_type.startsWith('c4a-') || attrs.machine_type.startsWith('n4a-') ? 'RAM Time Arm Streaming' : 'RAM Time Streaming'}"
+  - id: streaming_disk_hours
+    unit: GiB-hour
+    quantity: "month_hours * double(attrs.num_workers) * 30.0"
+    when: *streaming
+    filters_checked: 2026-12-28
+    price: &disk
+      service: Cloud Dataflow
+      filters:
+        description_prefix: "Local Disk Time PD Standard "
+  - id: streaming_data
+    unit: GiB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    when: *streaming
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Dataflow
+      filters:
+        description_prefix: Streaming data processed for
+  - id: batch_vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.job_hours_per_month * double(attrs.num_workers) * double(spec.vcpu)"
+    usage_keys: [job_hours_per_month]
+    when: &batch "!(has(attrs.enable_streaming_engine) && attrs.enable_streaming_engine == true)"
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Dataflow
+      filters:
+        description_prefix: "${attrs.machine_type.startsWith('t2a-') || attrs.machine_type.startsWith('c4a-') || attrs.machine_type.startsWith('n4a-') ? 'VCPU Time Arm Batch' : 'vCPU Time Batch'}"
+  - id: batch_memory_hours
+    unit: GiB-hour
+    quantity: "usage.job_hours_per_month * double(attrs.num_workers) * spec.memory_gib"
+    usage_keys: [job_hours_per_month]
+    when: *batch
+    filters_checked: 2026-12-28
+    price: *memory
+  - id: batch_disk_hours
+    unit: GiB-hour
+    quantity: "usage.job_hours_per_month * double(attrs.num_workers) * 25.0"
+    usage_keys: [job_hours_per_month]
+    when: *batch
+    filters_checked: 2026-12-28
+    price: *disk
+  - id: shuffle_data
+    unit: GiB
+    unit_bytes: 1073741824
+    # The first 250 GiB of a job count for a quarter and the next 4,870 GiB for a half.
+    quantity: "usage.bytes_processed_per_month / unit_bytes <= 250.0 ? usage.bytes_processed_per_month / unit_bytes * 0.25 : usage.bytes_processed_per_month / unit_bytes <= 5120.0 ? 62.5 + (usage.bytes_processed_per_month / unit_bytes - 250.0) * 0.5 : usage.bytes_processed_per_month / unit_bytes - 2622.5"
+    usage_keys: [bytes_processed_per_month]
+    skip_without_usage: true
+    when: *batch
+    filters_checked: 2026-12-28
+    price:
+      service: Cloud Dataflow
+      filters:
+        description_prefix: Shuffle chargeable data processed for

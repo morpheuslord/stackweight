@@ -1,12 +1,208 @@
-# azurerm_security_center_subscription_pricing: Defender plans bill for each protected resource.
+# azurerm_security_center_subscription_pricing: a Defender plan bills every resource of its kind in the
+# subscription for the hours it runs. How many there are is counted from the stack, and a figure of your
+# own wins. The Free tier costs nothing. Storage accounts and SQL servers with settings of their own are
+# priced on those. Plans of the first 30 days are free, which a normal month does not show.
 type: azurerm_security_center_subscription_pricing
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
-components: []
+  - https://learn.microsoft.com/en-us/rest/api/defenderforcloud/pricings/update
+components:
+  - id: servers
+    unit: machine-hour
+    quantity: "month_hours * usage.protected_machines"
+    usage_keys: [protected_machines]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'VirtualMachines'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Servers
+        skuName: "${has(attrs.subplan) && attrs.subplan == 'P1' ? 'Standard P1' : 'Standard P2'}"
+        meterName: "${has(attrs.subplan) && attrs.subplan == 'P1' ? 'Standard P1' : 'Standard P2'} Node"
+  - id: sql_servers
+    unit: server-hour
+    quantity: "month_hours * usage.protected_sql_servers"
+    usage_keys: [protected_sql_servers]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'SqlServers'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for SQL
+        skuName: Standard
+        meterName: Standard Instance
+  - id: sql_machines
+    unit: server-hour
+    quantity: "month_hours * usage.protected_sql_machines"
+    usage_keys: [protected_sql_machines]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'SqlServerVirtualMachines'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for SQL
+        skuName: Standard
+        meterName: Standard Instance
+  - id: mysql_servers
+    unit: server-month
+    quantity: "usage.protected_mysql_servers"
+    usage_keys: [protected_mysql_servers]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'OpenSourceRelationalDatabases'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for MySQL
+        skuName: Standard
+        meterName: Standard Node
+  - id: postgresql_servers
+    unit: server-month
+    quantity: "usage.protected_postgresql_servers"
+    usage_keys: [protected_postgresql_servers]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'OpenSourceRelationalDatabases'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for PostgreSQL
+        skuName: Standard
+        meterName: Standard Node
+  - id: cosmos_request_units
+    unit: 100 RU/s-hour
+    quantity: "month_hours * usage.provisioned_ru_per_s / 100.0"
+    usage_keys: [provisioned_ru_per_s]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'CosmosDbs'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Azure Cosmos DB
+        skuName: Standard
+        meterName: Standard 100 RU/s
+  - id: storage_accounts
+    unit: account-hour
+    quantity: "month_hours * usage.protected_storage_accounts"
+    usage_keys: [protected_storage_accounts]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Standard
+        meterName: Standard Node
+  - id: storage_transactions
+    unit: million transactions
+    quantity: "usage.transactions_over_limit_per_month / 1000000.0"
+    usage_keys: [transactions_over_limit_per_month]
+    skip_without_usage: true
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Standard
+        meterName: Standard Transactions
+  - id: malware_scanning
+    unit: GB
+    quantity: "usage.malware_scanned_bytes_per_month / 1073741824.0"
+    usage_keys: [malware_scanned_bytes_per_month]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && has(attrs.extension) && attrs.extension.exists(e, e.name == 'OnUploadMalwareScanning' && !(has(e.enabled) && string(e.enabled) == 'False'))"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Storage
+        skuName: Malware Scanning
+        meterName: Malware Scanning Data Ingested
+  - id: container_vcpus
+    unit: vCPU-hour
+    quantity: "month_hours * usage.protected_kubernetes_vcpus"
+    usage_keys: [protected_kubernetes_vcpus]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'Containers'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Containers
+        skuName: Standard vCore
+        meterName: Standard vCore vCore Pack
+  - id: image_scans
+    unit: image
+    quantity: "usage.image_scans_over_limit_per_month"
+    usage_keys: [image_scans_over_limit_per_month]
+    skip_without_usage: true
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'Containers'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Containers
+        skuName: Standard Images
+        meterName: Standard Images
+  - id: app_service_instances
+    unit: instance-hour
+    quantity: "month_hours * usage.protected_app_service_instances"
+    usage_keys: [protected_app_service_instances]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'AppServices'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for App Service
+        skuName: Standard
+        meterName: Standard Node
+  - id: key_vaults
+    unit: vault-hour
+    quantity: "month_hours * usage.protected_key_vaults"
+    usage_keys: [protected_key_vaults]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'KeyVaults' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Key Vault
+        skuName: Per node Std
+        meterName: Per node Std Node
+  - id: subscription
+    unit: subscription-hour
+    quantity: "month_hours"
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'Arm' && !(has(attrs.subplan) && attrs.subplan == 'PerApiCall')"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Resource Manager
+        skuName: Per node Std
+        meterName: Per node Std Node
+  - id: posture
+    unit: resource-hour
+    quantity: "month_hours * usage.posture_resources"
+    usage_keys: [posture_resources]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'CloudPosture'"
+    price:
+      service: Microsoft Defender for Cloud
+      region: Global
+      filters:
+        productName: Microsoft Defender CSPM
+        skuName: Standard
+        meterName: Standard Node
+  - id: dns_queries
+    unit: million queries
+    quantity: "usage.dns_queries_per_month / 1000000.0"
+    usage_keys: [dns_queries_per_month]
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'Dns'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for DNS
+        skuName: Standard
+        meterName: Standard Queries
 gaps:
-  - id: price
-    when: "attrs.tier == 'Standard'"
+  - id: old_plan
+    when: "attrs.tier == 'Standard' && attrs.resource_type in ['KubernetesService', 'ContainerRegistry']"
     reason: >-
-      a Standard plan pays for every resource of its kind in the subscription, which this
-      stack does not show; add the monthly figure from the Defender page as an outside service
+      the Containers plan replaces this one; use the resource type Containers, which is priced
+  - id: classic_plan
+    when: "attrs.tier == 'Standard' && has(attrs.subplan) && attrs.subplan in ['PerTransaction', 'PerApiCall']"
+    reason: >-
+      this is a classic plan that bills by the request, and its rate is no longer on the Defender
+      page; move to the current plan, which is priced, or add your rate as an outside service
+  - id: api_plan
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'Api'"
+    reason: >-
+      Defender for APIs has a fixed monthly price for each of its five plans and one for calls above
+      it; add the price of your plan from the Defender page as an outside service
+  - id: ai_tokens
+    when: "attrs.tier == 'Standard' && attrs.resource_type == 'AI'"
+    reason: >-
+      Defender for AI services bills the tokens it scans; add your monthly tokens with the price for
+      1,000 tokens from the Defender page as an outside service

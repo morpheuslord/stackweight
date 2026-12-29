@@ -1,0 +1,17 @@
+# google_data_loss_prevention_job_trigger: gibibytes that the scheduled job inspects in storage;
+# the first of a month is free.
+type: google_data_loss_prevention_job_trigger
+provider: gcp
+references:
+  - https://cloud.google.com/sensitive-data-protection/pricing
+components:
+  - id: inspected
+    unit: GiB
+    quantity: "usage.scanned_bytes_per_month / 1073741824.0"
+    usage_keys: [scanned_bytes_per_month]
+    when: "!(has(attrs.status) && attrs.status == 'PAUSED')"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Data Loss Prevention
+      filters:
+        description: "Storage Bytes Inspected"

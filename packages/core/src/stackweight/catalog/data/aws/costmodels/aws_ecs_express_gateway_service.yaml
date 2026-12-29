@@ -1,0 +1,29 @@
+# Fargate tasks, as many as the service keeps at least.
+type: aws_ecs_express_gateway_service
+provider: aws
+references:
+  - https://aws.amazon.com/fargate/pricing/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_express_gateway_service
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * (has(attrs.scaling_target) && has(attrs.scaling_target[0].min_task_count) ? attrs.scaling_target[0].min_task_count : 1.0) * double(attrs.cpu) / 1024.0"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonECS
+      filters:
+        usagetype_name: "${has(attrs.cpu_architecture) && attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM' : 'Fargate'}-vCPU-Hours:perCPU"
+  - id: memory_hours
+    unit: GB-hour
+    quantity: "month_hours * (has(attrs.scaling_target) && has(attrs.scaling_target[0].min_task_count) ? attrs.scaling_target[0].min_task_count : 1.0) * double(attrs.memory) / 1024.0"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonECS
+      filters:
+        usagetype_name: "${has(attrs.cpu_architecture) && attrs.cpu_architecture == 'ARM64' ? 'Fargate-ARM' : 'Fargate'}-GB-Hours"
+gaps:
+  - id: load_balancer
+    when: "true"
+    reason: >-
+      the load balancer in front is made by ECS and may be shared with other Express
+      services, which the code does not show; add its cost as an outside service

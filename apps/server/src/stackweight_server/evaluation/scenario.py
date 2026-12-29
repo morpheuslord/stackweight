@@ -39,6 +39,7 @@ __all__ = [
 
 Address = Annotated[str, Field(min_length=1, max_length=1000)]
 AttrName = Annotated[str, Field(min_length=1, max_length=200)]
+UsageFigure = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Changes = dict[Address, dict[AttrName, JSONValue]]
 
 
@@ -55,6 +56,8 @@ class ScenarioSpec(BaseModel):
             instance (``aws_instance.api[*]``) makes that many instances.
         variable_fills: Values for unknown variables; they fill every attribute whose unknown
             record names the variable.
+        usage: Monthly usage figures per address and usage key; they win over figures from the
+            load and over worked-out ones.
         load_inputs: Driver values and peak factor for the load engine.
         pricing: Discounts, commitments and range; the project's settings when ``None``.
         definition_set_version_id: The definition set version the load engine uses.
@@ -67,6 +70,7 @@ class ScenarioSpec(BaseModel):
     added_resources: list[Resource] = Field(default_factory=list, max_length=500)
     attribute_fills: Changes = Field(default_factory=dict)
     variable_fills: dict[AttrName, JSONValue] = Field(default_factory=dict)
+    usage: dict[Address, dict[AttrName, UsageFigure]] = Field(default_factory=dict)
     load_inputs: LoadInputs = Field(default_factory=LoadInputs)
     pricing: PricingAdjustments | None = None
     definition_set_version_id: uuid.UUID | None = None
@@ -188,6 +192,7 @@ def to_core_scenario(
         added_resources=spec.added_resources,
         attribute_fills=_core_changes(spec.attribute_fills, addresses, settings, ignored),
         variable_fills=spec.variable_fills,
+        usage=spec.usage,
         load_inputs=spec.load_inputs,
         pricing=adjustments,
     )

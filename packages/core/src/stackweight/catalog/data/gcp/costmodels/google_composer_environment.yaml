@@ -12,6 +12,7 @@ components:
       service: Cloud Composer
       filters:
         description_prefix: "${has(attrs.config[0].environment_size) ? (attrs.config[0].environment_size.contains('LARGE') ? 'Large' : (attrs.config[0].environment_size.contains('MEDIUM') ? 'Medium' : 'Small')) : 'Small'} Cloud Composer Environment Fee"
+    filters_checked: 2026-12-29
 gaps:
   - id: compute
     when: "true"

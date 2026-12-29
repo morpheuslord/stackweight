@@ -1,0 +1,37 @@
+# google_netapp_storage_pool: capacity of the pool by service level, whether volumes use it or
+# not. A Flex pool with custom performance pays for the IOPS above 1,024 and the throughput above
+# 64 MiB/s that come with it.
+type: google_netapp_storage_pool
+provider: gcp
+references:
+  - https://cloud.google.com/netapp/volumes/pricing
+components:
+  - id: capacity
+    unit: GiB-month
+    quantity: "double(attrs.capacity_gib)"
+    filters_checked: 2026-12-29
+    price:
+      service: NetApp Volumes
+      filters:
+        description_prefix: "NetApp Volumes ${has(attrs.custom_performance_enabled) && attrs.custom_performance_enabled == true ? 'Custom ' : ''}Capacity ${attrs.service_level == 'FLEX' ? 'Flex ' + ((has(attrs.replica_zone) && attrs.replica_zone != '') ? 'Regional' : 'Zonal') : attrs.service_level == 'EXTREME' ? 'Extreme' : attrs.service_level == 'PREMIUM' ? 'Premium' : 'Standard'}"
+        description_not_contains: "Tier"
+  - id: throughput
+    unit: MiBps-month
+    quantity: "double(attrs.total_throughput_mibps) > 64.0 ? double(attrs.total_throughput_mibps) - 64.0 : 0.0"
+    when: "has(attrs.custom_performance_enabled) && attrs.custom_performance_enabled == true && has(attrs.total_throughput_mibps)"
+    filters_checked: 2026-12-29
+    price:
+      service: NetApp Volumes
+      filters:
+        description_prefix: "NetApp Volumes Custom Throughput Flex ${(has(attrs.replica_zone) && attrs.replica_zone != '') ? 'Regional' : 'Zonal'}"
+        description_not_contains: "Tier"
+  - id: iops
+    unit: IOPS-month
+    quantity: "double(attrs.total_iops) > 1024.0 ? double(attrs.total_iops) - 1024.0 : 0.0"
+    when: "has(attrs.custom_performance_enabled) && attrs.custom_performance_enabled == true && has(attrs.total_iops)"
+    filters_checked: 2026-12-29
+    price:
+      service: NetApp Volumes
+      filters:
+        description_prefix: "NetApp Volumes Custom IOPS Flex ${(has(attrs.replica_zone) && attrs.replica_zone != '') ? 'Regional' : 'Zonal'}"
+        description_not_contains: "Tier"

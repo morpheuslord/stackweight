@@ -10,6 +10,7 @@ components:
     unit: unit-day
     quantity: "month_hours / 24.0 * attrs.sku[0].capacity"
     when: "!attrs.sku[0].name.startsWith('Free')"
+    filters_checked: 2026-12-29
     price:
       service: SignalR
       filters:
@@ -20,6 +21,7 @@ components:
     usage_keys: [messages_per_month]
     skip_without_usage: true
     when: "!attrs.sku[0].name.startsWith('Free')"
+    filters_checked: 2026-12-29
     price:
       service: SignalR
       filters:

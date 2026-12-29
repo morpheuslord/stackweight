@@ -1,0 +1,13 @@
+# azurerm_arc_kubernetes_flux_configuration: the vCPUs of the cluster, the first six free. It is
+# free on clusters of Azure Kubernetes Service and with Azure Local.
+type: azurerm_arc_kubernetes_flux_configuration
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-arc/core-control-plane/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      GitOps on an Arc cluster bills each vCPU above six by the month; add the vCPUs with the rate
+      of the Azure Arc page as an outside service

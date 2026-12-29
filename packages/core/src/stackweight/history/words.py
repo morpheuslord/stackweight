@@ -89,10 +89,13 @@ _NOUNS: Final[Mapping[str, str]] = {
     "kubernetes_deployment": "deployment",
     "kubernetes_service": "service",
     "outside_service": "service",
+    "twingate_account": "account",
+    "tailscale_tailnet": "tailnet",
 }
 _PREFIXES: Final = (
     *("aws_", "azurerm_", "azapi_", "google_", "kubernetes_", "cloudflare_", "vercel_"),
     *("supabase_", "netlify_", "mongodbatlas_", "neon_", "upstash_", "helm_"),
+    *("twingate_", "tailscale_"),
 )
 GENERIC: Final = frozenset(
     {"main", "this", "default", "primary", "self", "item", "resource", "a", "b", "c", "one", "all"}

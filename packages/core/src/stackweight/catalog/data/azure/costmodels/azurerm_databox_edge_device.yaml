@@ -1,0 +1,12 @@
+# azurerm_databox_edge_device: a monthly subscription for the device.
+type: azurerm_databox_edge_device
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-stack/edge/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the device has a monthly price by model and a one-time shipping fee; add them from the Azure
+      Stack Edge page as an outside service

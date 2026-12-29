@@ -67,20 +67,18 @@
   "estimate": {
     "alternatives": [],
     "coverage": {
-      "charges_without_price": 12,
+      "charges_without_price": 11,
       "counts": {
         "excluded": 0,
         "free": 26,
         "priced": 4,
-        "priced_with_assumptions": 4,
-        "unpriced": 3
+        "priced_with_assumptions": 7,
+        "unpriced": 0
       },
       "left_out": [],
-      "partly_priced": 5,
-      "score": 0.8620334620334621,
-      "unpriced_reasons": {
-        "unknown_input": 3
-      }
+      "partly_priced": 4,
+      "score": 0.9521235521235522,
+      "unpriced_reasons": {}
     },
     "display": null,
     "line_items": [
@@ -125,6 +123,48 @@
         "tier_pool": null,
         "unit": "request",
         "unit_price_usd": "-0.0000012"
+      },
+      {
+        "address": "adjustment.aws",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "adjustment:free_allowance",
+        "flow": null,
+        "input_sources": {},
+        "label": "AWS free allowance: CloudWatch Logs 5 GB ingested",
+        "monthly_usd": "-1.0000",
+        "price_skus": [
+          "FIXTURE-CW-LOG-INGESTION"
+        ],
+        "priced": true,
+        "quantity": "2",
+        "reason": null,
+        "rule_id": "aws.free.cloudwatch_logs_ingestion",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
+        "tier_pool": null,
+        "unit": "GB",
+        "unit_price_usd": "-0.5000"
+      },
+      {
+        "address": "adjustment.aws",
+        "alternatives": [],
+        "category": "usage",
+        "component_id": "adjustment:free_allowance",
+        "flow": null,
+        "input_sources": {},
+        "label": "AWS free allowance: CloudWatch Logs 5 GB stored",
+        "monthly_usd": "-0.004499155563895665000",
+        "price_skus": [
+          "FIXTURE-CW-LOG-STORAGE"
+        ],
+        "priced": true,
+        "quantity": "0.14997185212985550",
+        "reason": null,
+        "rule_id": "aws.free.cloudwatch_logs_storage",
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
+        "tier_pool": null,
+        "unit": "GB-month",
+        "unit_price_usd": "-0.0300"
       },
       {
         "address": "aws_cloudfront_distribution.media",
@@ -840,23 +880,25 @@
         "flow": null,
         "input_sources": {
           "load_balancer_type": "code",
-          "usage.active_connections": "usage",
+          "usage.active_connections": "assumed",
           "usage.bytes_processed_per_month": "usage",
-          "usage.lcu_hours_per_month": "usage",
+          "usage.lcu_hours_per_month": "assumed",
           "usage.new_connections_per_s": "assumed",
           "usage.rule_evaluations_per_s": "usage"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure active_connections is not set for aws_lb.api",
+        "monthly_usd": "5052.6123046880",
+        "price_skus": [
+          "FIXTURE-ALB-LCU"
+        ],
+        "priced": true,
+        "quantity": "631576.538086",
+        "reason": null,
         "rule_id": "aws.lb_capacity_units",
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "LCU-hour",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0080"
       },
       {
         "address": "aws_lb.api",
@@ -957,19 +999,35 @@
         "component_id": "standard_storage",
         "flow": null,
         "input_sources": {
-          "usage.stored_bytes": "usage"
+          "usage.stored_bytes": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media",
+        "monthly_usd": "0.2300",
+        "price_skus": [
+          "FIXTURE-S3-STANDARD"
+        ],
+        "priced": true,
+        "quantity": "10",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0230",
+        "worked_out": {
+          "figures": [
+            {
+              "high": 536870912000.0,
+              "key": "stored_bytes",
+              "low": 0.0,
+              "reason": "Assumed, light use: 10 GB stored",
+              "reference": "https://aws.amazon.com/s3/pricing/",
+              "value": 10737418240.0
+            }
+          ],
+          "high_usd": "11.5000",
+          "low_usd": "0"
+        }
       },
       {
         "address": "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
@@ -978,19 +1036,35 @@
         "component_id": "ingestion",
         "flow": null,
         "input_sources": {
-          "usage.log_bytes_ingested_per_month": "usage"
+          "usage.log_bytes_ingested_per_month": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+        "monthly_usd": "0.5000",
+        "price_skus": [
+          "FIXTURE-CW-LOG-INGESTION"
+        ],
+        "priced": true,
+        "quantity": "1",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB",
-        "unit_price_usd": null
+        "unit_price_usd": "0.5000",
+        "worked_out": {
+          "figures": [
+            {
+              "high": 21474836480.0,
+              "key": "log_bytes_ingested_per_month",
+              "low": 0.0,
+              "reason": "Assumed: 1 GB of logs a month, as nothing in the code says what writes here",
+              "reference": "https://aws.amazon.com/cloudwatch/pricing/",
+              "value": 1073741824.0
+            }
+          ],
+          "high_usd": "10.0000",
+          "low_usd": "0"
+        }
       },
       {
         "address": "module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
@@ -999,19 +1073,35 @@
         "component_id": "storage",
         "flow": null,
         "input_sources": {
-          "usage.log_stored_bytes": "usage"
+          "usage.log_stored_bytes": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
+        "monthly_usd": "0.002249577781947832500",
+        "price_skus": [
+          "FIXTURE-CW-LOG-STORAGE"
+        ],
+        "priced": true,
+        "quantity": "0.07498592606492775",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0300",
+        "worked_out": {
+          "figures": [
+            {
+              "high": 1610310500.5456932,
+              "key": "log_stored_bytes",
+              "low": 0.0,
+              "reason": "What it takes in is kept for 30 days, compressed to 15% of its size",
+              "reference": "https://aws.amazon.com/cloudwatch/pricing/",
+              "value": 80515525.02728467
+            }
+          ],
+          "high_usd": "0.04499155563895664700",
+          "low_usd": "0"
+        }
       },
       {
         "address": "module.logs.aws_cloudwatch_log_group.this[\"api\"]",
@@ -1020,19 +1110,35 @@
         "component_id": "ingestion",
         "flow": null,
         "input_sources": {
-          "usage.log_bytes_ingested_per_month": "usage"
+          "usage.log_bytes_ingested_per_month": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+        "monthly_usd": "0.5000",
+        "price_skus": [
+          "FIXTURE-CW-LOG-INGESTION"
+        ],
+        "priced": true,
+        "quantity": "1",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB",
-        "unit_price_usd": null
+        "unit_price_usd": "0.5000",
+        "worked_out": {
+          "figures": [
+            {
+              "high": 21474836480.0,
+              "key": "log_bytes_ingested_per_month",
+              "low": 0.0,
+              "reason": "Assumed: 1 GB of logs a month, as nothing in the code says what writes here",
+              "reference": "https://aws.amazon.com/cloudwatch/pricing/",
+              "value": 1073741824.0
+            }
+          ],
+          "high_usd": "10.0000",
+          "low_usd": "0"
+        }
       },
       {
         "address": "module.logs.aws_cloudwatch_log_group.this[\"api\"]",
@@ -1041,25 +1147,41 @@
         "component_id": "storage",
         "flow": null,
         "input_sources": {
-          "usage.log_stored_bytes": "usage"
+          "usage.log_stored_bytes": "assumed"
         },
         "label": null,
-        "monthly_usd": null,
-        "price_skus": [],
-        "priced": false,
-        "quantity": null,
-        "reason": "unknown_input: usage figure log_stored_bytes is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]",
+        "monthly_usd": "0.002249577781947832500",
+        "price_skus": [
+          "FIXTURE-CW-LOG-STORAGE"
+        ],
+        "priced": true,
+        "quantity": "0.07498592606492775",
+        "reason": null,
         "rule_id": null,
-        "snapshot_id": null,
+        "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "GB-month",
-        "unit_price_usd": null
+        "unit_price_usd": "0.0300",
+        "worked_out": {
+          "figures": [
+            {
+              "high": 1610310500.5456932,
+              "key": "log_stored_bytes",
+              "low": 0.0,
+              "reason": "What it takes in is kept for 30 days, compressed to 15% of its size",
+              "reference": "https://aws.amazon.com/cloudwatch/pricing/",
+              "value": 80515525.02728467
+            }
+          ],
+          "high_usd": "0.04499155563895664700",
+          "low_usd": "0"
+        }
       }
     ],
     "month": 1,
     "range_usd": [
-      "33558.9651320800760250",
-      "70422.2509973144486250"
+      "37095.7937453616760250",
+      "78030.16945434644862500000"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -1079,7 +1201,6 @@
       "aws_route_table.private": "free: the catalog lists aws_route_table as free",
       "aws_route_table_association.private[\"a\"]": "free: the catalog lists aws_route_table_association as free",
       "aws_route_table_association.private[\"b\"]": "free: the catalog lists aws_route_table_association as free",
-      "aws_s3_bucket.media": "unknown_input: usage figure stored_bytes is not set for aws_s3_bucket.media",
       "aws_s3_bucket_lifecycle_configuration.media": "free: the catalog lists aws_s3_bucket_lifecycle_configuration as free",
       "aws_security_group.alb": "free: the catalog lists aws_security_group as free",
       "aws_security_group.api": "free: the catalog lists aws_security_group as free",
@@ -1088,9 +1209,7 @@
       "aws_subnet.private_b": "free: the catalog lists aws_subnet as free",
       "aws_subnet.public_a": "free: the catalog lists aws_subnet as free",
       "aws_subnet.public_b": "free: the catalog lists aws_subnet as free",
-      "aws_vpc.main": "free: the catalog lists aws_vpc as free",
-      "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"alb\"]",
-      "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unknown_input: usage figure log_bytes_ingested_per_month is not set for module.logs.aws_cloudwatch_log_group.this[\"api\"]"
+      "aws_vpc.main": "free: the catalog lists aws_vpc as free"
     },
     "resource_states": {
       "aws_cloudfront_distribution.media": "priced",
@@ -1118,7 +1237,7 @@
       "aws_route_table.private": "free",
       "aws_route_table_association.private[\"a\"]": "free",
       "aws_route_table_association.private[\"b\"]": "free",
-      "aws_s3_bucket.media": "unpriced",
+      "aws_s3_bucket.media": "priced_with_assumptions",
       "aws_s3_bucket_lifecycle_configuration.media": "free",
       "aws_security_group.alb": "free",
       "aws_security_group.api": "free",
@@ -1128,8 +1247,8 @@
       "aws_subnet.public_a": "free",
       "aws_subnet.public_b": "free",
       "aws_vpc.main": "free",
-      "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "unpriced",
-      "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "unpriced"
+      "module.logs.aws_cloudwatch_log_group.this[\"alb\"]": "priced_with_assumptions",
+      "module.logs.aws_cloudwatch_log_group.this[\"api\"]": "priced_with_assumptions"
     },
     "snapshot_ids": {
       "aws": "aws-20261201T000000Z-42590db34641"
@@ -1137,24 +1256,31 @@
     "totals": {
       "by_category": {
         "fixed": "286.6100",
-        "hidden": "15.2200",
-        "usage": "47080.867331542965750"
+        "hidden": "5067.8323046880",
+        "usage": "47081.097331542965750000000"
       },
       "by_provider": {
-        "aws": "47382.697331542965750"
+        "aws": "52435.539636230965750000000"
       },
       "by_service": {
         "AmazonCloudFront": "40172.40155273437200",
-        "AmazonEC2": "334.9600",
+        "AmazonCloudWatch": "0E-21",
+        "AmazonEC2": "5387.5723046880",
         "AmazonRDS": "268.105778808593750",
-        "AmazonS3": "6596.2800000",
+        "AmazonS3": "6596.5100000",
         "AmazonVPC": "10.9500"
       },
-      "total_usd": "47382.697331542965750"
+      "total_usd": "52435.539636230965750000000"
     },
-    "viewers": null
+    "viewers": null,
+    "worked_out": {
+      "high_usd": "29.00000000000000000000",
+      "lines": 5,
+      "low_usd": "0E-15",
+      "usd": "0.230000000000000000000"
+    }
   },
-  "input_hash": "a3bbb66123203390f4a6b6f817f14c07a763b2073ecdc729424fc4d0b539c4c3",
+  "input_hash": "1dcbe4af92c14bed25a9fcd29528d24fbd15c4ef7689aaeaddf1ad1c883c9872",
   "load": {
     "balancing": [
       {
@@ -1310,7 +1436,7 @@
           "62.59333333333332707400",
           "62.59333333333332707400",
           "62.59333333333332707400",
-          "17.03333333333333163000",
+          "3385.441536458666328122513021",
           "0E-8"
         ],
         [
@@ -1320,8 +1446,8 @@
           "31.29666666666666353700",
           "31.29666666666666353700",
           "31.29666666666666353700",
-          "8.51666666666666581500",
-          "6570.00000000"
+          "1692.720768229333164061256510",
+          "6570.21904761904761902900"
         ],
         [
           "40245.841552734372000",
@@ -1330,8 +1456,8 @@
           "0.00000",
           "0.00000",
           "0.00000",
-          "0.00000",
-          "26.28000000"
+          "0E-11",
+          "26.2909523809523809516800"
         ]
       ]
     },

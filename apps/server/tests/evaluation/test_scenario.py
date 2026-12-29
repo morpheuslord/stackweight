@@ -13,12 +13,14 @@ from stackweight.models.values import Source
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
 from stackweight.scenario.apply import apply_scenario
+from stackweight_server.db.models import ScenarioRecord
 from stackweight_server.evaluation.evaluator import input_hash, known_types, mark_unknown_types
 from stackweight_server.evaluation.scenario import (
     ScenarioSpec,
     default_adjustments,
     to_core_scenario,
 )
+from stackweight_server.evaluation.store import spec_of, store_spec
 from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.org_settings import OrgSettings
 from stackweight_server.project_settings import ProjectSettings
@@ -221,3 +223,14 @@ def test_the_region_of_a_described_cluster_is_its_own_setting(tmp_path: Path) ->
     assert (core.attribute_fills, ignored) == ({address: fills}, [])
     graph, _ = apply_scenario(stack, core, builtin_catalog())
     assert f"{address}#nodes" in graph.resources
+
+
+def test_usage_figures_are_stored_and_reach_the_engine(tmp_path: Path) -> None:
+    figures = {"aws_s3_bucket.b": {"stored_bytes": 5e9}}
+    record = ScenarioRecord()
+    store_spec(record, ScenarioSpec(usage=figures))
+    assert spec_of(record).usage == figures
+    core, ignored = to_core_scenario(parsed_stack(tmp_path), spec_of(record), PricingAdjustments())
+    assert (core.usage, ignored) == (figures, [])
+    store_spec(record, ScenarioSpec())
+    assert record.unknown_fills == {"attributes": {}, "variables": {}}

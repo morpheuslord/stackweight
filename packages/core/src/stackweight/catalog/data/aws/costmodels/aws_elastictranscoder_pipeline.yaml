@@ -1,0 +1,10 @@
+type: aws_elastictranscoder_pipeline
+provider: aws
+references:
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/elastictranscoder_pipeline
+components: []
+gaps:
+  - id: retired
+    when: "true"
+    reason: >-
+      AWS has ended Elastic Transcoder; use MediaConvert instead

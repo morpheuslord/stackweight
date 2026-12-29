@@ -1,0 +1,14 @@
+# azurerm_palo_alto_next_generation_firewall_virtual_network_strata_cloud_manager: a firewall of
+# Palo Alto Networks, billed through the Azure marketplace by the hour, by the data and by its
+# features.
+type: azurerm_palo_alto_next_generation_firewall_virtual_network_strata_cloud_manager
+provider: azure
+references:
+  - https://azuremarketplace.microsoft.com/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Palo Alto Networks sets the price and bills it through the Azure marketplace; add the price of
+      your plan as an outside service

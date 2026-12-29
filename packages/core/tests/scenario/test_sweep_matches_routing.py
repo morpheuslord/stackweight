@@ -104,6 +104,16 @@ def _reference(
     )
     counts = estimate.coverage.counts
     unpriced = counts.get(ResourceState.UNPRICED, 0)
+    # A resource with a charge that has no price counts, though its others are in the total.
+    unpriced += len(
+        {
+            item.address
+            for item in estimate.line_items
+            if not item.priced
+            and item.category != "hidden"
+            and estimate.resource_states[item.address] is not ResourceState.UNPRICED
+        }
+    )
     priced = counts.get(ResourceState.PRICED, 0) + counts.get(
         ResourceState.PRICED_WITH_ASSUMPTIONS, 0
     )

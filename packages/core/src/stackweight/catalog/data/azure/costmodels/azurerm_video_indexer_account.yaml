@@ -1,0 +1,12 @@
+# azurerm_video_indexer_account: minutes of video and audio it indexes.
+type: azurerm_video_indexer_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/video-indexer/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the account bills each minute it indexes by preset; add your minutes with the rates of the
+      Video Indexer page as an outside service

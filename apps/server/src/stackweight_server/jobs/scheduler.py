@@ -1,5 +1,7 @@
 """The scheduler process: enqueues price refreshes on the ``PRICING_REFRESH_CRON`` schedule.
 
+``PRICING_SCHEDULES`` gives a provider a time of its own, or turns its schedule off.
+
 Once an hour it also queues ``check_alerts``.
 
 It only sends messages. It never imports the price fetchers or the job code, so it needs no
@@ -51,9 +53,23 @@ def scheduled_providers(settings: Settings) -> list[str]:
     return [p for p in PRICED_PROVIDERS if p not in without_key]
 
 
-def enqueue_refreshes(settings: Settings, queue: JobQueue) -> list[str]:
-    """Send one ``refresh_prices`` message per scheduled provider; return the message ids."""
-    return [queue.refresh_prices(provider) for provider in scheduled_providers(settings)]
+def enqueue_refreshes(settings: Settings, queue: JobQueue, cron: str | None = None) -> list[str]:
+    """Send one ``refresh_prices`` message per provider scheduled at ``cron``.
+
+    Args:
+        settings: The server's settings.
+        queue: Where the messages go.
+        cron: The schedule that fired; ``PRICING_REFRESH_CRON`` when omitted.
+
+    Returns:
+        The message ids.
+    """
+    fired = settings.pricing_refresh_cron if cron is None else cron
+    return [
+        queue.refresh_prices(provider)
+        for provider in scheduled_providers(settings)
+        if settings.pricing_cron(provider) == fired
+    ]
 
 
 def providers_without_prices(
@@ -148,15 +164,18 @@ def enqueue_missing_prices(
 def build_scheduler(settings: Settings, queue: JobQueue) -> BlockingScheduler:
     """Return a scheduler with the price refresh on ``pricing_refresh_cron`` and the alerts."""
     scheduler = BlockingScheduler(timezone="UTC")
-    scheduler.add_job(
-        enqueue_refreshes,
-        CronTrigger.from_crontab(settings.pricing_refresh_cron, timezone="UTC"),
-        args=[settings, queue],
-        id=REFRESH_JOB_ID,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=3600,
-    )
+    own = {settings.pricing_cron(provider) for provider in scheduled_providers(settings)}
+    others = sorted(cron for cron in own if cron and cron != settings.pricing_refresh_cron)
+    for number, cron in enumerate([settings.pricing_refresh_cron, *others]):
+        scheduler.add_job(
+            enqueue_refreshes,
+            CronTrigger.from_crontab(cron, timezone="UTC"),
+            args=[settings, queue, cron],
+            id=REFRESH_JOB_ID if number == 0 else f"{REFRESH_JOB_ID}-{number}",
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=3600,
+        )
     # Scans and price pulls look at the alerts themselves. This finds what only time brings,
     # such as prices that nobody could read for a week.
     scheduler.add_job(

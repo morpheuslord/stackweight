@@ -1,0 +1,21 @@
+# google_model_armor_floorsetting: tokens of the prompts and answers that are screened; the first
+# two million a month are free. A floor setting screens by itself only what its integrated
+# services send.
+type: google_model_armor_floorsetting
+provider: gcp
+references:
+  - https://cloud.google.com/security-command-center/pricing
+  - https://cloud.google.com/security/products/model-armor
+components:
+  - id: tokens
+    unit: token
+    quantity: "usage.tokens_per_month"
+    usage_keys: [tokens_per_month]
+    when: "has(attrs.integrated_services) && size(attrs.integrated_services) > 0"
+    filters_checked: 2026-12-29
+    price:
+      service: Security Command Center
+      filters:
+        description: "Security Command Center Premium Model Armor"
+no_charge: >-
+  no service is connected to it

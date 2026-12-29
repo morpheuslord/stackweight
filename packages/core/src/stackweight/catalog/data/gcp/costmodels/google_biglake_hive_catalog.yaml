@@ -1,0 +1,25 @@
+# google_biglake_hive_catalog: calls to the catalog, for all that it holds: writes and lists, and
+# reads. The files are billed on their bucket.
+type: google_biglake_hive_catalog
+provider: gcp
+references:
+  - https://cloud.google.com/products/lakehouse/pricing
+components:
+  - id: writes
+    unit: operation
+    quantity: "usage.class_a_operations_per_month"
+    usage_keys: [class_a_operations_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: BigLake
+      filters:
+        description_prefix: "Class A API call usage"
+  - id: reads
+    unit: operation
+    quantity: "usage.class_b_operations_per_month"
+    usage_keys: [class_b_operations_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: BigLake
+      filters:
+        description_prefix: "Class B API call usage"
