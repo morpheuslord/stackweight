@@ -69,28 +69,27 @@ cdk.aws_instance.ShopApp/Api/Server0                          root_volume_storag
 cdk.aws_instance.ShopApp/Worker/Server0                       instance_hours                fixed           730 hour        62.05
 cdk.aws_instance.ShopApp/Worker/Server0                       root_volume_storage           hidden       50 GB-month         4.55
 cdk.aws_lb.ShopApp/Edge                                       application_hours             fixed           730 hour        17.52
-cdk.aws_lb.ShopApp/Edge                                       application_lcu               hidden                 -            -
+cdk.aws_lb.ShopApp/Edge                                       application_lcu               hidden     14.6 LCU-hour         0.12
 cdk.aws_lb.ShopApp/Edge                                       load_balancer_node_addresses  hidden         1460 hour         7.30
 cdk.aws_nat_gateway.ShopNetwork/Vpc/PublicSubnet1/NATGateway  hours                         fixed           730 hour        40.88
 ...
 
-Total: 1255.47 USD per month
-Range: 1255.47 to 1255.47 USD per month
-Coverage: 88% of resources (5 priced, 7 with assumptions, 36 free, 6 not priced, 0 excluded)
-Not in the total: 1 charge has no price, on resources that are priced otherwise
-Not priced:
-  cdk.aws_cloudfront_distribution.ShopApp/Cdn: unknown_input: usage figure bytes_out_per_month is not set for cdk.aws_cloudfront_distribution.ShopApp/Cdn
-  cdk.aws_cloudwatch_log_group.ShopApp/Api/Logs: unknown_input: usage figure log_bytes_ingested_per_month is not set ...
-  cdk.aws_cloudwatch_log_group.ShopApp/Worker/Logs: unknown_input: usage figure log_bytes_ingested_per_month is not set ...
-  cdk.aws_s3_bucket.ShopData/Uploads: unknown_input: usage figure stored_bytes is not set for cdk.aws_s3_bucket.ShopData/Uploads
-  cdk.aws_sqs_queue.ShopData/Jobs: unknown_input: usage figure requests_per_month is not set for cdk.aws_sqs_queue.ShopData/Jobs
-  cdk.aws_sqs_queue.ShopData/JobsDeadLetters: unknown_input: usage figure requests_per_month is not set for cdk.aws_sqs_queue.ShopData/JobsDeadLetters
-  cdk.aws_lb.ShopApp/Edge (aws.lb_capacity_units): unknown_input: usage figure active_connections is not set ...
+Total: 1255.93 USD per month
+Range: 1255.79 to 1256.16 USD per month
+  of which worked out: $0.46, between $0.00 and $46.39
+Coverage: 100% of resources (5 priced, 13 with assumptions, 36 free, 0 not priced, 0 excluded)
+Could save 1.22 USD per month: CloudFront Free flat-rate plan for cdk.aws_cloudfront_distribution.ShopApp/Cdn (0.00 instead of 1.22; not in the total)
+Worked out, as nobody gave the figure:
+  bytes_out_per_month of cdk.aws_cloudfront_distribution.ShopApp/Cdn ($1.10): Assumed, light use: 10 GB a month
+  log_bytes_ingested_per_month of 2 resources ($1.34): Assumed: 1 GB of logs a month, as nothing in the code says what writes here
+  requests_per_month of 3 resources ($0.20): Assumed, light use: 100,000 requests a month
+  stored_bytes of cdk.aws_s3_bucket.ShopData/Uploads ($0.25): Assumed, light use: 10 GB stored
+  ...
 Prices: aws aws-20261225T081215Z-005fb3e524e1
 ```
 
 The rows of the other servers, the CDN, the logs, the bucket and the queues are left out here. What
-is not priced waits for the traffic, which the next step gives.
+depends on the traffic is priced for [a light use](estimate.md#figures-nobody-gave) until the next step gives it.
 
 ## Put a load on it
 

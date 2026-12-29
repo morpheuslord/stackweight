@@ -330,7 +330,7 @@ returns an `Estimate`. `usage` maps a resource address to monthly usage figures 
 - Hidden-cost rules add items with `category="hidden"` and `rule_id`.
 - `PricingAdjustments` holds per-provider discounts, commitments, credits (`credits_usd`), the
   range multipliers (`range_low` 0.7, `range_high` 1.5), an optional display currency,
-  `free_allowances` (on by default) and `month_hours` (730 by default). Discounts,
+  `free_allowances` and `worked_out_usage` (both on by default) and `month_hours` (730 by default). Discounts,
   commitments, credits, free allowances and the discounts a provider applies by itself appear
   as their own negative line items (`adjustment:discount`, `adjustment:reserved`,
   `adjustment:savings_plan`, `adjustment:credit`, `adjustment:automatic_discount` and

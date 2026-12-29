@@ -344,10 +344,7 @@ class Evaluator:
                 with_saturation=with_saturation,
                 on_step=step,
             )
-        context = with_requests(
-            self._context(scenario, definitions, graph, excluded, usage),
-            self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
-        )
+        context = self._context(scenario, definitions, graph, excluded, usage)
         memo = PricingMemo()  # for this evaluation only: its graph and prices do not change
         estimate = self._estimate.estimate(
             graph,
@@ -472,10 +469,7 @@ class Evaluator:
             load.routing.flows if load is not None else (),
             excluded,
             memo=memo_for(graph) if memo_for is not None else None,
-            context=with_requests(
-                self._context(scenario, definitions, graph, excluded, usage),
-                self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
-            ),
+            context=self._context(scenario, definitions, graph, excluded, usage),
             offers=False,
         )
         runtime = definitions.doc.runtime if definitions is not None else ()
@@ -671,8 +665,10 @@ class Evaluator:
         context = usage_context(scenario, definitions, graph, by_hand)
         if definitions is None:
             return context
-        calm = self._load.steady_usage(graph, definitions, scenario.load_inputs, excluded)
-        return replace(context, steady=calm)
+        inputs = scenario.load_inputs
+        calm = self._load.steady_usage(graph, definitions, inputs, excluded)
+        rates = self._load.action_rates(definitions, inputs)
+        return replace(with_requests(context, rates), steady=calm)
 
     def _sweep(
         self,
@@ -712,7 +708,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo,
-                with_requests(replace(context, steady=calm), rates),
+                replace(with_requests(context, rates), steady=calm),
             )
             return total, peaks, unpriced
 

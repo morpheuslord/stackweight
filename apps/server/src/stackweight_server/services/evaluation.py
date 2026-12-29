@@ -177,9 +177,15 @@ def compare_estimates(
         by_category=_deltas(base.totals.by_category, other.totals.by_category),
         by_resource=_deltas(_by_resource(base), _by_resource(other)),
         state_changes=states,
-        base_unpriced=base.coverage.counts.get(ResourceState.UNPRICED, 0),
-        other_unpriced=other.coverage.counts.get(ResourceState.UNPRICED, 0),
+        base_unpriced=_incomplete(base),
+        other_unpriced=_incomplete(other),
     )
+
+
+def _incomplete(estimate: Estimate) -> int:
+    """Return how many resources have no price, or a charge that has none."""
+    coverage = estimate.coverage
+    return coverage.counts.get(ResourceState.UNPRICED, 0) + coverage.partly_priced
 
 
 def _text(value: object) -> str:

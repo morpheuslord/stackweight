@@ -882,37 +882,23 @@
           "load_balancer_type": "code",
           "usage.active_connections": "assumed",
           "usage.bytes_processed_per_month": "usage",
-          "usage.lcu_hours_per_month": "usage",
+          "usage.lcu_hours_per_month": "assumed",
           "usage.new_connections_per_s": "assumed",
           "usage.rule_evaluations_per_s": "usage"
         },
         "label": null,
-        "monthly_usd": "5052.61230468750000",
+        "monthly_usd": "5052.6123046880",
         "price_skus": [
           "FIXTURE-ALB-LCU"
         ],
         "priced": true,
-        "quantity": "631576.5380859375",
+        "quantity": "631576.538086",
         "reason": null,
         "rule_id": "aws.lb_capacity_units",
         "snapshot_id": "aws-20261201T000000Z-42590db34641",
         "tier_pool": null,
         "unit": "LCU-hour",
-        "unit_price_usd": "0.0080",
-        "worked_out": {
-          "figures": [
-            {
-              "high": 1200.0,
-              "key": "active_connections",
-              "low": 0.0,
-              "reason": "Assumed, light use: 60 connections open at a time",
-              "reference": "https://aws.amazon.com/elasticloadbalancing/pricing/",
-              "value": 60.0
-            }
-          ],
-          "high_usd": "5052.61230468750000",
-          "low_usd": "5052.61230468750000"
-        }
+        "unit_price_usd": "0.0080"
       },
       {
         "address": "aws_lb.api",
@@ -1194,8 +1180,8 @@
     ],
     "month": 1,
     "range_usd": [
-      "37095.9547453613260250000000",
-      "78001.5144543456986250000000"
+      "37095.9547453616760250000000",
+      "78001.5144543464486250000000"
     ],
     "resource_reasons": {
       "aws_cloudfront_origin_access_control.media": "free: the catalog lists aws_cloudfront_origin_access_control as free",
@@ -1270,28 +1256,28 @@
     "totals": {
       "by_category": {
         "fixed": "286.6100",
-        "hidden": "5067.83230468750000",
+        "hidden": "5067.8323046880",
         "usage": "47081.097331542965750000000"
       },
       "by_provider": {
-        "aws": "52435.539636230465750000000"
+        "aws": "52435.539636230965750000000"
       },
       "by_service": {
         "AmazonCloudFront": "40172.40155273437200",
         "AmazonCloudWatch": "0E-21",
-        "AmazonEC2": "5387.57230468750000",
+        "AmazonEC2": "5387.5723046880",
         "AmazonRDS": "268.105778808593750",
         "AmazonS3": "6596.5100000",
         "AmazonVPC": "10.9500"
       },
-      "total_usd": "52435.539636230465750000000"
+      "total_usd": "52435.539636230965750000000"
     },
     "viewers": null,
     "worked_out": {
-      "high_usd": "5081.61230468750000000000",
-      "lines": 6,
-      "low_usd": "5052.612304687500000",
-      "usd": "5052.842304687500000000000"
+      "high_usd": "29.00000000000000000000",
+      "lines": 5,
+      "low_usd": "0E-15",
+      "usd": "0.230000000000000000000"
     }
   },
   "input_hash": "1dcbe4af92c14bed25a9fcd29528d24fbd15c4ef7689aaeaddf1ad1c883c9872",
@@ -1450,7 +1436,7 @@
           "62.59333333333332707400",
           "62.59333333333332707400",
           "62.59333333333332707400",
-          "3385.441536458332994789179688",
+          "3385.441536458666328122513021",
           "0E-8"
         ],
         [
@@ -1460,7 +1446,7 @@
           "31.29666666666666353700",
           "31.29666666666666353700",
           "31.29666666666666353700",
-          "1692.720768229166497394589844",
+          "1692.720768229333164061256510",
           "6570.21904761904761902900"
         ],
         [
@@ -1470,7 +1456,7 @@
           "0.00000",
           "0.00000",
           "0.00000",
-          "0E-15",
+          "0E-11",
           "26.2909523809523809516800"
         ]
       ]
