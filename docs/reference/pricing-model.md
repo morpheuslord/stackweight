@@ -125,8 +125,8 @@ snapshot. When a cluster or database pays it, "Could save" shows what an upgrade
 
 - **Savings Plans and Reserved Instances** cut compute hours by up to about 72% for a one- or
   three-year commitment. **Spot** cuts up to 90% with interruptions. Stackweight shows
-  commitments as separate negative lines. Reserved Instance rates come from the price list; for a
-  Savings Plan you give the percentage it saves
+  commitments as separate negative lines. The rates of Reserved Instances and of Compute Savings
+  Plans come from the price list; for other plans you give the percentage they save
   ([Commitments](../getting-started/estimate.md#commitments)).
 - **Always-free allowances** apply to every account every month: CloudFront 1 TB out and 10
   million requests, internet egress 100 GB, SQS 1 million requests, CloudWatch 5 GB of logs, 10

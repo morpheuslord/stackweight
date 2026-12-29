@@ -48,6 +48,9 @@ came before it are summed up in its entry.
 - `stackweight access` and the Access tab show the ways in that are not open to the internet: who gets in through Twingate,
   Tailscale or a Cloudflare tunnel, to which resources, and what runs the connector. See
   [Private access](https://morpheuslord.github.io/stackweight/getting-started/private-access/).
+- A price pull reads each service on its own: one that fails keeps its last prices, with their age, while the others are
+  updated, and files that did not change are not downloaded again. `PRICING_SCHEDULES` gives a provider a time of its own.
+- AWS Compute Savings Plans are priced from the rates AWS publishes, for shared machines and Fargate, without a `discount_pct`.
 - A scenario takes monthly usage figures in `usage`, by address and usage key. The Coverage page and drawer give them for all
   resources at once or one by one.
 

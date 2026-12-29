@@ -8312,6 +8312,7 @@ export interface components {
             not_configured: string | null;
             /** Regions Limit */
             regions_limit: string[] | null;
+            schedule: components["schemas"]["ScheduleOut"] | null;
             active: components["schemas"]["SnapshotDetailOut"] | null;
             running: components["schemas"]["SnapshotDetailOut"] | null;
             /** Snapshots */
@@ -9545,6 +9546,23 @@ export interface components {
         /** @enum {string} */
         ServiceName: "eks" | "aks" | "gke" | "self-managed";
         /**
+         * ServicePricesOut
+         * @description How current the prices of one service in a snapshot are.
+         */
+        ServicePricesOut: {
+            /** Service */
+            service: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "read" | "unchanged" | "partly" | "kept" | "missing";
+            /** Read At */
+            read_at: string | null;
+            /** Why */
+            why?: string | null;
+        };
+        /**
          * SessionOut
          * @description A started session: the user and the CSRF token to send with unsafe requests.
          */
@@ -9756,6 +9774,8 @@ export interface components {
             problems: string[];
             /** Kept Rows */
             kept_rows: number;
+            /** Service Prices */
+            service_prices: components["schemas"]["ServicePricesOut"][];
             /** Estimated Bytes */
             estimated_bytes: number | null;
         };

@@ -82,13 +82,26 @@ Changing the password, a reset and disabling the account end remembered sessions
 | --- | --- | --- |
 | `GCP_PRICING_API_KEY` | none (file) | API key for the Google Cloud Billing Catalog API ([how to create one](../deploy/komodo.md#google-cloud-prices)). GCP prices are not refreshed without it. AWS and Azure need no key. |
 | `PRICING_REFRESH_CRON` | `0 2 * * *` | When the scheduler queues a price refresh, as a five-field cron expression in UTC. |
+| `PRICING_SCHEDULES` | none | Times of their own for some providers, as a JSON object of five-field cron expressions in UTC, such as `{"azure": "0 5 * * 0", "vercel": "off"}`. `off` pulls only on demand, after the first pull that a new installation makes. The others follow `PRICING_REFRESH_CRON`. The names are `aws`, `azure`, `gcp`, `cloudflare`, `vercel`, `netlify`, `supabase`, `neon`, `mongodbatlas` and `upstash`. |
 | `PRICING_REGIONS` | none | Regions to download AWS, Azure and Google Cloud prices for. All regions when unset. The other platforms are small and always read whole. A stack in a region left out shows its prices as Unknown. |
-| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. An all-region AWS snapshot is about 17 GB in PostgreSQL, Azure about 0.7 GB. |
+| `PRICING_KEEP_SNAPSHOTS` | `3` | Snapshots kept per provider, the active one included. Older ones are deleted with their rows after each refresh. An all-region AWS snapshot is about 17 GB in PostgreSQL and the Compute Savings Plans rates in it add a few more, Azure about 0.7 GB. |
 | `MAX_PRICE_IMPORT_BYTES` | `4294967296` (4 GiB) | Largest snapshot file accepted by `POST /api/v1/pricing/import`. |
 
-A refresh is refused, and the active prices stay as they were, when any price list service
-has more than 20 percent fewer rows than in the active snapshot. An administrator can force
-it with `force` in the API or `--force` on the command line.
+AWS, Azure and Google Cloud price lists are read piece by piece: a file for each service and
+region on AWS, the pages of a service elsewhere. A piece that breaks off is asked for again
+after the others and goes on where it stopped. What still cannot be read keeps the last prices
+read, with their age: the Prices page and `GET /api/v1/pricing/library` name each such service,
+when its prices were read and what went wrong. A service that never had any prices shows as
+Unknown in estimates, never as free. An AWS file whose edition the active prices already hold
+is not downloaded again.
+
+A service that has more than 20 percent fewer rows than in the active snapshot is treated the
+same way: it keeps its last prices while the other services take their new ones. An
+administrator can take the new rows with `force` in the API or `--force` on the command line.
+A price read from a published page (Cloudflare, Vercel and the other platforms) that is more
+than three times higher or lower than the last one read there is held back as well, since that is
+more often a rewritten page than a new price; the Prices page names it, and `force` takes it.
+A refresh that brings nothing usable at all is refused, and the active prices stay as they were.
 
 ## Single sign-on
 

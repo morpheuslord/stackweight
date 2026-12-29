@@ -24977,6 +24977,16 @@
             ],
             "title": "Regions Limit"
           },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "anyOf": [
               {
@@ -25017,6 +25027,7 @@
           "configured",
           "not_configured",
           "regions_limit",
+          "schedule",
           "active",
           "running",
           "snapshots",
@@ -27758,6 +27769,56 @@
           "self-managed"
         ]
       },
+      "ServicePricesOut": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "read",
+              "unchanged",
+              "partly",
+              "kept",
+              "missing"
+            ],
+            "title": "State"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "state",
+          "read_at"
+        ],
+        "title": "ServicePricesOut",
+        "description": "How current the prices of one service in a snapshot are."
+      },
       "SessionOut": {
         "properties": {
           "user": {
@@ -28239,6 +28300,13 @@
             "type": "integer",
             "title": "Kept Rows"
           },
+          "service_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ServicePricesOut"
+            },
+            "type": "array",
+            "title": "Service Prices"
+          },
           "estimated_bytes": {
             "anyOf": [
               {
@@ -28268,6 +28336,7 @@
           "services",
           "problems",
           "kept_rows",
+          "service_prices",
           "estimated_bytes"
         ],
         "title": "SnapshotDetailOut",

@@ -35,7 +35,7 @@ from typing import Any, Final
 import httpx
 
 from stackweight.pricing.errors import FetchError
-from stackweight.pricing.fetchers.base import PoliteHttp, PriceRow, require_https
+from stackweight.pricing.fetchers.base import PoliteHttp, PricePart, PriceRow, require_https
 from stackweight.pricing.fetchers.jsonpages import decode_json_object, text
 from stackweight.pricing.source import Term
 
@@ -83,6 +83,7 @@ class GcpCatalogFetcher:
         self._base = require_https(base_url).rstrip("/")
         self._http = http or PoliteHttp(client)
         self.problems: list[str] = []
+        self._listed: dict[str, str] | None = None
 
     def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
         """Yield every USD price row of ``services`` in ``regions`` (all when ``None``).
@@ -97,6 +98,26 @@ class GcpCatalogFetcher:
         ids = self._service_ids(services)
         for name in sorted(ids):
             yield from self.resume(ids[name], name, regions)
+
+    def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
+        """Return the one piece that holds ``service``, or none when Google does not list it.
+
+        A read goes on at the page it stopped at.
+
+        Raises:
+            FetchError: When the list of services cannot be read.
+        """
+        if self._listed is None:
+            self._listed = self._all_service_ids()
+        service_id = self._listed.get(service)
+        if service_id is None:
+            return []
+
+        def read(resume_from: str | None) -> Iterator[PriceRow]:
+            token = (resume_from or "").partition(":")[2] or None
+            return self.resume(service_id, service, regions, token)
+
+        return [PricePart(service, None, read, resumable=True)]
 
     def resume(
         self,
@@ -127,7 +148,7 @@ class GcpCatalogFetcher:
                 )
             except FetchError as exc:
                 where = f"{service_id}:{token or ''}"
-                raise FetchError(str(exc), resume_from=where) from exc
+                raise FetchError(str(exc), resume_from=where, final=exc.final) from exc
             for sku in _list(page, "skus"):
                 yield from _rows(sku, service, regions)
             token = text(page.get("nextPageToken")) or None
@@ -135,6 +156,18 @@ class GcpCatalogFetcher:
                 return
 
     def _service_ids(self, services: set[str]) -> dict[str, str]:
+        listed = self._all_service_ids()
+        found = {name: listed[name] for name in services if name in listed}
+        missing = sorted(services - found.keys())
+        if missing:
+            msg = f"GCP services not found in the billing catalog: {', '.join(missing)}"
+            if not found:
+                raise FetchError(msg)
+            self.problems.append(msg)
+        return found
+
+    def _all_service_ids(self) -> dict[str, str]:
+        """Return the id of every service Google lists, by its name and by the id itself."""
         found: dict[str, str] = {}
         token: str | None = None
         seen: set[str] = set()
@@ -149,18 +182,12 @@ class GcpCatalogFetcher:
             for entry in _list(page, "services"):
                 service_id = text(entry.get("serviceId"))
                 for name in (text(entry.get("displayName")), service_id):
-                    if name in services and service_id:
+                    if name and service_id:
                         found.setdefault(name, service_id)
             next_token = text(page.get("nextPageToken"))
             if not next_token or next_token in seen:
                 break
             token = next_token
-        missing = sorted(services - found.keys())
-        if missing:
-            msg = f"GCP services not found in the billing catalog: {', '.join(missing)}"
-            if not found:
-                raise FetchError(msg)
-            self.problems.append(msg)
         return found
 
 

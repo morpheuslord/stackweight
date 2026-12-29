@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Final, Protocol, Self
+from typing import Final, Protocol, Self, runtime_checkable
 from urllib.parse import urlsplit
 
 import httpx
@@ -78,6 +79,45 @@ class PriceFetcher(Protocol):
         Raises:
             FetchError: When the provider's API fails after retries or returns data the
                 fetcher cannot read.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class PricePart:
+    """A piece of a price list that is read on its own, such as one region's file.
+
+    Attributes:
+        service: The service, as the catalog names it.
+        region: The region the piece is for, or ``None`` when it holds all that was asked for.
+        read: Yields the rows, from the beginning or from the ``resume_from`` of the
+            :class:`FetchError` that stopped an earlier read.
+        version: The provider's own mark of this edition of the list. The same mark means the
+            same prices, so the piece need not be read again. ``None`` when there is none.
+        resumable: Whether ``read`` can go on where it stopped, without giving a row twice.
+    """
+
+    service: str
+    region: str | None
+    read: Callable[[str | None], Iterator[PriceRow]]
+    version: str | None = None
+    resumable: bool = False
+
+
+@runtime_checkable
+class PartFetcher(Protocol):
+    """A fetcher whose price list comes in pieces that can fail one by one."""
+
+    @property
+    def provider(self) -> str:
+        """The provider name."""
+        ...
+
+    def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
+        """Return the pieces that hold ``service`` in ``regions`` (all when ``None``).
+
+        Raises:
+            FetchError: When the provider's index of the service cannot be read.
         """
         ...
 
@@ -211,7 +251,7 @@ class PoliteHttp:
             if response.is_success:
                 return response
             msg = f"{_display(url)} answered HTTP {response.status_code}"
-            raise FetchError(msg)
+            raise FetchError(msg, final=response.status_code not in RETRY_STATUSES)
 
     def _pause(self, url: str, response: httpx.Response, pauses: int) -> None:
         """Wait as long as a server that has too many requests asks for, and go slower after."""

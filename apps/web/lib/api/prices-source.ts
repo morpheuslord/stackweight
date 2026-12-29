@@ -147,6 +147,7 @@ export function createMockPricesSource(): PricesSource {
         services: _v,
         problems: _p,
         kept_rows: _k,
+        service_prices: _y,
         estimated_bytes: _e,
         ...snapshot
       } = active;
