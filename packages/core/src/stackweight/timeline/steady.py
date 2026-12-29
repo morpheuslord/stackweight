@@ -14,6 +14,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from stackweight.load.always import Staying
 from stackweight.load.parts import STANDBY
 from stackweight.timeline.awaiting import reached
 from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way
@@ -145,7 +146,8 @@ class LimitUse(_Model):
         use_average: The share used at average load, with the instances its scaling has then.
         use_peak: The same at peak load.
         holds_until: The multiple of average load at which it is full, with every instance
-            its scaling may add. None when it is beyond 1,000 times.
+            its scaling may add. What is steady stays as it is. None when it is beyond 1,000
+            times.
         capacity: What it takes, in ``unit``, with the instances there are.
         unit: The unit.
         source: Where the capacity comes from.
@@ -153,6 +155,9 @@ class LimitUse(_Model):
         instances: The instances, or the units of a table, that its scaling has at the peak; None
             when these are as many as it starts with.
         use_at_start: The share used at peak load if it stayed at the number it starts with.
+        steady: The part of the average use that is no higher at the peak.
+        fixed: The part of the use at the peak that stays when the users grow, such as that of
+            containers that are always there.
     """
 
     address: str
@@ -168,6 +173,8 @@ class LimitUse(_Model):
     members: list[str] = []
     instances: float | None = None
     use_at_start: float | None = None
+    steady: float = 0.0
+    fixed: float = 0.0
 
     @property
     def where(self) -> str:
@@ -532,13 +539,47 @@ def _with_more(use: float, added: float, count: float) -> dict[str, float]:
     return {"instances": count, "use_at_start": min(use * added, 1e9)}
 
 
-def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUse]:
+def _staying(
+    model: LoadModel, staying: Staying | None, taken: Mapping[int, float]
+) -> dict[str, float]:
+    """Return what a limit says of the work that stays while the rest grows, if any.
+
+    Args:
+        model: The model.
+        staying: What stays.
+        taken: What one event of each action takes of the limit, by action position.
+    """
+    if staying is None:
+        return {}
+    actions = model.actions
+    parts = [(actions[i].name, actions[i].rate * each) for i, each in taken.items()]
+    steady, fixed = staying.shares(parts)
+    return {k: v for k, v in (("steady", steady), ("fixed", fixed)) if v > 1e-9}
+
+
+def _until(all_of_it: float, steady: float) -> float | None:
+    """Return the multiple of the average at which a limit is full while its steady part stays.
+
+    Args:
+        all_of_it: The multiple if everything grew.
+        steady: The part of the average use that stays.
+    """
+    if steady >= 1 - 1e-9:
+        return None if all_of_it >= 1 else 0.0
+    until = max(all_of_it - steady, 0.0) / (1 - steady) if steady > 0 else all_of_it
+    return until if until <= MOST_SCALE else None
+
+
+def limits_at(
+    model: LoadModel, average: Settled, peak: Settled, staying: Staying | None = None
+) -> list[LimitUse]:
     """Return every limit with its use at average and peak load, the fullest first.
 
     Args:
         model: The model.
         average: The steady state at average load.
         peak: The steady state at peak load.
+        staying: What of the load stays while the rest grows; nothing when not given.
     """
     low, high = average.system, peak.system
     most = most_instances(model)
@@ -576,6 +617,10 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                                      grown / max(low.use[s], 1e-12))  # fmt: skip
             connections[station.pool] = min(connections[station.pool], until)
         count = pool.instances if station.per_instance else 1.0
+        taken = station.work
+        if station.towards >= 0:
+            taken = {i: low.held_at_rest[i].get(s, 0.0) for i in range(len(model.actions))}
+        stays = _staying(model, staying, taken)
         out.append(
             LimitUse(
                 address=pool.address,
@@ -584,12 +629,13 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 label=station.label,
                 use_average=min(use_low, 1e9),
                 use_peak=min(use_high, 1e9),
-                holds_until=until if until <= MOST_SCALE else None,
+                holds_until=_until(until, stays.get("steady", 0.0)),
                 capacity=station.capacity * count,
                 unit=station.unit,
                 source=station.source,
                 account_wide=station.is_account_limit,
                 **_with_more(use_high, added, high.capacity[s] if station.autoscale else then),
+                **stays,
             )
         )
     for p, pool in enumerate(model.pools):
@@ -614,6 +660,8 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
             if until > _FILLED * connections[p]:
                 # Requests that wait for a connection are what takes the places.
                 until = max(until, connections[p])
+        handled = {i: low.at_rest[i] for i, a in enumerate(model.actions) if a.handler == p}
+        stays = _staying(model, staying, handled)
         out.append(
             LimitUse(
                 address=pool.address,
@@ -622,12 +670,13 @@ def limits_at(model: LoadModel, average: Settled, peak: Settled) -> list[LimitUs
                 label=elastic.hard_limit if function and elastic else "requests at once",
                 use_average=low.occupied[p],
                 use_peak=high.occupied[p],
-                holds_until=until if until <= MOST_SCALE else None,
+                holds_until=_until(until, stays.get("steady", 0.0)),
                 capacity=room,
                 unit="requests at once",
                 source="lambda.account_concurrency" if function else "runtime setting",
                 account_wide=function,
                 **_with_more(high.occupied[p], added, then),
+                **stays,
             )
         )
     # At the same load, what fills the places comes before the places.

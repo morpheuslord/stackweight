@@ -36,7 +36,9 @@ def _at_peak(
             continue
         pair = names.get(hop.source, hop.source), names.get(hop.target, hop.target)
         units.setdefault(pair, set()).add(_UNITS.get(hop.operation, "requests"))
-        out[pair] = out.get(pair, 0.0) + hop.per_s_avg * load.routing.peak_factor
+        calm = sum(hop.by_action.get(action, 0.0) for action in load.routing.steady)
+        peak = (hop.per_s_avg - calm) * load.routing.peak_factor + calm
+        out[pair] = out.get(pair, 0.0) + peak
     return out
 
 
