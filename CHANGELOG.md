@@ -64,7 +64,7 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
 - A file with values (`--var-file`) goes only to the code that it is for, in every format: a parameter file for
   Azure is no longer a mistake to Terraform, nor a Helm values file one to CloudFormation. One that is for nothing
   in the project is named in a warning, and so is one that no reader can read, once and with what was expected.
-  `stackweight parse` prints these warnings.
+  `stackweight parse`, `scan` and `push` print these warnings.
 - An error that a command did not expect ends in one line that says what was being read, not in a page of
   traceback. `stackweight --traceback` or `STACKWEIGHT_TRACEBACK=1` shows the traceback for a bug report.
 - Objects or lists nested thousands deep in a variable file, or in Terraform's list of modules, stopped a scan.

@@ -38,6 +38,7 @@ from stackweight.cli.repo_text import (
     unpriced_words,
 )
 from stackweight.cli.signin import default_server
+from stackweight.cli.stack_inputs import warn_about_values
 from stackweight.cli.tag_rules import RequireTag, untagged_json
 from stackweight.environments.words import unused_words
 from stackweight.history.system import suggest_copies
@@ -341,9 +342,12 @@ def _look(
     snapshots = _snapshots(session, prices)
     tell = short_step(quiet)
     try:
-        return examine(session, flags, snapshots=snapshots, remote=remote, tell=tell)
+        look = examine(session, flags, snapshots=snapshots, remote=remote, tell=tell)
     finally:
         tell("")
+    if look.stack is not None:
+        warn_about_values(look.stack)
+    return look
 
 
 def scan_cmd(
