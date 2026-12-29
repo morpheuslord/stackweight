@@ -27,5 +27,5 @@ a73d62119074029248d2bed064064ca709910adb:packages/core/tests/fixtures/stacks/cdk
 ccbe6c9156f690a54d5fe11d35f09bb84a2b5cf2:tools/ci/postgres-upgrade.sh:generic-api-key:113
 # A made-up database password in the tests that pick an environment.
 0f3f394adffac1430a910f6d8d613f89b5a0fba6:packages/core/tests/parsers/test_pick_environment.py:generic-api-key:33
-# A made-up token in the test that takes private words out of a price report.
+# A made-up token in the tests that remove secrets from a price report.
 8b532dbc1a03a4355aa78b0b1105d20917988e74:packages/core/tests/reports/test_fill.py:generic-api-key:37

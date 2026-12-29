@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a problem with the install or with Stackweight
+    url: https://github.com/morpheuslord/stackweight/issues/new/choose
+    about: Issues are kept in the Stackweight repository.
+  - name: Report a security vulnerability
+    url: https://github.com/morpheuslord/stackweight/security/advisories/new
+    about: Report security problems privately. Do not open a public issue for them.
