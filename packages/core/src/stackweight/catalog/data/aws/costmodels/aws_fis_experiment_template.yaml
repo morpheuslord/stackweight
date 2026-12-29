@@ -1,0 +1,25 @@
+# An experiment is billed for each minute that each of its actions runs.
+type: aws_fis_experiment_template
+provider: aws
+references:
+  - https://aws.amazon.com/fis/pricing/
+components:
+  - id: action_minutes
+    unit: minute
+    quantity: "usage.action_minutes_per_month"
+    usage_keys: [action_minutes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSFIS
+      filters:
+        usagetype_name: ActionMinute
+  - id: reports
+    unit: report
+    quantity: "usage.reports_per_month"
+    usage_keys: [reports_per_month]
+    when: "has(attrs.experiment_report_configuration)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSFIS
+      filters:
+        usagetype_name: ExperimentReport

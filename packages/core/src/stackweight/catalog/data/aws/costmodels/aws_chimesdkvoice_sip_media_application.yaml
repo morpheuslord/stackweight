@@ -1,0 +1,15 @@
+# Phone lines and numbers have prices of their own for each country.
+type: aws_chimesdkvoice_sip_media_application
+provider: aws
+references:
+  - https://aws.amazon.com/chime/chime-sdk/pricing/
+components:
+  - id: minutes
+    unit: minute
+    quantity: "usage.voice_minutes_per_month"
+    usage_keys: [voice_minutes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonChime
+      filters:
+        usagetype_name: SIP-Media-App-Minutes

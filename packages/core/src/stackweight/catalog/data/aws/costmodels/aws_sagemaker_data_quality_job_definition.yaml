@@ -1,0 +1,27 @@
+# The machines of the monitoring jobs that run by this definition. A schedule that names it adds
+# nothing.
+type: aws_sagemaker_data_quality_job_definition
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month * attrs.job_resources[0].cluster_config[0].instance_count"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.job_resources) && has(attrs.job_resources[0].cluster_config) && has(attrs.job_resources[0].cluster_config[0].instance_type)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Processing:${attrs.job_resources[0].cluster_config[0].instance_type}"
+  - id: volume
+    unit: GB-month
+    quantity: "usage.running_hours_per_month / month_hours * attrs.job_resources[0].cluster_config[0].instance_count * attrs.job_resources[0].cluster_config[0].volume_size_in_gb"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.job_resources) && has(attrs.job_resources[0].cluster_config) && has(attrs.job_resources[0].cluster_config[0].volume_size_in_gb)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Processing:VolumeUsage.gp2"

@@ -1,0 +1,32 @@
+type: aws_lambdaweb_function
+provider: aws
+references:
+  - https://aws.amazon.com/lambda/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: Lambda-Web-Request-ARM
+  - id: vcpu_time
+    unit: vCPU-second
+    quantity: "usage.vcpu_hours_per_month * 3600.0"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: Lambda-Web-vCPU-Second-ARM
+  - id: memory_time
+    unit: GB-second
+    quantity: "usage.memory_gb_hours_per_month * 3600.0"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: Lambda-Web-Memory-GB-Second-ARM

@@ -32,7 +32,7 @@ class PriceSelector(BaseModel):
             The resource's own region (known or not) then does not matter. In the catalog it may
             hold ``${...}`` templates, as filters do, for a place that the code gives: an
             ExpressRoute circuit is filed under the billing zone of its peering location, a
-            Google resource under its ``location``.
+            Google resource under its ``location``, a copy under the region it goes to.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

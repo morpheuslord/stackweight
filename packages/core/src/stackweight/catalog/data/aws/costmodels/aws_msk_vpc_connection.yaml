@@ -1,12 +1,24 @@
-# aws_msk_vpc_connection: private connections to a cluster by the hour.
+# By the hour for each cluster and sign-in method, and by the GB.
 type: aws_msk_vpc_connection
 provider: aws
 references:
   - https://aws.amazon.com/msk/pricing/
-components: []
-gaps:
+components:
   - id: connection_hours
-    when: "true"
-    reason: >-
-      private connectivity is billed by the hour for each cluster and sign-in method and by
-      the GB; add it as an outside service with the price from the MSK page
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Kafka.PrivateConnectivityHours
+  - id: data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: Kafka.PrivateConnectivity.BytesProcessed

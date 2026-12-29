@@ -1,0 +1,44 @@
+# On-demand machines of a fleet with one type, as many as its target needs, and the EMR fee for
+# each.
+type: aws_emr_instance_fleet
+provider: aws
+references:
+  - https://aws.amazon.com/emr/pricing/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/emr_instance_fleet
+components:
+  - id: ec2_hours
+    unit: hour
+    quantity: "month_hours * double(int((attrs.target_on_demand_capacity + (has(attrs.instance_type_configs[0].weighted_capacity) ? attrs.instance_type_configs[0].weighted_capacity : 1.0) - 1.0) / (has(attrs.instance_type_configs[0].weighted_capacity) ? attrs.instance_type_configs[0].weighted_capacity : 1.0)))"
+    when: "has(attrs.instance_type_configs) && size(attrs.instance_type_configs) == 1 && has(attrs.target_on_demand_capacity) && attrs.target_on_demand_capacity > 0.0"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonEC2
+      unit: Hrs
+      filters:
+        productFamily: Compute Instance
+        instanceType: "${attrs.instance_type_configs[0].instance_type}"
+        operatingSystem: Linux
+        tenancy: Shared
+        preInstalledSw: NA
+        capacitystatus: Used
+        licenseModel: No License required
+  - id: emr_hours
+    unit: hour
+    quantity: "month_hours * double(int((attrs.target_on_demand_capacity + (has(attrs.instance_type_configs[0].weighted_capacity) ? attrs.instance_type_configs[0].weighted_capacity : 1.0) - 1.0) / (has(attrs.instance_type_configs[0].weighted_capacity) ? attrs.instance_type_configs[0].weighted_capacity : 1.0)))"
+    when: "has(attrs.instance_type_configs) && size(attrs.instance_type_configs) == 1 && has(attrs.target_on_demand_capacity) && attrs.target_on_demand_capacity > 0.0"
+    filters_checked: 2026-12-29
+    price:
+      service: ElasticMapReduce
+      filters:
+        usagetype_name: "BoxUsage:${attrs.instance_type_configs[0].instance_type}"
+gaps:
+  - id: several_types
+    when: "!(has(attrs.instance_type_configs) && size(attrs.instance_type_configs) == 1 && has(attrs.target_on_demand_capacity) && attrs.target_on_demand_capacity > 0.0) && has(attrs.target_on_demand_capacity) && attrs.target_on_demand_capacity > 0.0"
+    reason: >-
+      EMR picks among the types of the fleet as it starts, so there is no one price;
+      list one type, or add the fleet's cost as an outside service
+  - id: spot
+    when: "has(attrs.target_spot_capacity) && attrs.target_spot_capacity > 0.0"
+    reason: >-
+      the price of spot instances changes from hour to hour and is not in the price
+      list; add what you expect to pay as an outside service

@@ -75,6 +75,7 @@ components:
       service: AmazonGuardDuty
       filters:
         usagetype_name: PaidRDSvCPUMonitored
+        operation: CreateDBInstance
   - id: malware_scans
     unit: GB
     unit_bytes: 1073741824

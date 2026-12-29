@@ -1,0 +1,55 @@
+# Training is billed once by the tokens read, which is the size of the training data times the
+# epochs. A custom model can only be used through provisioned throughput or on-demand
+# deployment, billed apart.
+type: aws_bedrock_custom_model
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+tables:
+  models:
+    nova-pro: NovaPro
+    nova-lite: NovaLite
+    nova-micro: NovaMicro
+    nova-canvas: NovaCanvas
+    nova-2-lite: Nova2.0Lite
+    titan-text-express: TitanTextG1-Express
+    titan-text-lite: TitanTextG1-Lite
+    titan-text-premier: TitanText-Premier
+    titan-image-generator-v1: TitanImageGeneratorG1
+    titan-image-generator-v2: TitanImageGeneratorV2
+    titan-embed-image: TitanEmbeddingsG1-Image
+    llama3-1-8b: Llama3-1-8B
+    llama3-1-70b: Llama3-1-70B
+    llama3-2-1b: Llama3-2-1B
+    llama3-2-3b: Llama3-2-3B
+    llama3-2-11b: Llama3-2-11B
+    llama3-2-90b: Llama3-2-90B
+    llama3-3-70b: Llama3-3-70B
+components:
+  - id: storage
+    unit: model-month
+    quantity: "1"
+    when: "attrs.base_model_identifier.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b|llama3-3-70b)') in tables.models"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: "${tables.models[attrs.base_model_identifier.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b|llama3-3-70b)')]}-Customization-Storage"
+  - id: training
+    unit: 1K tokens
+    quantity: "usage.trained_tokens_per_month / 1000.0"
+    usage_keys: [trained_tokens_per_month]
+    skip_without_usage: true
+    when: "attrs.base_model_identifier.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b|llama3-3-70b)') in tables.models"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      unit: "1K tokens"
+      filters:
+        usagetype_name: "${tables.models[attrs.base_model_identifier.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b|llama3-3-70b)')]}-Customization-Training"
+gaps:
+  - id: model
+    when: "!(attrs.base_model_identifier.capture('(nova-pro|nova-lite|nova-micro|nova-canvas|nova-2-lite|titan-text-express|titan-text-lite|titan-text-premier|titan-image-generator-v1|titan-image-generator-v2|titan-embed-image|llama3-1-8b|llama3-1-70b|llama3-2-1b|llama3-2-3b|llama3-2-11b|llama3-2-90b|llama3-3-70b)') in tables.models)"
+    reason: >-
+      the price list has no storage price for a custom version of this model; add the
+      monthly price as an outside service

@@ -1,0 +1,37 @@
+type: aws_datazone_domain
+provider: aws
+references:
+  - https://aws.amazon.com/datazone/pricing/
+components:
+  - id: requests
+    unit: request
+    quantity: "usage.api_requests_per_month"
+    usage_keys: [api_requests_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDataZone
+      region: aws-other
+      filters:
+        usagetype_name: Global-DataZoneRequests
+  - id: metadata_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.metadata_stored_bytes / unit_bytes"
+    usage_keys: [metadata_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDataZone
+      region: aws-other
+      filters:
+        usagetype_name: Global-DataZoneStorage
+  - id: compute
+    unit: unit
+    quantity: "usage.compute_units_per_month"
+    usage_keys: [compute_units_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDataZone
+      region: aws-other
+      filters:
+        usagetype_name: Global-DataZoneCompute
+        operation: Ingestion

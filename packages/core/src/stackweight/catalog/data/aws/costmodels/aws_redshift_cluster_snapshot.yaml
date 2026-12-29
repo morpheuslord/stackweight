@@ -1,0 +1,15 @@
+type: aws_redshift_cluster_snapshot
+provider: aws
+references:
+  - https://aws.amazon.com/redshift/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonRedshift
+      filters:
+        usagetype_name: "Redshift:PaidSnapshots"

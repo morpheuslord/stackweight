@@ -1,0 +1,68 @@
+# A text unit is up to 1,000 characters, and each kind of policy in the guardrail bills the
+# units it reads. Word filters and regular expressions are free.
+type: aws_bedrock_guardrail
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+components:
+  - id: content_text
+    unit: text unit
+    quantity: "usage.text_units_per_month"
+    usage_keys: [text_units_per_month]
+    when: "has(attrs.content_policy_config)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-ContentPolicyUnitsConsumed
+  - id: content_images
+    unit: image
+    quantity: "usage.images_per_month"
+    usage_keys: [images_per_month]
+    skip_without_usage: true
+    when: "has(attrs.content_policy_config)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-ContentPolicyImageUnitsConsumed
+  - id: denied_topics
+    unit: text unit
+    quantity: "usage.text_units_per_month"
+    usage_keys: [text_units_per_month]
+    when: "has(attrs.topic_policy_config)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-TopicPolicyUnitsConsumed
+  - id: personal_data
+    unit: text unit
+    quantity: "usage.text_units_per_month"
+    usage_keys: [text_units_per_month]
+    when: "has(attrs.sensitive_information_policy_config) && has(attrs.sensitive_information_policy_config[0].pii_entities_config)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-SensitiveInformationPolicyPaidUnitsConsumed
+  - id: grounding
+    unit: text unit
+    quantity: "usage.text_units_per_month"
+    usage_keys: [text_units_per_month]
+    when: "has(attrs.contextual_grounding_policy_config)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-ContextualGroundingPolicyUnitsConsumed
+  - id: automated_reasoning
+    unit: text unit
+    quantity: "usage.text_units_per_month * double(size(attrs.automated_reasoning_policy_config[0].policies))"
+    usage_keys: [text_units_per_month]
+    when: "has(attrs.automated_reasoning_policy_config) && has(attrs.automated_reasoning_policy_config[0].policies)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: Guardrail-AutomatedReasoningPolicyUnitsConsumed

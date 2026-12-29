@@ -13,4 +13,4 @@ components:
     price:
       service: AmazonVPC
       filters:
-        usagetype_name: "VPN-${has(attrs.tunnel_bandwidth) && attrs.tunnel_bandwidth == 'large' ? 'large-' : ''}Usage-Hours:ipsec.1"
+        usagetype_name: "VPN-${has(attrs.vpn_concentrator_id) ? 'concentrator-site-' : has(attrs.tunnel_bandwidth) && attrs.tunnel_bandwidth == 'large' ? 'large-' : ''}Usage-Hours:ipsec.1"

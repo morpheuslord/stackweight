@@ -1,0 +1,30 @@
+# An InfluxDB 2 cluster is a primary and one read replica, each with storage of its own.
+type: aws_timestreaminfluxdb_db_cluster
+provider: aws
+references:
+  - https://aws.amazon.com/timestream/pricing/
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * 2.0"
+    when: "has(attrs.allocated_storage)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: "ClusterNodeUsage-Db.${attrs.db_instance_type.replace('db.', '')}"
+  - id: storage
+    unit: GB-month
+    quantity: "2.0 * attrs.allocated_storage"
+    when: "has(attrs.allocated_storage)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonTimestream
+      filters:
+        usagetype_name: "ClusterNode-InfluxDBStorage-${has(attrs.db_storage_type) ? attrs.db_storage_type : 'InfluxIOIncludedT1'}"
+gaps:
+  - id: influxdb_3
+    when: "!has(attrs.allocated_storage)"
+    reason: >-
+      a cluster of InfluxDB 3 has as many nodes as its parameter group says, which the
+      code does not show; add its nodes and what it stores as an outside service

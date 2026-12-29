@@ -1,4 +1,5 @@
-# aws_kendra_index: index hours by edition.
+# An index of the GenAI edition pays one fee a month for all its connectors; those of the other
+# editions are priced on the data sources.
 type: aws_kendra_index
 provider: aws
 references:
@@ -7,8 +8,35 @@ components:
   - id: index_hours
     unit: hour
     quantity: "month_hours"
-    filters_checked: 2026-12-25
+    filters_checked: 2026-12-28
     price:
       service: AmazonKendra
       filters:
         usagetype_name: "${has(attrs.edition) && attrs.edition == 'DEVELOPER_EDITION' ? 'KendraDeveloperEdition' : has(attrs.edition) && attrs.edition == 'GEN_AI_ENTERPRISE_EDITION' ? 'Kendra-GenAI-Ent-Base-Capacity' : 'Kendra-Enterprise-Edition'}"
+  - id: storage_unit_hours
+    unit: hour
+    quantity: "month_hours * attrs.capacity_units[0].storage_capacity_units"
+    when: "has(attrs.capacity_units) && has(attrs.capacity_units[0].storage_capacity_units)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: "${has(attrs.edition) && attrs.edition == 'GEN_AI_ENTERPRISE_EDITION' ? 'Kendra-GenAI-Ent-Addl-StorageCap' : 'Kendra-Storage-Capacity-Unit'}"
+  - id: query_unit_hours
+    unit: hour
+    quantity: "month_hours * attrs.capacity_units[0].query_capacity_units"
+    when: "has(attrs.capacity_units) && has(attrs.capacity_units[0].query_capacity_units)"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: "${has(attrs.edition) && attrs.edition == 'GEN_AI_ENTERPRISE_EDITION' ? 'Kendra-GenAI-Ent-Addl-QueryCap' : 'Kendra-Query-Capacity-Unit'}"
+  - id: connectors
+    unit: month
+    quantity: "1"
+    when: "has(attrs.edition) && attrs.edition == 'GEN_AI_ENTERPRISE_EDITION' && has(attrs.connector) && attrs.connector != 'CUSTOM'"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonKendra
+      filters:
+        usagetype_name: Kendra-Connector-MonthlyFee

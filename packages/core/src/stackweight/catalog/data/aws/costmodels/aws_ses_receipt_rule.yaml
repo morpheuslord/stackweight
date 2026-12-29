@@ -1,0 +1,27 @@
+# Mail that comes in, by the message and by the part of 256 KB.
+type: aws_ses_receipt_rule
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: messages
+    unit: message
+    quantity: "usage.messages_received_per_month"
+    usage_keys: [messages_received_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: Message
+        operation: Receive
+  - id: chunks
+    unit: 256 KB chunk
+    quantity: "usage.received_bytes_per_month / 262144.0"
+    usage_keys: [received_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: ReceivedChunk
+        operation: Receive

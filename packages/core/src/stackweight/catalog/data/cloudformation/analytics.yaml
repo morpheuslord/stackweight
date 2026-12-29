@@ -68,7 +68,7 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-devendpoint.html
     type: aws_glue_dev_endpoint
     name_from: [EndpointName]
-    attributes: {name: EndpointName}
+    attributes: {name: EndpointName, worker_type: WorkerType, number_of_workers: {from: NumberOfWorkers, as: number}, number_of_nodes: {from: NumberOfNodes, as: number}}
   AWS::Athena::WorkGroup:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-athena-workgroup.html
     type: aws_athena_workgroup

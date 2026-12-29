@@ -1,0 +1,66 @@
+# The online store. What the offline store holds is billed at its bucket.
+type: aws_sagemaker_feature_group
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: write_requests
+    unit: request unit
+    quantity: "usage.write_request_units_per_month"
+    usage_keys: [write_request_units_per_month]
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && !(has(attrs.throughput_config) && attrs.throughput_config[0].throughput_mode == 'Provisioned')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "${has(attrs.online_store_config[0].storage_type) && attrs.online_store_config[0].storage_type == 'InMemory' ? 'FeatureStore:InMemoryWriteRequestUnits' : 'FeatureStore:WriteRequestUnits'}"
+  - id: read_requests
+    unit: request unit
+    quantity: "usage.read_request_units_per_month"
+    usage_keys: [read_request_units_per_month]
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && !(has(attrs.throughput_config) && attrs.throughput_config[0].throughput_mode == 'Provisioned')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "${has(attrs.online_store_config[0].storage_type) && attrs.online_store_config[0].storage_type == 'InMemory' ? 'FeatureStore:InMemoryReadRequestUnits' : 'FeatureStore:ReadRequestUnits'}"
+  - id: write_capacity
+    unit: unit-hour
+    quantity: "month_hours * attrs.throughput_config[0].provisioned_write_capacity_units"
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && has(attrs.throughput_config) && attrs.throughput_config[0].throughput_mode == 'Provisioned'"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "FeatureStore:WriteCapacityUnit-Hours"
+  - id: read_capacity
+    unit: unit-hour
+    quantity: "month_hours * attrs.throughput_config[0].provisioned_read_capacity_units"
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && has(attrs.throughput_config) && attrs.throughput_config[0].throughput_mode == 'Provisioned'"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "FeatureStore:ReadCapacityUnit-Hours"
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && !(has(attrs.online_store_config[0].storage_type) && attrs.online_store_config[0].storage_type == 'InMemory')"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "FeatureStore:TimedAndPITRStorage"
+  - id: memory_storage
+    unit: GB-hour
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes * month_hours"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.online_store_config) && has(attrs.online_store_config[0].enable_online_store) && attrs.online_store_config[0].enable_online_store && has(attrs.online_store_config[0].storage_type) && attrs.online_store_config[0].storage_type == 'InMemory'"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "FeatureStore:InMemoryStorage"

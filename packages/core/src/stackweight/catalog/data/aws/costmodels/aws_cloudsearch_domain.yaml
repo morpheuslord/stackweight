@@ -1,0 +1,26 @@
+# The smallest set of machines that the domain is told to keep. The service adds machines as the
+# index grows.
+type: aws_cloudsearch_domain
+provider: aws
+references:
+  - https://aws.amazon.com/cloudsearch/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.multi_az) && attrs.multi_az ? 2.0 : 1.0) * (has(attrs.scaling_parameters) && has(attrs.scaling_parameters[0].desired_partition_count) && attrs.scaling_parameters[0].desired_partition_count > 0 ? attrs.scaling_parameters[0].desired_partition_count : 1.0) * (has(attrs.scaling_parameters) && has(attrs.scaling_parameters[0].desired_replication_count) && attrs.scaling_parameters[0].desired_replication_count > 0 ? attrs.scaling_parameters[0].desired_replication_count : 1.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudSearch
+      filters:
+        usagetype_name: "SearchInstance:${has(attrs.scaling_parameters) && has(attrs.scaling_parameters[0].desired_instance_type) ? attrs.scaling_parameters[0].desired_instance_type.replace('search.m', 'm') : 'search.small'}"
+        operation: "CSDomain:002"
+  - id: batch_uploads
+    unit: request
+    quantity: "usage.batch_uploads_per_month"
+    usage_keys: [batch_uploads_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudSearch
+      filters:
+        usagetype_name: DocumentBatchUpload
+        operation: "CSDomain:002"

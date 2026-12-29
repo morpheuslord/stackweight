@@ -1,0 +1,17 @@
+# Counted after files are unpacked. A job that runs once is billed once, so give what one run
+# reads.
+type: aws_macie2_classification_job
+provider: aws
+references:
+  - https://aws.amazon.com/macie/pricing/
+components:
+  - id: data_scanned
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.scanned_bytes_per_month / unit_bytes"
+    usage_keys: [scanned_bytes_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonMacie
+      filters:
+        usagetype_name: SensitiveDataDiscovery

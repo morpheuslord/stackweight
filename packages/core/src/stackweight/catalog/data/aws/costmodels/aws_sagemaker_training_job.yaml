@@ -1,0 +1,39 @@
+# The machines and their disks are billed while the job runs. The hours are those of the job,
+# not of all its machines together.
+type: aws_sagemaker_training_job
+provider: aws
+references:
+  - https://aws.amazon.com/sagemaker/ai/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "usage.running_hours_per_month * attrs.resource_config[0].instance_count"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.resource_config) && has(attrs.resource_config[0].instance_type) && !(has(attrs.enable_managed_spot_training) && attrs.enable_managed_spot_training)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Train:${attrs.resource_config[0].instance_type}"
+  - id: volume
+    unit: GB-month
+    quantity: "usage.running_hours_per_month / month_hours * attrs.resource_config[0].instance_count * attrs.resource_config[0].volume_size_in_gb"
+    usage_keys: [running_hours_per_month]
+    when: "has(attrs.resource_config) && has(attrs.resource_config[0].volume_size_in_gb)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSageMaker
+      filters:
+        usagetype_name: "Train:VolumeUsage.gp2"
+gaps:
+  - id: spot
+    when: "has(attrs.enable_managed_spot_training) && attrs.enable_managed_spot_training"
+    reason: >-
+      the saving of managed spot training changes from day to day and is only known
+      after the job; without it the job costs at most what the same machines cost on
+      demand
+  - id: other_compute
+    when: "!(has(attrs.enable_managed_spot_training) && attrs.enable_managed_spot_training) && !(has(attrs.resource_config) && has(attrs.resource_config[0].instance_type))"
+    reason: >-
+      a job without one type of machine, on instance groups or serverless, is billed by
+      the group or by the tokens it learns from; add its cost as an outside service

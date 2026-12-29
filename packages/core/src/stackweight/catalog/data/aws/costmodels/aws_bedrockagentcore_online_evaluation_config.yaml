@@ -1,0 +1,31 @@
+# The tokens are those of the built-in evaluators. An evaluator with a model of your own bills
+# that model apart.
+type: aws_bedrockagentcore_online_evaluation_config
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+components:
+  - id: input_tokens
+    unit: 1M tokens
+    quantity: "usage.input_tokens_per_month / 1000000.0"
+    usage_keys: [input_tokens_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Evaluations:Consumption-based:BuiltIn-Input:Tier1"
+  - id: output_tokens
+    unit: 1M tokens
+    quantity: "usage.output_tokens_per_month / 1000000.0"
+    usage_keys: [output_tokens_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Evaluations:Consumption-based:BuiltIn-Output:Tier1"
+gaps:
+  - id: tasks
+    when: "true"
+    reason: >-
+      each evaluation also has a small price per task that the price list does not hold;
+      add it as an outside service

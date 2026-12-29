@@ -1,0 +1,16 @@
+# SQL analyses paid for by this member.
+type: aws_cleanrooms_membership
+provider: aws
+references:
+  - https://aws.amazon.com/clean-rooms/pricing/
+components:
+  - id: compute
+    unit: CRPU-hour
+    quantity: "usage.capacity_unit_hours_per_month"
+    usage_keys: [capacity_unit_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSCleanRooms
+      filters:
+        usagetype_name: CleanRooms-SparkSQL-Compute
+        operation: RunSparkSQLAnalysis

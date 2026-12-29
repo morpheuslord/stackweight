@@ -1,0 +1,24 @@
+type: aws_codegurureviewer_repository_association
+provider: aws
+references:
+  - https://aws.amazon.com/codeguru/pricing/
+components:
+  - id: first_lines
+    unit: 100K lines
+    quantity: "usage.lines_of_code > 0.0 ? 1.0 : 0.0"
+    usage_keys: [lines_of_code]
+    filters_checked: 2026-12-29
+    price:
+      service: CodeGuru
+      filters:
+        usagetype_name: RepositorySizeLowPriceTier
+  - id: further_lines
+    unit: 100K lines
+    quantity: "double(int((usage.lines_of_code - 1.0) / 100000.0))"
+    usage_keys: [lines_of_code]
+    when: "has(usage.lines_of_code) && usage.lines_of_code > 100000.0"
+    filters_checked: 2026-12-29
+    price:
+      service: CodeGuru
+      filters:
+        usagetype_name: RepositorySizeHighPriceTier

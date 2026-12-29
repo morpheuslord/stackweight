@@ -172,7 +172,9 @@ _CAPACITY_UNITS: Final[dict[str, tuple[tuple[str, float], ...]]] = {
 """Per load balancer type: each dimension's usage key and what one capacity unit covers (bytes
 per hour for the bytes of a month)."""
 
-EDGE_TYPES: Final = frozenset({"aws_cloudfront_distribution"})
+EDGE_TYPES: Final = frozenset(
+    {"aws_cloudfront_distribution", "aws_cloudfront_multitenant_distribution"}
+)
 """CDN types whose prices depend on where viewers are."""
 LOG_TYPES: Final = frozenset({"aws_cloudwatch_log_group"})
 """Log stores whose archived size follows ingestion and retention."""

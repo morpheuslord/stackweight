@@ -1,0 +1,47 @@
+# An event is billed as 12 KB at least and 64 KB at most when it is written or read, and by its
+# real size while it is kept. The records that strategies make are priced on the strategies.
+type: aws_bedrockagentcore_memory
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+components:
+  - id: event_ingestion
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.events_per_month * (usage.avg_event_bytes < 12000.0 ? 12000.0 : usage.avg_event_bytes > 64000.0 ? 64000.0 : usage.avg_event_bytes) / unit_bytes"
+    usage_keys: [events_per_month, avg_event_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Memory:Consumption-based:STM-Ingest"
+  - id: event_retrieval
+    unit: GB
+    unit_bytes: 1000000000
+    quantity: "usage.events_read_per_month * (usage.avg_event_bytes < 12000.0 ? 12000.0 : usage.avg_event_bytes > 64000.0 ? 64000.0 : usage.avg_event_bytes) / unit_bytes"
+    usage_keys: [events_read_per_month, avg_event_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Memory:Consumption-based:STM-Read"
+  - id: event_storage
+    unit: GB-month
+    unit_bytes: 1000000000
+    quantity: "usage.events_per_month * usage.avg_event_bytes * attrs.event_expiry_duration * 24.0 / month_hours / unit_bytes"
+    usage_keys: [events_per_month, avg_event_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Memory:Consumption-based:STM-Storage"
+  - id: record_retrieval
+    unit: request
+    quantity: "usage.records_retrieved_per_month"
+    usage_keys: [records_retrieved_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrockAgentCore
+      filters:
+        usagetype_name: "Memory:Consumption-based:Long-Term-Memory-Retrieval"

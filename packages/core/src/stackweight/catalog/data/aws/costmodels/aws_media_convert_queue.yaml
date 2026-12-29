@@ -1,0 +1,26 @@
+# Slots of a reserved queue by the month, or minutes of an on-demand queue at the basic tier:
+# output minutes times the factor for their size, frame rate and codec.
+type: aws_media_convert_queue
+provider: aws
+references:
+  - https://aws.amazon.com/mediaconvert/pricing/
+components:
+  - id: reserved_slots
+    unit: slot-month
+    quantity: "attrs.reservation_plan_settings[0].reserved_slots"
+    when: "has(attrs.pricing_plan) && attrs.pricing_plan == 'RESERVED'"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSElementalMediaConvert
+      filters:
+        usagetype_suffix: "-RTS-Y"
+  - id: normalized_minutes
+    unit: minute
+    quantity: "usage.normalized_minutes_per_month"
+    usage_keys: [normalized_minutes_per_month]
+    when: "!(has(attrs.pricing_plan) && attrs.pricing_plan == 'RESERVED')"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSElementalMediaConvert
+      filters:
+        usagetype_suffix: Normalized-Transcode-Minute-Basic

@@ -1,0 +1,93 @@
+# Standard output and custom output, which reads with a blueprint, have prices of their own.
+type: aws_bedrockdataautomation_project
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/pricing/
+components:
+  - id: pages
+    unit: page
+    quantity: "usage.pages_per_month"
+    usage_keys: [pages_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Standard-PagesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: images
+    unit: image
+    quantity: "usage.images_per_month"
+    usage_keys: [images_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Standard-ImagesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: audio_minutes
+    unit: minute
+    quantity: "usage.audio_minutes_per_month"
+    usage_keys: [audio_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Standard-AudioMinutesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: video_minutes
+    unit: minute
+    quantity: "usage.video_minutes_per_month"
+    usage_keys: [video_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Standard-VideoMinutesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: blueprint_pages
+    unit: page
+    quantity: "usage.blueprint_pages_per_month"
+    usage_keys: [blueprint_pages_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Custom-PagesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: blueprint_images
+    unit: image
+    quantity: "usage.blueprint_images_per_month"
+    usage_keys: [blueprint_images_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Custom-ImagesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: blueprint_audio_minutes
+    unit: minute
+    quantity: "usage.blueprint_audio_minutes_per_month"
+    usage_keys: [blueprint_audio_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Custom-AudioMinutesProcessed
+        operation: InvokeDataAutomationAsync
+  - id: blueprint_video_minutes
+    unit: minute
+    quantity: "usage.blueprint_video_minutes_per_month"
+    usage_keys: [blueprint_video_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonBedrock
+      filters:
+        usagetype_name: DataAutomation-Custom-VideoMinutesProcessed
+        operation: InvokeDataAutomationAsync

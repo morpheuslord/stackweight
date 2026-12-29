@@ -1,0 +1,13 @@
+type: aws_mailmanager_ingress_point
+provider: aws
+references:
+  - https://aws.amazon.com/ses/pricing/
+components:
+  - id: ingress_point
+    unit: month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonSES
+      filters:
+        usagetype_name: IngressPoint-Subscription

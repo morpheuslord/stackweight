@@ -1,0 +1,14 @@
+type: aws_workmail_user
+provider: aws
+references:
+  - https://aws.amazon.com/workmail/pricing/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/workmail_user
+components:
+  - id: mailbox
+    unit: user-month
+    quantity: "1"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonWorkMail
+      filters:
+        usagetype_name: WorkMail-NormalTier-UserHrs

@@ -1,0 +1,26 @@
+# Data that goes to another region also costs what AWS asks for traffic between the two regions,
+# which is a flow in the load definitions.
+type: aws_msk_replicator
+provider: aws
+references:
+  - https://aws.amazon.com/msk/pricing/
+components:
+  - id: replicator_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: KafkaReplication-ReplicatorHours
+  - id: data_processed
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_processed_per_month / unit_bytes"
+    usage_keys: [bytes_processed_per_month]
+    filters_checked: 2026-12-28
+    price:
+      service: AmazonMSK
+      filters:
+        usagetype_name: KafkaReplication-Processed-Bytes
+        operation: SameRegionSource

@@ -1,0 +1,15 @@
+type: aws_ebs_snapshot_import
+provider: aws
+references:
+  - https://aws.amazon.com/ebs/pricing/
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonEC2
+      filters:
+        usagetype_name: "${has(attrs.storage_tier) && attrs.storage_tier == 'archive' ? 'EBS:SnapshotArchiveStorage' : 'EBS:SnapshotUsage'}"

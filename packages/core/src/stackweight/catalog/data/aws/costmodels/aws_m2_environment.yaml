@@ -1,0 +1,13 @@
+type: aws_m2_environment
+provider: aws
+references:
+  - https://aws.amazon.com/mainframe-modernization/pricing/
+components:
+  - id: instance_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.high_availability_config) ? attrs.high_availability_config[0].desired_capacity : 1.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSM2
+      filters:
+        usagetype_name: "${attrs.instance_type.replace('M2.', '')}${attrs.engine_type == 'bluage' ? 'BluAgeRuntime' : 'EnterpriseServer'}"

@@ -1,0 +1,29 @@
+type: aws_qbusiness_application
+provider: aws
+references:
+  - https://aws.amazon.com/q/business/pricing/
+components:
+  - id: lite_users
+    unit: user-month
+    quantity: "usage.lite_users"
+    usage_keys: [lite_users]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQ
+      filters:
+        usagetype_name: Amazon-Q-Business-Lite-Month
+  - id: pro_users
+    unit: user-month
+    quantity: "usage.pro_users"
+    usage_keys: [pro_users]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQ
+      filters:
+        usagetype_name: Amazon-Q-Business-Pro-Month
+gaps:
+  - id: index
+    when: "true"
+    reason: >-
+      the index of the application is billed by the hour, and the code does not show its
+      kind or size; add it as an outside service

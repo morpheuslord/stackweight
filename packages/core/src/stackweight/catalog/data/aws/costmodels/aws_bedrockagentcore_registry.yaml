@@ -1,0 +1,11 @@
+type: aws_bedrockagentcore_registry
+provider: aws
+references:
+  - https://aws.amazon.com/bedrock/agentcore/pricing/
+components: []
+gaps:
+  - id: retired
+    when: "true"
+    reason: >-
+      this form of the registry stopped working on 17 September 2026; use
+      aws_agentregistry_registry, which has a price

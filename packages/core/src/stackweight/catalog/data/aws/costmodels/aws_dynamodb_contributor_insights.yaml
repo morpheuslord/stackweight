@@ -1,12 +1,28 @@
-# aws_dynamodb_contributor_insights: contributor insights events and the rules it creates.
+# Two rules for the partition key, on the most used and the throttled items, and two more when
+# the table has a sort key; half of them when only throttled keys are watched. Each read and
+# write counts as an event.
 type: aws_dynamodb_contributor_insights
 provider: aws
 references:
   - https://aws.amazon.com/dynamodb/pricing/
-components: []
-gaps:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: rules
+    unit: rule-month
+    quantity: "(has(attrs.has_sort_key) && attrs.has_sort_key ? 4.0 : 2.0) * (has(attrs.mode) && attrs.mode == 'THROTTLED_KEYS' ? 0.5 : 1.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:ContributorRulesManaged"
+        operation: DynamoDB
   - id: events
-    when: "true"
-    reason: >-
-      contributor insights pays for each read and write event it looks at; add the event count
-      as an outside service with the price from the DynamoDB page
+    unit: event
+    quantity: "usage.events_per_month"
+    usage_keys: [events_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:ContributorEventsManaged"
+        operation: DynamoDBEvents

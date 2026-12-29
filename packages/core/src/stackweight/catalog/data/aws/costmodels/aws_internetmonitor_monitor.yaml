@@ -1,0 +1,26 @@
+# Each resource by the hour, and each city-network above the first hundred, up to the limit that
+# is set.
+type: aws_internetmonitor_monitor
+provider: aws
+references:
+  - https://aws.amazon.com/cloudwatch/pricing/
+components:
+  - id: monitored_resources
+    unit: resource-hour
+    quantity: "month_hours * double(size(attrs.resources))"
+    when: "has(attrs.resources)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:InternetMonitor-MonitoredResource"
+  - id: city_networks
+    unit: city-network-hour
+    quantity: "month_hours * ((has(attrs.max_city_networks_to_monitor) && attrs.max_city_networks_to_monitor < usage.city_networks ? attrs.max_city_networks_to_monitor : usage.city_networks) - 100.0)"
+    usage_keys: [city_networks]
+    when: "has(usage.city_networks) && usage.city_networks > 100.0 && !(has(attrs.max_city_networks_to_monitor) && attrs.max_city_networks_to_monitor <= 100.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonCloudWatch
+      filters:
+        usagetype_name: "CW:InternetMonitor-CityNetwork"

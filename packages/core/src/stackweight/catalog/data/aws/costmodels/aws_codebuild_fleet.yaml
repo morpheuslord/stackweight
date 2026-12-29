@@ -1,0 +1,34 @@
+# Machines of a fleet are billed for every minute they are kept, whether they build or not.
+# Builds in a project that uses the fleet add nothing to it.
+type: aws_codebuild_fleet
+provider: aws
+references:
+  - https://aws.amazon.com/codebuild/pricing/
+tables:
+  size:
+    BUILD_GENERAL1_SMALL: g1.small
+    BUILD_GENERAL1_MEDIUM: g1.medium
+    BUILD_GENERAL1_LARGE: g1.large
+    BUILD_GENERAL1_XLARGE: g1.xlarge
+    BUILD_GENERAL1_2XLARGE: g1.2xlarge
+components:
+  - id: reserved_minutes
+    unit: minute
+    quantity: "60.0 * month_hours * attrs.base_capacity"
+    when: "attrs.compute_type != 'ATTRIBUTE_BASED_COMPUTE' && !attrs.environment_type.startsWith('MAC')"
+    filters_checked: 2026-12-29
+    price:
+      service: CodeBuild
+      filters:
+        usagetype_name: "Build-Min:${attrs.environment_type.startsWith('WINDOWS') ? 'Windows' : 'Linux'}:Reserved:${attrs.compute_type == 'CUSTOM_INSTANCE_TYPE' ? attrs.compute_configuration[0].instance_type : (attrs.environment_type.startsWith('ARM') ? 'arm.' : attrs.environment_type.contains('GPU') ? 'gpu.' : 'x86-64.') + tables.size[attrs.compute_type]}"
+gaps:
+  - id: machine_not_named
+    when: "attrs.compute_type == 'ATTRIBUTE_BASED_COMPUTE'"
+    reason: >-
+      CodeBuild chooses the machine from the processors, memory and disk asked for, and
+      its price from the machine; use a compute type or an instance type, or add the
+      cost as an outside service
+  - id: mac
+    when: "attrs.compute_type != 'ATTRIBUTE_BASED_COMPUTE' && attrs.environment_type.startsWith('MAC')"
+    reason: >-
+      the price list has no price for a reserved Mac; add its cost as an outside service
