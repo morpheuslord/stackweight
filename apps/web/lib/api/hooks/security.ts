@@ -4,9 +4,12 @@ import { type Accepted, securitySource } from "../security-source";
 import { api } from "../source";
 import type { Project, ProjectSettings } from "../types";
 import { qk } from "./keys";
+import { useScans } from "./projects";
 
 const sk = {
   state: (projectId: string) => ["projects", projectId, "security"] as const,
+  stateOf: (projectId: string, environment: string) =>
+    [...sk.state(projectId), "of", environment] as const,
   scans: (projectId: string) => [...sk.state(projectId), "scans"] as const,
   map: (scanId: string, reading: string, accepted: Accepted[]) =>
     ["scans", scanId, "security", reading, accepted] as const,
@@ -15,11 +18,14 @@ const sk = {
 export const isActive = (scan: { status: string } | null | undefined): boolean =>
   scan?.status === "waiting" || scan?.status === "running";
 
-/** Where the security map stands. While a scan goes on it is asked again by itself. */
-export function useSecurity(projectId: string | undefined) {
+/**
+ * Where the security map stands for an environment. While a scan goes on it is asked again by
+ * itself.
+ */
+export function useSecurity(projectId: string | undefined, environment = "") {
   return useQuery({
-    queryKey: sk.state(projectId ?? ""),
-    queryFn: () => securitySource.state(projectId ?? ""),
+    queryKey: sk.stateOf(projectId ?? "", environment),
+    queryFn: () => securitySource.state(projectId ?? "", environment),
     enabled: Boolean(projectId),
     refetchInterval: (q) => {
       const state = q.state.data;
@@ -59,7 +65,9 @@ export function useSecurityMap(
 /** The map over a scan for the diagram; nothing is asked while the project has it off. */
 export function useMapOfScan(project: Project | undefined, scanId: string) {
   const on = project?.settings.cloud_security?.enabled === true;
-  const state = useSecurity(on ? project.id : undefined);
+  const scans = useScans(on ? project.id : undefined);
+  const environment = scans.data?.find((s) => s.id === scanId)?.environment ?? "";
+  const state = useSecurity(on && !scans.isPending ? project.id : undefined, environment);
   const readAt = on ? state.data?.reading?.read_at : undefined;
   const map = useSecurityMap(scanId, readAt, state.data?.settings.accepted);
   return readAt ? (map.data ?? null) : null;
@@ -75,7 +83,7 @@ function useChange<V, R>(projectId: string, run: (v: V) => Promise<R>) {
 }
 
 export const useStartCloudScan = (projectId: string) =>
-  useChange(projectId, (_: null) => securitySource.start(projectId));
+  useChange(projectId, (environment: string) => securitySource.start(projectId, environment));
 
 export const useCancelCloudScan = (projectId: string) =>
   useChange(projectId, (id: string) => securitySource.cancel(projectId, id));

@@ -9647,7 +9647,7 @@
           "security map"
         ],
         "summary": "Get the state of the security map",
-        "description": "Return whether the map is on, whether a scanner is connected, and how the last scan went.",
+        "description": "Return whether the map is on, whether a scanner is connected, and how the last scan went.\n\nAn environment without a reading of its own gets the general one; ``reading.environment`` says\nwhich it is.",
         "operationId": "state_api_v1_projects__project_id__security_get",
         "parameters": [
           {
@@ -9659,6 +9659,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -9809,6 +9828,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -9965,7 +10003,7 @@
           "security map"
         ],
         "summary": "Send a reading of the running cloud",
-        "description": "Keep a reading made with ``stackweight security``, in place of the one before.\n\nFor agent keys with the ``scan.submit`` scope.",
+        "description": "Keep a reading made with ``stackweight security``, in place of the one before.\n\nEach environment keeps one of its own.\n\nFor agent keys with the ``scan.submit`` scope.",
         "operationId": "store_api_v1_projects__project_id__live_cloud_put",
         "parameters": [
           {
@@ -9977,6 +10015,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -10068,8 +10125,8 @@
         "tags": [
           "security map"
         ],
-        "summary": "Delete the reading of the cloud",
-        "description": "Delete what was read of the running cloud, and cancel a scan of it.",
+        "summary": "Delete the readings of the cloud",
+        "description": "Delete what was read of the running cloud, for every environment, and cancel its scans.",
         "operationId": "forget_api_v1_projects__project_id__live_cloud_delete",
         "parameters": [
           {
@@ -10136,7 +10193,7 @@
           "security map"
         ],
         "summary": "Get the security map",
-        "description": "Return the running cloud over the code of a scan: what is open, what differs, what to do.",
+        "description": "Return the running cloud over the code of a scan: what is open, what differs, what to do.\n\nIt is the reading of the environment that the code was read for, or the general one.",
         "operationId": "security_api_v1_scans__scan_id__security_get",
         "parameters": [
           {
@@ -16490,6 +16547,12 @@
             "type": "boolean",
             "title": "New",
             "default": false
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Environment",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -16874,12 +16937,17 @@
               }
             ],
             "title": "Scan Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           }
         },
         "type": "object",
         "required": [
           "read_at",
-          "scan_id"
+          "scan_id",
+          "environment"
         ],
         "title": "CloudReadingOut",
         "description": "The newest good reading, which the map shows."
@@ -16893,6 +16961,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/CloudScanStatus"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           },
           "scheduled": {
             "type": "boolean",
@@ -16987,6 +17059,7 @@
         "required": [
           "id",
           "status",
+          "environment",
           "scheduled",
           "clouds",
           "regions",
@@ -30135,6 +30208,10 @@
                 "type": "null"
               }
             ]
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           }
         },
         "type": "object",
@@ -30143,7 +30220,8 @@
           "scanner_connected",
           "scanner_seen_at",
           "scan",
-          "reading"
+          "reading",
+          "environment"
         ],
         "title": "SecurityStateOut",
         "description": "Where a project's security map stands."

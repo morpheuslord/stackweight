@@ -2103,6 +2103,9 @@ export interface paths {
         /**
          * Get the state of the security map
          * @description Return whether the map is on, whether a scanner is connected, and how the last scan went.
+         *
+         *     An environment without a reading of its own gets the general one; ``reading.environment`` says
+         *     which it is.
          */
         get: operations["state_api_v1_projects__project_id__security_get"];
         put?: never;
@@ -2171,13 +2174,15 @@ export interface paths {
          * Send a reading of the running cloud
          * @description Keep a reading made with ``stackweight security``, in place of the one before.
          *
+         *     Each environment keeps one of its own.
+         *
          *     For agent keys with the ``scan.submit`` scope.
          */
         put: operations["store_api_v1_projects__project_id__live_cloud_put"];
         post?: never;
         /**
-         * Delete the reading of the cloud
-         * @description Delete what was read of the running cloud, and cancel a scan of it.
+         * Delete the readings of the cloud
+         * @description Delete what was read of the running cloud, for every environment, and cancel its scans.
          */
         delete: operations["forget_api_v1_projects__project_id__live_cloud_delete"];
         options?: never;
@@ -2195,6 +2200,8 @@ export interface paths {
         /**
          * Get the security map
          * @description Return the running cloud over the code of a scan: what is open, what differs, what to do.
+         *
+         *     It is the reading of the environment that the code was read for, or the general one.
          */
         get: operations["security_api_v1_scans__scan_id__security_get"];
         put?: never;
@@ -4198,6 +4205,11 @@ export interface components {
              * @default false
              */
             new: boolean;
+            /**
+             * Environment
+             * @default
+             */
+            environment: string;
         };
         /**
          * ClaimOut
@@ -4347,6 +4359,8 @@ export interface components {
             read_at: string;
             /** Scan Id */
             scan_id: string | null;
+            /** Environment */
+            environment: string;
         };
         /**
          * CloudScanOut
@@ -4359,6 +4373,8 @@ export interface components {
              */
             id: string;
             status: components["schemas"]["CloudScanStatus"];
+            /** Environment */
+            environment: string;
             /** Scheduled */
             scheduled: boolean;
             /** Clouds */
@@ -10478,6 +10494,8 @@ export interface components {
             scanner_seen_at: string | null;
             scan: components["schemas"]["CloudScanOut"] | null;
             reading: components["schemas"]["CloudReadingOut"] | null;
+            /** Environment */
+            environment: string;
         };
         /**
          * SelectorDef
@@ -18885,7 +18903,10 @@ export interface operations {
     };
     state_api_v1_projects__project_id__security_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19001,7 +19022,10 @@ export interface operations {
     };
     start_api_v1_projects__project_id__security_scans_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19127,7 +19151,10 @@ export interface operations {
     };
     store_api_v1_projects__project_id__live_cloud_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;

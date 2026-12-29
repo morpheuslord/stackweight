@@ -268,12 +268,12 @@ that fired. The list reads these figures for every project in one query.
 
 | Method and path | Permission | Purpose |
 | --- | --- | --- |
-| `GET /projects/{project_id}/security` | `scan.read` | Works also while it is off: the `settings`, `scanner_connected` and `scanner_seen_at`, the newest `scan` with its `status` (`waiting`, `running`, `done`, `failed`, `cancelled`), `step`, `done` in percent (or `null`) and `error`, and the `reading` that the map shows |
-| `GET,POST /projects/{project_id}/security/scans` | `scan.read` / `scan.create`, or an agent key with `scan.submit` | The 20 newest scans. `POST` asks for one and answers 202 at once; 409 with `no_scanner`, `scan_active`, or `no_cloud` when nothing in the code is in a cloud |
+| `GET /projects/{project_id}/security` | `scan.read` | Works also while it is off: the `settings`, `scanner_connected` and `scanner_seen_at`, the newest `scan` with its `status` (`waiting`, `running`, `done`, `failed`, `cancelled`), `step`, `done` in percent (or `null`) and `error`, and the `reading` that the map shows. Takes `environment`; `reading.environment` is empty when it is the general one, and the `environment` of the answer is what a scan has to be asked for |
+| `GET,POST /projects/{project_id}/security/scans` | `scan.read` / `scan.create`, or an agent key with `scan.submit` | The 20 newest scans. `POST` asks for one, of the `environment` in the query or the general one, and answers 202 at once; 409 with `no_scanner`, `scan_active`, or `no_cloud` when nothing in the code is in a cloud |
 | `POST /projects/{project_id}/security/scans/{cloud_scan_id}/cancel` | `scan.create`, or an agent key with `scan.submit` | Cancel a scan. One that is over stays as it is |
-| `GET /scans/{scan_id}/security` | `scan.read` | The security map: the reading over the code of this scan. 404 with `no_reading` before there is one |
-| `PUT,DELETE /projects/{project_id}/live-cloud` | agent key with `scan.submit` / `project.settings.update` | Send a reading, as gzip JSON; `stackweight security --push` does. Or delete it, and cancel a scan |
-| `POST /scanner/claim`, `POST /scanner/scans/{cloud_scan_id}/progress`, `PUT .../result`, `POST .../failed` | agent key with `security.scan` | For the scanner: take the next scan (204 when there is none), say how it goes (`go_on` is false once it is cancelled), send the result or the reason. Each may be repeated |
+| `GET /scans/{scan_id}/security` | `scan.read` | The security map: the reading over the code of this scan, of the environment that the code was read for when there is one. 404 with `no_reading` before there is one |
+| `PUT,DELETE /projects/{project_id}/live-cloud` | agent key with `scan.submit` / `project.settings.update` | Send a reading, as gzip JSON; `stackweight security --push` does, and with an `environment` in the query it is kept for that one. Or delete all of them, and cancel the scans |
+| `POST /scanner/claim`, `POST /scanner/scans/{cloud_scan_id}/progress`, `PUT .../result`, `POST .../failed` | agent key with `security.scan` | For the scanner: take the next scan of its `environment` (204 when there is none), say how it goes (`go_on` is false once it is cancelled), send the result or the reason. Each may be repeated |
 
 **Uploads.** Send the archive as the body with `Content-Type: application/zip`, or as the
 field `file` of a `multipart/form-data` body. The size is counted while the body arrives

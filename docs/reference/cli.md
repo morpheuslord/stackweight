@@ -272,7 +272,7 @@ optional step after a deployment, and the only command that needs access to an a
 | `--logs-days N` | `7` | With `--logs`: read this many days back, at most 30 |
 | `--state FILE` | no | Terraform state, as `terraform state pull` prints it. It says which running resource is which, and what was applied. Only identifiers, the settings that the map compares, firewall rules and policy names are read from it |
 | `--save FILE` | no | Also write what the map needs of the running cloud to this file, without secrets |
-| `--push` | no | Also send that to the project on the server, which keeps it in place of the one before. The security map has to be on for the project |
+| `--push` | no | Also send that to the project on the server, which keeps it in place of the one before. With `--env`, it is kept for [that environment](../getting-started/security-map.md#one-map-for-each-environment). The security map has to be on for the project |
 | `--format FORMAT` | no | `table` (the default) or `json` |
 | `--out FILE` | no | Write to this file instead of standard output |
 | `--all` | no | Also list every difference, way and finding that the problems sum up |
@@ -1043,7 +1043,7 @@ expires within 14 days. Options and exit codes as for `agent scan`.
 ## `stackweight agent scanner`
 
 ```text
-stackweight agent scanner [--url URL] [--clouds LIST] [--ca-bundle FILE] [--alive FILE] [--once]
+stackweight agent scanner [--url URL] [--clouds LIST] [--environment NAME] [--ca-bundle FILE] [--alive FILE] [--once]
 ```
 
 Reads the running cloud whenever the server asks for it, until it is stopped. It needs
@@ -1056,6 +1056,7 @@ Reads the running cloud whenever the server asks for it, until it is stopped. It
 | | `STACKWEIGHT_SCANNER_KEYS_FILE` | A file with them instead |
 | `--url URL` | `STACKWEIGHT_AGENT_URL` | Server URL. Plain HTTP only to a container on the same network |
 | `--clouds LIST` | `STACKWEIGHT_SCANNER_CLOUDS` | The clouds that this machine is signed in to: `aws` (the default), `azure`, `gcp` |
+| `--environment NAME` | `STACKWEIGHT_SCANNER_ENVIRONMENT` | The environment that this machine is signed in to, such as `prod`. It then takes scans of this one only. Without it, those for every environment that has no reading of its own |
 | `--ca-bundle FILE` | `STACKWEIGHT_AGENT_CA_BUNDLE` | PEM file of certificate authorities to trust, for a private CA |
 | `--alive FILE` | | Touch this file while it works, for a health check |
 | `--once` | | Do what waits now, and end |

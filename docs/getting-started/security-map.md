@@ -236,6 +236,21 @@ stackweight security . --run --push
 The server can also have the account read by itself, in the background and on a schedule, without anybody's terminal:
 [Read your running cloud from the server](../deploy/security-scan.md).
 
+### One map for each environment
+
+Production and staging often run in accounts of their own. Say which one you read, and the server keeps a reading for each:
+
+```bash
+stackweight security . --run --push --env prod
+stackweight security . --run --push --env staging
+```
+
+`--env` also reads the code for that environment, as it does everywhere else. A scan of the code that was read for `prod` then
+gets the map of `prod`. Usual names for the same thing count as one, such as `prod` and `production`.
+
+Without `--env`, the reading is the general one. It stands in for every environment that has none of its own, and the
+**Security** tab says so.
+
 Either way, the web app then shows the map on the project's **Security** tab, and the diagram has a
 [Security lens](web.md#what-really-runs).
 

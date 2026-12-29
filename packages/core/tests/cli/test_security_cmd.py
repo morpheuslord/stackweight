@@ -100,6 +100,10 @@ def test_push_sends_what_save_writes(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert "Sent to https://sw.example.com." in text
     assert (sent[0].method, sent[0].url.path.rsplit("/", 1)[1]) == ("PUT", "live-cloud")
     assert LiveCloud.unpacked(sent[0].content) == read_cloudg(SHOP / "changed")
+    assert not sent[0].url.query
+    (folder / "prod.tfvars").write_text("", encoding="utf-8")
+    run(str(folder), "--cloud", CHANGED, "--push", "--env", "prod")
+    assert sent[1].url.params["environment"] == "prod"
     status = 409
     assert "It is off." in run(str(folder), "--cloud", CHANGED, "--push", code=3)
 

@@ -24,9 +24,17 @@ const DEPTH: Record<string, string> = { map: "Map", full: "Full scan" };
 
 /**
  * How the reading of the cloud goes. It runs on the server's side: this only looks at it, so the
- * page can be left and opened again.
+ * page can be left and opened again. ``environment`` is the one the code was read for.
  */
-export function CloudScanStrip({ project, state }: { project: Project; state: SecurityState }) {
+export function CloudScanStrip({
+  project,
+  state,
+  environment,
+}: {
+  project: Project;
+  state: SecurityState;
+  environment: string;
+}) {
   const { scan, reading } = state;
   const cancel = useCancelCloudScan(project.id);
   const mayStart = project.my_permissions.includes("scan.create");
@@ -41,7 +49,11 @@ export function CloudScanStrip({ project, state }: { project: Project; state: Se
           {reading
             ? `The map below is from ${ago(reading.read_at, now())}.`
             : "The cloud was not read yet."}
+          {reading && environment && !reading.environment
+            ? ` ${environment} has no reading of its own, so this is the general one.`
+            : ""}
         </p>
+        {reading?.environment ? <Badge>{reading.environment}</Badge> : null}
         <Badge
           tone={state.scanner_connected ? "low" : "neutral"}
           dashed={!state.scanner_connected}
@@ -91,8 +103,9 @@ export function CloudScanStrip({ project, state }: { project: Project; state: Se
         ) : null}
         {state.scanner_connected ? null : (
           <Note tone={active ? "warn" : "info"}>
-            No scanner is asking for work. Start the container with the compose profile{" "}
-            <code>security-scan</code> and a key of this project that may read the cloud.{" "}
+            No scanner is asking for work{state.environment ? ` for ${state.environment}` : ""}.
+            Start the container with the compose profile <code>security-scan</code> and a key of
+            this project that may read the cloud.{" "}
             <a href={SCANNER_DOCS} rel="noreferrer" target="_blank">
               How to set it up
             </a>
@@ -122,6 +135,7 @@ function Past({ projectId, newest }: { projectId: string; newest: string }) {
             <Badge tone={STATUS[s.status].tone}>{STATUS[s.status].word}</Badge>
             <span className="min-w-0 flex-1 text-ink-3">
               {DEPTH[s.depth] ?? s.depth}
+              {s.environment ? ` of ${s.environment}` : ""}
               {s.scheduled ? ", by the schedule" : ""}
               {s.started_at && s.finished_at
                 ? `, took ${duration(Date.parse(s.finished_at) - Date.parse(s.started_at))}`

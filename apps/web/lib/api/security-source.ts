@@ -14,10 +14,11 @@ export type AcceptedProblem = Schema<"AcceptedProblem">;
 export type Running = Schema<"Running">;
 
 export interface SecuritySource {
-  state(projectId: string): Promise<SecurityState>;
+  /** What stands for an environment: its own reading, or else the general one. */
+  state(projectId: string, environment: string): Promise<SecurityState>;
   scans(projectId: string): Promise<CloudScan[]>;
   /** Answers at once; the scanner does the work. */
-  start(projectId: string): Promise<CloudScan>;
+  start(projectId: string, environment: string): Promise<CloudScan>;
   cancel(projectId: string, cloudScanId: string): Promise<CloudScan>;
   /** The running cloud over the code of a scan. */
   map(scanId: string): Promise<SecurityMap>;
@@ -25,15 +26,17 @@ export interface SecuritySource {
 }
 
 const enc = encodeURIComponent;
+const of = (environment: string) => (environment ? `?environment=${enc(environment)}` : "");
 
 export function createHttpSecurity(client: JsonClient): SecuritySource {
   const call = async <T>(method: "GET" | "POST" | "DELETE", path: string): Promise<T> =>
     (await client.send(method, path)).data as T;
   const home = (projectId: string) => `/projects/${enc(projectId)}`;
   return {
-    state: (projectId) => call("GET", `${home(projectId)}/security`),
+    state: (projectId, environment) => call("GET", `${home(projectId)}/security${of(environment)}`),
     scans: (projectId) => call("GET", `${home(projectId)}/security/scans`),
-    start: (projectId) => call("POST", `${home(projectId)}/security/scans`),
+    start: (projectId, environment) =>
+      call("POST", `${home(projectId)}/security/scans${of(environment)}`),
     cancel: (projectId, id) => call("POST", `${home(projectId)}/security/scans/${enc(id)}/cancel`),
     map: (scanId) => call("GET", `/scans/${enc(scanId)}/security`),
     forget: (projectId) => call("DELETE", `${home(projectId)}/live-cloud`),

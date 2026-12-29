@@ -94,3 +94,6 @@ class AgentKey(Keyed, Base):
         JSONB, nullable=False, default=lambda: [AgentKeyScope.SCAN_SUBMIT.value]
     )
     """What the key may do (:class:`AgentKeyScope` values); sending scans by default."""
+    scanner_environment: Mapped[str | None] = mapped_column(String(100))
+    """The environment that the scanner with this key reads, as it said last. Empty is for every one
+    without a scanner of its own, ``None`` for a key that never asked for work."""

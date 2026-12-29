@@ -385,9 +385,17 @@ class Remote(AgentClient):  # pylint: disable=too-many-public-methods  # one per
         )
         return self._read(RemotePreview, response)
 
-    def set_live_cloud(self, live: LiveCloud) -> None:
-        """Send the running cloud for the security map, in place of the one sent before."""
-        self._send("PUT", self._in_project("live-cloud"), packed=live.packed())
+    def set_live_cloud(self, live: LiveCloud, environment: str | None = None) -> None:
+        """Send the running cloud for the security map, in place of the one sent before.
+
+        Each environment has one of its own; without a name it is the one for all the others.
+        """
+        self._send(
+            "PUT",
+            self._in_project("live-cloud"),
+            packed=live.packed(),
+            params={"environment": environment} if environment else None,
+        )
 
     def new_branch(self, name: str, start: str) -> RemoteBranch:
         """Start a branch from a scan."""
