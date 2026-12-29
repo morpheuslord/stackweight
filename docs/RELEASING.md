@@ -16,7 +16,8 @@ PyPI uploads use Trusted Publishing.
    name on PyPI; the pending publisher alone does not.
 4. After that first release, open the `stackweight-server` and `stackweight-web` packages
    under the account's Packages tab on GitHub and set their visibility to public. GHCR
-   creates new packages as private.
+   creates new packages as private. `stackweight-scanner` is new with 1.1.0 and needs the same after the first release
+   that has it, its test release included: until then nobody can start the profile `security-scan`.
 
 ### The Homebrew tap
 
@@ -101,7 +102,8 @@ script's list and to the notices.
 4. Approve the `pypi` environment deployment when the workflow asks.
 5. Check the result: `pip install stackweight==X.Y.Z && stackweight --version`. The images are there when
    `docker buildx imagetools inspect ghcr.io/morpheuslord/stackweight-server:X.Y.Z` lists `linux/amd64`
-   and `linux/arm64`; do the same for `stackweight-web`.
+   and `linux/arm64`; do the same for `stackweight-web` and
+   `stackweight-scanner`.
 6. Bring the release to Homebrew now, or leave it to the tap, which looks every six hours:
    `gh workflow run update.yml --repo morpheuslord/homebrew-stackweight-tap`. It takes no pre-releases.
 

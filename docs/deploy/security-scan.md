@@ -16,7 +16,16 @@ Stackweight signs in to your cloud, and everything else works without this.
 
 You need a project whose code has been pushed, and a sign-in to its cloud that may only read. On AWS, make a user or a role
 with the managed policies `SecurityAudit` and `ViewOnlyAccess`. The scanner never changes anything, and with these policies it
-could not.
+could not. With the AWS command line and a user:
+
+```sh
+aws iam create-user --user-name stackweight-scanner
+aws iam attach-user-policy --user-name stackweight-scanner --policy-arn arn:aws:iam::aws:policy/SecurityAudit
+aws iam attach-user-policy --user-name stackweight-scanner --policy-arn arn:aws:iam::aws:policy/job-function/ViewOnlyAccess
+aws iam create-access-key --user-name stackweight-scanner
+```
+
+The last command shows the key and its secret once. Delete the key when you stop using the scanner.
 
 1. **Make a key.** Open the project's **Access** page, **New key**, and tick only **Read the cloud**. The key can take scans of
    this project and send what they read, and nothing else.
