@@ -99,6 +99,7 @@ nav:
       - Coverage: catalog/coverage.md
   - Benchmarks:
       - How close it comes: benchmarks/index.md
+      - What is missing: benchmarks/missing.md
       - Every combination: benchmarks/matrices.md
       - Sources of the capacity figures: benchmarks/SOURCES.md
   - Concepts:

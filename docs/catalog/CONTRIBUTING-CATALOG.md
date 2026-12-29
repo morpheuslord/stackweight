@@ -172,16 +172,18 @@ uv run stackweight catalog validate
 uv run pytest packages/core/tests/catalog packages/core/tests/realism
 uv run pytest packages/core/tests/parsers -k test_mappings
 uv run stackweight catalog coverage --out docs/catalog/coverage.md
+uv run stackweight catalog missing --out docs/benchmarks/missing.md
 ```
 
-`validate` must print `catalog is valid`. Commit the regenerated coverage page with the
-change.
+`validate` must print `catalog is valid`. Commit the regenerated pages with the
+change. The lists of a provider's resource types that the second page is compared with are renewed with
+`python tools/provider_types.py CLONE_OF_THE_PROVIDER`.
 
 | When this fails | Do this |
 | --- | --- |
 | `usage key K has no usage mapping for T and is not in manual_usage_keys.yaml` | Step 4 above |
 | A realism case is off | Compare the quantity, then the unit price, with the page. The message lists both |
-| The coverage page differs in CI | Run the last command and commit the file |
+| The coverage page or the page What is missing differs in CI | Run the last two commands and commit the files |
 
 A price that comes from a page and not from a price list, as for Cloudflare or Supabase, is found by
 rules in the platform's `prices.yaml`. `uv run stackweight prices check-pages cloudflare` reads the

@@ -113,6 +113,24 @@ price list. The report is deterministic, so a checked-in copy can be compared in
 
 Exit code 0 on success, 1 when a schema file cannot be read, 2 for a malformed option.
 
+## `stackweight catalog missing`
+
+```text
+stackweight catalog missing [--out FILE] [--dir DIRECTORY]
+```
+
+Writes what has no price, for each cloud: resource types of the Terraform provider that the catalog does
+not know, types whose price is not public, with the reason, charges that ask for a usage figure or are left
+out until somebody gives it, and price filters that were never compared with a real price row. It is the
+part about prices of the page [What is missing](../benchmarks/missing.md).
+
+| Option | Meaning |
+|---|---|
+| `--out FILE` | Write to `FILE`. In a page that exists, only the part between the command's two marks changes |
+| `--dir DIRECTORY` | Report on this catalog directory instead of the shipped one |
+
+Exit code 0 on success, 1 when the page has no marks or the catalog has problems.
+
 ## `stackweight parse`
 
 ```text
