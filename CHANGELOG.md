@@ -75,6 +75,8 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
   already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
   peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
+- The line with the version under the sign-in form started in the middle of the page. It is centred now, and a long
+  version no longer makes the page scroll sideways on a phone.
 
 ## [1.0.2] - 2026-12-28
 
