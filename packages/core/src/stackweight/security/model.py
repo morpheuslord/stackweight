@@ -22,13 +22,16 @@ __all__ = [
     "LIVE_FORMAT",
     "SEVERITIES",
     "Difference",
+    "Gate",
     "LiveAccount",
     "LiveCloud",
     "LiveFinding",
+    "LiveNetworkRule",
     "LivePath",
     "LiveResource",
     "LiveRule",
     "LiveStep",
+    "LiveSubnet",
     "MapFinding",
     "MapPath",
     "MapStep",
@@ -37,6 +40,7 @@ __all__ = [
     "SecurityCounts",
     "SecurityMap",
     "Severity",
+    "Verdict",
 ]
 
 LIVE_FORMAT: Final = 1
@@ -44,6 +48,9 @@ LIVE_FORMAT: Final = 1
 
 type Severity = Literal["critical", "high", "medium", "low", "info"]
 SEVERITIES: Final[tuple[Severity, ...]] = ("critical", "high", "medium", "low", "info")
+
+type Verdict = Literal["holds", "refuted", "unsettled", "unchecked"]
+"""Whether what another tool says holds against the facts."""
 
 _Id = Annotated[str, StringConstraints(min_length=1, max_length=2048)]
 _Name = Annotated[str, StringConstraints(max_length=512)]
@@ -93,6 +100,34 @@ class LiveRule(_Model):
     protocol: _Name = "all"
 
 
+class LiveNetworkRule(_Model):
+    """One rule of a network ACL. They are looked at in order, and the first that fits counts."""
+
+    allow: bool
+    source: _Id
+    ports: _Name = "all"
+    protocol: _Name = "all"
+
+
+class LiveSubnet(_Model):
+    """What decides whether traffic gets in and out of a subnet.
+
+    Attributes:
+        id: The subnet.
+        cidr: Its addresses.
+        outside: The kinds of address with a route to an internet gateway: ``v4``, ``v6``.
+            ``None`` when its route table was not read.
+        inbound: The rules for traffic coming in; ``None`` when they were not read.
+        outbound: The rules for the replies going out.
+    """
+
+    id: _Id
+    cidr: _Name | None = None
+    outside: list[Literal["v4", "v6"]] | None = None
+    inbound: list[LiveNetworkRule] | None = None
+    outbound: list[LiveNetworkRule] | None = None
+
+
 class LiveResource(_Model):
     """A resource that runs.
 
@@ -105,11 +140,13 @@ class LiveResource(_Model):
         account: The account it is in.
         labels: The tags that tell where it comes from: its name, and the CloudFormation stack.
         settings: The settings of ``kinds.yaml`` that both sides know.
-        exposed: Whether cloudg says that the internet can reach it.
+        exposed: Whether cloudg marks it as open to the internet.
         public_address: Whether it has a public address; ``None`` when cloudg does not say.
-        internet_ports: The ports that the internet reaches after every rule on the way was looked
-            at; ``None`` when that was not worked out.
-        groups: The firewalls in front of it, by id.
+        subnets: The subnets it is in, by id; empty when it is in none, or cloudg does not say.
+        listens: The ports it listens on, such as ``80, 443``; ``None`` when cloudg does not say.
+        sends_to: Where a load balancer sends traffic, by id, and on which ports.
+        groups: The firewalls in front of it, by id. One that was not read is in no other place.
+            ``None`` when cloudg does not say.
         rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
         policies: The permission policies of a role, by name; ``None`` for anything else.
         admin: Whether it is a role that may do everything.
@@ -127,8 +164,10 @@ class LiveResource(_Model):
     settings: dict[_Name, _Setting] = {}
     exposed: bool = False
     public_address: bool | None = None
-    internet_ports: _Name | None = None
-    groups: list[_Id] = []
+    subnets: list[_Id] = []
+    listens: _Name | None = None
+    sends_to: dict[_Id, _Name] = {}
+    groups: list[_Id] | None = None
     rules: list[LiveRule] | None = None
     policies: list[_Name] | None = None
     admin: bool = False
@@ -185,6 +224,7 @@ class LiveCloud(_Model):
         read_at: When it was read.
         accounts: What was read.
         resources: What runs.
+        subnets: The networks that the resources are in.
         findings: What the scanners found.
         paths: The ways an attacker could take, the most likely first.
         paths_read: Whether cloudg looked for such ways at all.
@@ -198,6 +238,7 @@ class LiveCloud(_Model):
     read_at: datetime
     accounts: list[LiveAccount] = []
     resources: list[LiveResource] = []
+    subnets: list[LiveSubnet] = []
     findings: list[LiveFinding] = []
     paths: list[LivePath] = []
     paths_read: bool = False
@@ -206,6 +247,27 @@ class LiveCloud(_Model):
 
 
 # -- the map ------------------------------------------------------------------------------------
+
+
+class Gate(_Model):
+    """One thing that has to be open for the internet to reach a resource.
+
+    Attributes:
+        name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``
+            rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a
+            ``setting`` of a service that has no network of its own.
+        state: ``unknown`` when it was not read. That is never taken for closed.
+        ports: The ports that get through.
+        note: What was found, in words.
+        source: Who says so: the running cloud, cloudg's own judgement, or the code where the
+            running cloud does not say.
+    """
+
+    name: Literal["address", "route", "network", "firewall", "listens", "setting"]
+    state: Literal["open", "closed", "unknown"]
+    ports: str | None = None
+    note: str
+    source: Literal["live", "cloudg", "code"] = "live"
 
 
 class Running(_Model):
@@ -220,8 +282,13 @@ class Running(_Model):
         name: What people call it.
         found_by: How the two were matched: by the Terraform ``state``, by the CloudFormation
             ``stack``, by ``name``, or by ``links`` to resources that were matched already.
-        internet: Whether the internet can reach it now.
+        internet: Whether the internet can reach it now, straight.
         ports: The ports that are open to the internet, such as ``22, 443``.
+        because: Why the answer is what it is, in a sentence.
+        gates: What was looked at for the answer, in the order that traffic passes it.
+        through: The load balancers that the internet reaches it through, by their address in the
+            code or their name.
+        disputed: What another tool says that this answer contradicts.
         code_level: The widest origin that the code lets in; ``None`` when the code does not say.
         lets_in: What its firewalls let in now.
         findings: How many findings it has of each severity.
@@ -237,6 +304,10 @@ class Running(_Model):
     found_by: Literal["state", "stack", "name", "links"] | None = None
     internet: Literal["yes", "no", "unknown"] = "unknown"
     ports: str | None = None
+    because: str | None = None
+    gates: list[Gate] = []
+    through: list[str] = []
+    disputed: str | None = None
     code_level: ReachLevel | None = None
     lets_in: list[AccessOrigin] = []
     findings: dict[Severity, int] = {}
@@ -276,7 +347,13 @@ class Difference(_Model):
 
 
 class MapFinding(_Model):
-    """A finding, with the resource of the code it is about."""
+    """A finding, with the resource of the code it is about.
+
+    Attributes:
+        verdict: Whether it holds against what was read: ``holds``, ``refuted``, ``unsettled``
+            when something was not read, or ``unchecked`` when it is about something else.
+        why: Why it was refuted or is not settled.
+    """
 
     severity: Severity
     title: str
@@ -285,6 +362,8 @@ class MapFinding(_Model):
     code: str | None = None
     address: str | None = None
     name: str | None = None
+    verdict: Verdict = "unchecked"
+    why: str | None = None
 
 
 class MapStep(_Model):
@@ -296,13 +375,20 @@ class MapStep(_Model):
 
 
 class MapPath(_Model):
-    """A way that an attacker could take, over the resources of the code."""
+    """A way that an attacker could take, over the resources of the code.
+
+    Attributes:
+        verdict: Whether its start holds against what was read.
+        why: Why it was refuted or is not settled.
+    """
 
     id: str
     score: float
     severity: Severity
     target: str
     steps: list[MapStep]
+    verdict: Verdict = "unchecked"
+    why: str | None = None
 
 
 class NotInCode(_Model):
@@ -318,6 +404,7 @@ class NotInCode(_Model):
     region: str
     internet: Literal["yes", "no", "unknown"] = "unknown"
     ports: str | None = None
+    because: str | None = None
     beside: list[str] = []
 
 
@@ -326,6 +413,7 @@ class SecurityCounts(_Model):
 
     Attributes:
         elsewhere: What runs in the same accounts with no connection to the code's resources.
+        refuted: Findings and ways of other tools that do not hold. They are not in ``findings``.
     """
 
     in_code: int = 0
@@ -336,6 +424,7 @@ class SecurityCounts(_Model):
     differences: int = 0
     not_in_code: int = 0
     elsewhere: int = 0
+    refuted: int = 0
     findings: dict[Severity, int] = {}
 
 

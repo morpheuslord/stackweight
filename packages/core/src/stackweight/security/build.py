@@ -2,24 +2,29 @@
 
 from __future__ import annotations
 
+import functools
+import operator
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Final, Literal
+from collections.abc import Mapping, Sequence
+from typing import Final
 
 from stackweight.access import access_map
-from stackweight.access.model import AccessOrigin, Reach
+from stackweight.access.model import AccessOrigin
 from stackweight.access.origins import address_origins
 from stackweight.access.reader import GraphReader
 from stackweight.graph.build import StackGraph
 from stackweight.models.resource import Resource
+from stackweight.security.claims import CARDS, Claims
 from stackweight.security.code_rules import rules_in
-from stackweight.security.drift import ANYONE, Sides, differences
+from stackweight.security.drift import Sides, differences
+from stackweight.security.gates import Doors, Verdict
 from stackweight.security.kinds import kinds, kinds_of_type
 from stackweight.security.match import Matches, match
 from stackweight.security.model import (
     SEVERITIES,
     LiveAccount,
     LiveCloud,
+    LiveFinding,
     LiveResource,
     MapFinding,
     MapPath,
@@ -30,10 +35,9 @@ from stackweight.security.model import (
     SecurityMap,
     Severity,
 )
+from stackweight.security.ports import Ports
 
 __all__ = ["security_map"]
-
-type Answer = Literal["yes", "no", "unknown"]
 
 _WHOLE: Final[Mapping[str, tuple[str, ...]]] = {
     "azure": ("azure_full", "resources"),
@@ -42,9 +46,6 @@ _WHOLE: Final[Mapping[str, tuple[str, ...]]] = {
 """The steps of cloudg that list everything of a provider at once."""
 
 
-_CARDS: Final = frozenset(
-    {"aws/ec2:network-interface", "azure/microsoft.network/networkinterfaces"}
-)
 _NO_DOOR: Final = frozenset(
     {
         *("aws/ec2:vpc", "aws/ec2:subnet", "aws/ec2:route-table", "aws/ec2:internet-gateway"),
@@ -69,17 +70,24 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
     matches = match(reader, live)
     reach = {r.address: r for r in access_map(graph)[0].reach}
     sides = Sides(reader, live, matches, reach)
-    on_path = {s.id for p in live.paths for s in p.steps}
+    internet = _Internet(sides)
+    claims = Claims(live, internet.doors, internet.fronts)
+    kept = [f for f in live.findings if claims.finding(f)[0] != "refuted"]
+    ways = _paths(live, matches, claims)
+    on_path = {s.address for p in ways if p.verdict != "refuted" for s in p.steps}
     counted: dict[str, Counter[Severity]] = {}
-    for finding in live.findings:
+    for finding in kept:
         if finding.resource is not None:
             counted.setdefault(finding.resource, Counter())[finding.severity] += 1
+    denied = {f.resource for f in live.findings if f not in kept}
     running = [
-        _running(sides, r, counted, on_path)
+        _running(sides, r, internet, denied).model_copy(
+            update={"on_path": r.address in on_path, "findings": _by_severity(sides, r, counted)}
+        )
         for r in graph.resources.values()
         if r.mode == "managed" and r.derived_from is None and r.type in kinds_of_type()
     ]
-    beside, elsewhere = _beside(sides)
+    beside, elsewhere = _beside(sides, internet)
     found = differences(sides, running, beside)
     differs = {d.address for d in found if d.address is not None}
     running = [
@@ -89,11 +97,17 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
         read_at=live.read_at,
         tool=live.tool,
         accounts=live.accounts,
-        counts=_counts(running, len(found), len(beside), elsewhere, live),
+        counts=_counts(running, kept, live).model_copy(
+            update={
+                "differences": len(found),
+                "not_in_code": len(beside),
+                "elsewhere": elsewhere,
+            }
+        ),
         resources=running,
         differences=found,
-        findings=_findings(live, matches),
-        paths=_paths(live, matches),
+        findings=_findings(live, matches, claims),
+        paths=ways,
         paths_read=live.paths_read,
         not_in_code=beside,
         gaps=_gaps(graph, live),
@@ -103,8 +117,45 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
 # -- each resource of the code -------------------------------------------------------------------
 
 
+class _Internet:
+    """Whether the internet reaches each running resource, straight or through a load balancer."""
+
+    def __init__(self, sides: Sides) -> None:
+        ways = Doors(sides.live)
+        self.doors: dict[str, Verdict] = {}
+        for item in sides.live.resources:
+            reach = sides.reach.get(sides.matches.by_id.get(item.id, ""))
+            found = ways.verdict(item, reach.public_address if reach is not None else None)
+            if found is None and item.exposed and item.kind not in _NO_DOOR:
+                note = f"{sides.live.tool} marks it as open to the internet, and nothing checked it"
+                found = Verdict("unknown", note)
+            if found is not None:
+                self.doors[item.id] = found
+        self.behind: dict[str, dict[str, Ports]] = {}
+        for item in sides.live.resources:
+            fronts = ways.behind(item) if item.kind == "aws/ec2:instance" else {}
+            is_open = {i: p for i, p in fronts.items() if self.of(i).internet == "yes"}
+            if is_open:
+                self.behind[item.id] = is_open
+        self.fronts = {
+            i: functools.reduce(operator.or_, ports.values()) for i, ports in self.behind.items()
+        }
+
+    def of(self, identifier: str) -> Verdict:
+        """Return the answer for a resource; nobody connects to a network or a role."""
+        return self.doors.get(identifier) or Verdict("no", "nobody connects to it")
+
+
+def _by_severity(
+    sides: Sides, resource: Resource, counted: Mapping[str, Counter[Severity]]
+) -> dict[Severity, int]:
+    live = sides.matches.live(resource.address)
+    found = counted.get(live.id, Counter()) if live is not None else Counter[Severity]()
+    return {s: found[s] for s in SEVERITIES if found[s]}
+
+
 def _running(
-    sides: Sides, resource: Resource, counted: Mapping[str, Counter[Severity]], on_path: set[str]
+    sides: Sides, resource: Resource, internet: _Internet, denied: set[str | None]
 ) -> Running:
     reach = sides.reach.get(resource.address)
     level = reach.level if reach is not None else None
@@ -118,21 +169,28 @@ def _running(
             code_level=level,
         )
     live, by = found
-    internet, ports = _internet(sides, live, reach)
-    severities = counted.get(live.id, Counter())
+    door = internet.of(live.id)
+    contradicted = door.internet == "no" and door.gates and (live.exposed or live.id in denied)
     return Running(
         address=resource.address,
         state="running",
         id=live.id,
         name=live.name,
         found_by=by,
-        internet=internet,
-        ports=ports,
+        internet=door.internet,
+        ports=door.ports.text() or None,
+        because=door.because if live.id in internet.doors else None,
+        gates=list(door.gates),
+        through=[_name_of(sides, i) for i in internet.behind.get(live.id, ())],
+        disputed=f"{sides.live.tool} says that the internet reaches it" if contradicted else None,
         code_level=level,
         lets_in=_lets_in(sides, live),
-        findings={s: severities[s] for s in SEVERITIES if severities[s]},
-        on_path=live.id in on_path,
     )
+
+
+def _name_of(sides: Sides, identifier: str) -> str:
+    known = sides.matches.by_id.get(identifier)
+    return known or next(r.name for r in sides.live.resources if r.id == identifier)
 
 
 def _why_unsure(sides: Sides, resource: Resource) -> str | None:
@@ -180,46 +238,9 @@ def _some_free(sides: Sides, resource: Resource) -> bool:
     )
 
 
-def _internet(sides: Sides, live: LiveResource, reach: Reach | None) -> tuple[Answer, str | None]:
-    """Return whether the internet can reach a running resource, and on which ports."""
-    if live.rules is not None or live.kind in _NO_DOOR:
-        return "no", None  # what is behind a firewall or a gateway is open, not the thing itself
-    firewalls = [r for r in sides.live.resources if r.id in set(live.groups)]
-    open_ports = _ports(
-        r.ports if r.protocol != "udp" else f"udp {r.ports}"
-        for f in firewalls
-        for r in rules_in(f.rules or [])
-        if r.source in ANYONE
-    )
-    public = live.public_address
-    if public is None and reach is not None:
-        public = reach.public_address
-    if live.internet_ports is not None and not live.exposed:
-        if not live.internet_ports or public is False:
-            return "no", None
-        return "yes", live.internet_ports
-    if live.exposed:
-        return "yes", open_ports
-    if not firewalls:
-        said = reach is not None and reach.level == "internet" and live.public_address is None
-        return ("unknown" if said else "no"), None
-    if open_ports is None or public is False:
-        return "no", None
-    return ("yes" if public else "unknown"), open_ports
-
-
-def _ports(found: Iterable[str]) -> str | None:
-    names = list(dict.fromkeys(found))
-    if not names:
-        return None
-    if "all" in names:
-        return "all"
-    return ", ".join(sorted(names, key=lambda n: (not n[:1].isdigit(), len(n.split("-")[0]), n)))
-
-
 def _lets_in(sides: Sides, live: LiveResource) -> list[AccessOrigin]:
     out: list[AccessOrigin] = []
-    groups = set(live.groups) | ({live.id} if live.rules is not None else set())
+    groups = set(live.groups or ()) | ({live.id} if live.rules is not None else set())
     for firewall in sides.live.resources:
         if firewall.id not in groups:
             continue
@@ -237,27 +258,28 @@ def _lets_in(sides: Sides, live: LiveResource) -> list[AccessOrigin]:
 # -- what is not in the code ----------------------------------------------------------------------
 
 
-def _beside(sides: Sides) -> tuple[list[NotInCode], int]:
+def _beside(sides: Sides, internet: _Internet) -> tuple[list[NotInCode], int]:
     """Return what runs beside the code's resources, and how much more the accounts hold."""
     out, elsewhere = [], 0
     for item in sides.live.resources:
         if item.id in sides.matches.by_id or item.holder is not None or item.kind not in kinds():
             continue
-        near = {*item.links, *item.groups}
+        near = {*item.links, *(item.groups or ())}
         beside = sorted(sides.matches.by_id[i] for i in near if i in sides.matches.by_id)
         unsure = [t for t in kinds()[item.kind].types if _unsettled(sides, t)]
         if not beside or unsure:
             elsewhere += 1
             continue
-        internet, ports = _internet(sides, item, None)
+        door = internet.of(item.id)
         out.append(
             NotInCode(
                 id=item.id,
                 name=item.name,
                 type=kinds()[item.kind].types[0],
                 region=item.region,
-                internet=internet,
-                ports=ports,
+                internet=door.internet,
+                ports=door.ports.text() or None,
+                because=door.because if item.id in internet.doors else None,
                 beside=beside,
             )
         )
@@ -273,10 +295,16 @@ def _unsettled(sides: Sides, type_: str) -> bool:
 # -- findings and ways ----------------------------------------------------------------------------
 
 
-def _findings(live: LiveCloud, matches: Matches) -> list[MapFinding]:
+def _findings(live: LiveCloud, matches: Matches, claims: Claims) -> list[MapFinding]:
     names = {r.id: r.name for r in live.resources}
+    order = {"refuted": 1}
+    judged = sorted(
+        ((f, *claims.finding(f)) for f in live.findings), key=lambda j: order.get(j[1], 0)
+    )
     return [
         MapFinding(
+            verdict=verdict,
+            why=why,
             severity=f.severity,
             title=f.title,
             advice=f.advice,
@@ -285,7 +313,7 @@ def _findings(live: LiveCloud, matches: Matches) -> list[MapFinding]:
             address=matches.by_id.get(f.resource or ""),
             name=names.get(f.resource or ""),
         )
-        for f in live.findings
+        for f, verdict, why in judged
     ]
 
 
@@ -295,16 +323,17 @@ def _severity(score: float) -> Severity:
     return next((word for least, word in limits if score >= least), "low")
 
 
-def _paths(live: LiveCloud, matches: Matches) -> list[MapPath]:
+def _paths(live: LiveCloud, matches: Matches, claims: Claims) -> list[MapPath]:
     """Return the ways over the code's resources, each once.
 
     A network card between a firewall and its machine says nothing more, and a way that only goes
     on from the end of another one makes that other one needless.
     """
-    cards = {r.id for r in live.resources if r.kind in _CARDS}
+    cards = {r.id for r in live.resources if r.kind in CARDS}
     found: dict[tuple[str, ...], MapPath] = {}
     for path in live.paths:
         steps = [s for s in path.steps if s.id not in cards]
+        verdict, why = claims.paths[path.id]
         found.setdefault(
             tuple(s.id for s in steps),
             MapPath(
@@ -312,32 +341,33 @@ def _paths(live: LiveCloud, matches: Matches) -> list[MapPath]:
                 score=path.score,
                 severity=_severity(path.score),
                 target=path.target,
+                verdict=verdict,
+                why=why,
                 steps=[
                     MapStep(name=s.name, address=matches.by_id.get(s.id), how=s.how) for s in steps
                 ],
             ),
         )
     starts = {key[:n] for key in found for n in range(1, len(key))}
-    return [p for key, p in found.items() if key not in starts]
+    kept = [p for key, p in found.items() if key not in starts]
+    return sorted(kept, key=lambda p: p.verdict == "refuted")
 
 
 # -- numbers and gaps -----------------------------------------------------------------------------
 
 
 def _counts(
-    running: Sequence[Running], differs: int, beside: int, elsewhere: int, live: LiveCloud
+    running: Sequence[Running], kept: Sequence[LiveFinding], live: LiveCloud
 ) -> SecurityCounts:
     states = Counter(r.state for r in running)
-    severities = Counter(f.severity for f in live.findings)
+    severities = Counter(f.severity for f in kept)
     return SecurityCounts(
         in_code=len(running),
         running=states["running"],
         missing=states["missing"],
         unsure=states["unsure"],
         open=sum(1 for r in running if r.internet == "yes"),
-        differences=differs,
-        not_in_code=beside,
-        elsewhere=elsewhere,
+        refuted=len(live.findings) - len(kept),
         findings={s: severities[s] for s in SEVERITIES if severities[s]},
     )
 
@@ -356,6 +386,11 @@ def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
         failed = sorted(steps & set(account.failed))
         if failed:
             out.append(f"cloudg could not read everything{where}: {', '.join(failed)}.")
+    if any(a.provider == "aws" for a in live.accounts):
+        out.append(
+            "cloudg does not read VPC Block Public Access. Where that is on, what is shown as open "
+            "may be closed."
+        )
     if not live.paths_read:
         out.append("cloudg did not look for attack paths. Run it with --attack-paths.")
     return out

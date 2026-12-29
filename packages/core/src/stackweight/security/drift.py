@@ -130,7 +130,7 @@ def _rules(sides: Sides) -> Iterator[Difference]:
         behind = sorted(
             sides.matches.by_id[r.id]
             for r in sides.live.resources
-            if live.id in r.groups and r.id in sides.matches.by_id
+            if live.id in (r.groups or ()) and r.id in sides.matches.by_id
         )
         yield from _opened(address, live, code, there, behind)
         yield from _closed(address, live, code, there, behind)

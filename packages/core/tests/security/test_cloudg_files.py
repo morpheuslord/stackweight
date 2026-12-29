@@ -140,23 +140,6 @@ def test_ways_that_are_broken_are_skipped_and_words_are_plain(tmp_path: Path) ->
     ]
 
 
-def test_ports_are_only_taken_where_every_rule_was_looked_at(tmp_path: Path) -> None:
-    ids = [f"arn:aws:ec2:eu-west-1:123456789012:instance/i-{n}" for n in range(3)]
-    nodes = [
-        {"id": f"key-{ids[0]}", "status": "exact", "definite": {"tcp": ["22", "80-443"]}},
-        {"id": f"key-{ids[1]}", "status": "approximate", "definite": {"tcp": ["22"]}},
-        {"id": f"key-{ids[2]}", "status": "exact", "definite": {"udp": ["53"], "tcp": ["0-65535"]}},
-    ]
-    folder = write(
-        tmp_path, [asset("aws", i, i[-3:]) for i in ids], reachability_exact={"nodes": nodes}
-    )
-    assert [r.internet_ports for r in read_cloudg(folder).resources] == [
-        "22, 80-443",
-        None,
-        "all, udp 53",
-    ]
-
-
 @pytest.mark.parametrize(
     ("name", "content", "said"),
     [

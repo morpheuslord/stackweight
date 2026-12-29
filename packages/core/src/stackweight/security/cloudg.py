@@ -34,6 +34,7 @@ from stackweight.security.model import (
     LiveStep,
     Severity,
 )
+from stackweight.security.networks import Networks
 
 __all__ = ["INTERNET", "MAX_FILE_BYTES", "CloudgError", "read_cloudg"]
 
@@ -138,7 +139,7 @@ def _files(where: Path) -> dict[str, Any]:
             *(_INVENTORY if first is None else ()),
             *_FINDINGS,
             *(_BY_PROVIDER if first is None else ()),
-            *("attack-paths.json", "reachability-exact.json"),
+            "attack-paths.json",
         ]
     )
     return {n: _load(folder / n) for n in names if (folder / n).is_file()}
@@ -186,19 +187,23 @@ def read_cloudg(where: Path) -> LiveCloud:
     findings = _findings(read)
     paths = _paths(read)
     named = {f.resource for f in findings} | {s.id for p in paths for s in p.steps}
-    ports = _internet_ports(read)
-    around = facts.Around.of(own.values(), _links(read))
+    links = list(_links(read))
+    around = facts.Around.of(own.values(), links)
+    inventory = read.files.get("inventory-map.json")
+    accounts = _accounts(inventory if isinstance(inventory, Mapping) else {}, own.values())
+    whole = not any("route_tables" in a.failed for a in accounts)
+    networks = Networks.of(own.values(), links, whole=whole)
     kept, others = [], 0
     for asset in own.values():
         if asset.kind not in kinds() and asset.id not in named:
             others += 1
             continue
-        kept.append(_resource(asset, around, ports.get(asset.id)))
-    inventory = read.files.get("inventory-map.json")
+        kept.append(_resource(asset, around, networks))
     return LiveCloud(
         read_at=max((a.read_at for a in own.values() if a.read_at), default=datetime.now(UTC)),
-        accounts=_accounts(inventory if isinstance(inventory, Mapping) else {}, own.values()),
+        accounts=accounts,
         resources=sorted(kept, key=lambda r: (r.kind, r.id)),
+        subnets=networks.facts(),
         findings=findings,
         paths=paths,
         paths_read="paths" in (read.files.get("attack-paths.json") or {}),
@@ -206,7 +211,7 @@ def read_cloudg(where: Path) -> LiveCloud:
     )
 
 
-def _resource(asset: Asset, around: facts.Around, ports: str | None) -> LiveResource:
+def _resource(asset: Asset, around: facts.Around, networks: Networks) -> LiveResource:
     kind = kinds().get(asset.kind)
     return LiveResource(
         id=asset.id,
@@ -218,7 +223,9 @@ def _resource(asset: Asset, around: facts.Around, ports: str | None) -> LiveReso
         settings=facts.settings(asset, kind.same.values() if kind else ()),
         exposed=asset.exposed,
         public_address=around.public_address(asset),
-        internet_ports=ports,
+        subnets=networks.of_asset(asset),
+        listens=networks.listens(asset),
+        sends_to=networks.sends_to(asset),
         groups=around.groups(asset),
         rules=facts.rules(asset, around),
         policies=facts.policies(asset),
@@ -326,20 +333,6 @@ def _how(edge: Mapping[str, Any]) -> str:
     if edge.get("reversed") is True and label == "CONTAINS":
         return "it holds the one before"
     return _HOW.get(label, label.replace("_", " ").lower())
-
-
-# -- how far the internet gets ------------------------------------------------------------------
-
-
-def _internet_ports(read: _Read) -> dict[str, str]:
-    """Return the open ports of each resource whose every rule cloudg could evaluate."""
-    out = {}
-    for node in read.objects("reachability-exact.json", "nodes"):
-        asset = read.assets.get(str(node.get("id")))
-        if asset is None or node.get("status") != "exact" or node.get("possible"):
-            continue
-        out[asset.id] = facts.ports_text(node.get("definite"))
-    return out
 
 
 # -- what was read ------------------------------------------------------------------------------

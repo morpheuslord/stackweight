@@ -24,10 +24,10 @@ def run(*args: str, code: int = 0) -> str:
 
 def test_the_table_says_what_is_open_and_what_differs() -> None:
     text = run(STACK, "--cloud", CHANGED)
-    assert "19 of 20 resources found running, 5 open to the internet, 12 differences" in text
+    assert "19 of 20 resources found running, 4 open to the internet, 12 differences" in text
     lines = text.splitlines()
     assert "  aws_db_instance.main  port 5432       closed in the code" in lines
-    assert "  aws_lb.public         port 80         more open than the code" in lines
+    assert not any(line.startswith("  aws_lb.public  ") for line in lines)  # nothing answers on 80
     assert "Ways an attacker could take, the most likely first:" in lines
     assert "the internet > aws_security_group.db > aws_db_instance.main" in text
     assert "critical  aws_db_instance.main: Sensitive ports reachable" in text

@@ -66,7 +66,7 @@ def with_state(live: LiveCloud, state: Mapping[str, list[str]]) -> LiveCloud:
     """Return the running cloud with the address of each resource that the state names."""
     known: dict[tuple[str, str], list[str]] = {}
     for item in live.resources:
-        for name in {item.id, item.id.replace(":", "/").rpartition("/")[2]}:
+        for name in dict.fromkeys((item.id, item.id.replace(":", "/").rpartition("/")[2])):
             for type_ in kinds()[item.kind].types if item.kind in kinds() else ():
                 known.setdefault((type_, name), []).append(item.id)
     found: dict[str, str] = {}

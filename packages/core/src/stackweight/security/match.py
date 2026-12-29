@@ -213,7 +213,7 @@ class _Matcher:
     def _shared(self, resource: Resource, item: LiveResource) -> int:
         """Return how many of the running resource's links are links of the code as well."""
         mine = self.near.get(resource.address, frozenset())
-        return sum(1 for i in {*item.links, *item.groups} if self.out.by_id.get(i) in mine)
+        return sum(1 for i in {*item.links, *(item.groups or ())} if self.out.by_id.get(i) in mine)
 
     def _from_links(self) -> None:
         """Match what has no name in the code by what it is connected to, until nothing is new."""

@@ -3,8 +3,8 @@
 An optional step after a deployment. Every other command works from the code alone, without access
 to an account; this one shows what cloudg read from it.
 
-Exit codes: 0 on success, 1 when something cannot be read, sent or written, or when ``--fail-on``
-finds something, 2 for a usage error, 3 when the server refuses or cannot be reached.
+Exit codes: 0 on success, 1 when something cannot be read, written, or when ``--fail-on``
+finds something, 2 for a usage error.
 """
 
 from __future__ import annotations
@@ -28,8 +28,6 @@ from stackweight.cli.parse_cmd import (
     Workspace,
     parse_options,
 )
-from stackweight.cli.repo_basics import answering
-from stackweight.cli.repo_common import connect, opened
 from stackweight.cli.security_run import CLOUDG_INSTALL, run_cloudg, scope_of
 from stackweight.cli.security_table import render_security, summary_line
 from stackweight.cli.stack_inputs import (
@@ -135,18 +133,10 @@ def security_cmd(
         typer.Option(
             "--save",
             help="Also write what the map needs of the running cloud to this file. It holds no "
-            "secrets and is what --push sends.",
+            "secrets.",
             dir_okay=False,
         ),
     ] = None,
-    push: Annotated[
-        bool,
-        typer.Option(
-            "--push",
-            help="Also send it to the project on the server, where the web app shows it. The "
-            "project has to have the security map switched on.",
-        ),
-    ] = False,
     fail_on: Annotated[
         FailOn,
         typer.Option(
@@ -207,8 +197,6 @@ def security_cmd(
     is_json = output_format is OutputFormat.JSON
     text = found.model_dump_json(indent=2) + "\n" if is_json else render_security(found)
     write_output(text, out, summary_line(found))
-    if push:
-        _push(path, live, env)
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)
 
@@ -259,20 +247,20 @@ def _saved(path: Path) -> LiveCloud | None:
         raise InputFailure(msg) from None
 
 
-def _push(path: Path, live: LiveCloud, env: str | None) -> None:
-    with answering():
-        session = opened(path if path.is_dir() else path.parent)
-        remote = connect(session.project)
-        if remote is not None:
-            remote.set_live_cloud(live, env)
-            typer.echo(f"Sent to {session.project.server}.", err=True)
-
-
 def _worst(found: SecurityMap, limit: FailOn) -> bool:
-    """Whether a difference, a finding or a path on the code's resources is severe enough."""
+    """Whether a difference, a finding or a path on the code's resources is severe enough.
+
+    What cloudg says and the facts do not bear out does not count.
+    """
     bad = set(SEVERITIES[: SEVERITIES.index(limit.value) + 1])
     return (
         any(d.severity in bad for d in found.differences)
-        or any(f.severity in bad and f.address is not None for f in found.findings)
-        or any(p.severity in bad and any(s.address for s in p.steps) for p in found.paths)
+        or any(
+            f.severity in bad and f.address is not None and f.verdict != "refuted"
+            for f in found.findings
+        )
+        or any(
+            p.severity in bad and p.verdict != "refuted" and any(s.address for s in p.steps)
+            for p in found.paths
+        )
     )

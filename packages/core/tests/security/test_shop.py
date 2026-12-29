@@ -21,7 +21,8 @@ def changed() -> SecurityMap:
 def test_what_was_applied_and_not_touched_does_not_differ(clean: SecurityMap) -> None:
     assert clean.differences == []
     assert clean.not_in_code == []
-    assert clean.gaps == []
+    [gap] = clean.gaps
+    assert "VPC Block Public Access" in gap
     assert clean.counts.running == clean.counts.in_code == 20
 
 

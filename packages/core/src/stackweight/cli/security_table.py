@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import Final
 
 from stackweight.history.plain import count_word
@@ -11,6 +11,7 @@ from stackweight.security.model import (
     Difference,
     MapFinding,
     MapPath,
+    Running,
     SecurityMap,
 )
 
@@ -36,9 +37,11 @@ def render_security(found: SecurityMap) -> str:
         f"The running cloud, read by {found.tool} on {found.read_at:%Y-%m-%d %H:%M} UTC",
         f"  {summary_line(found)}",
         *_open(found),
+        *_not_known(found),
         *_differences(found.differences),
         *_paths(found.paths, looked=found.paths_read),
         *_findings(found.findings),
+        *_refuted(found),
         *_unsure(found),
         *_gaps(found),
     ]
@@ -66,6 +69,23 @@ def _open(found: SecurityMap) -> Iterator[str]:
         yield f"  {row.address:<{width}}  {ports:<14}  {note}".rstrip()
 
 
+def _not_known(found: SecurityMap) -> Iterator[str]:
+    rows = [r for r in found.resources if r.internet == "unknown" and r.state == "running"]
+    if not rows:
+        return
+    yield ""
+    yield "Not known whether the internet reaches it:"
+    for why, same in _by_reason(rows).items():
+        yield f"  {', '.join(same)}: {why}"
+
+
+def _by_reason(rows: Iterable[Running]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        out.setdefault(row.because or "nothing says so", []).append(row.address)
+    return out
+
+
 def _differences(rows: Sequence[Difference]) -> Iterator[str]:
     yield ""
     if not rows:
@@ -80,6 +100,7 @@ def _paths(rows: Sequence[MapPath], *, looked: bool) -> Iterator[str]:
     if not looked:
         return
     yield ""
+    rows = [r for r in rows if r.verdict != "refuted"]
     if not rows:
         yield "Ways an attacker could take: none found"
         return
@@ -93,6 +114,7 @@ def _paths(rows: Sequence[MapPath], *, looked: bool) -> Iterator[str]:
 
 def _findings(rows: Sequence[MapFinding]) -> Iterator[str]:
     yield ""
+    rows = [r for r in rows if r.verdict != "refuted"]
     own = [r for r in rows if r.address is not None]
     if not own:
         yield "Findings on this code's resources: none"
@@ -104,6 +126,20 @@ def _findings(rows: Sequence[MapFinding]) -> Iterator[str]:
             yield f"  and {len(own) - _MAX_FINDINGS} more"
     if len(rows) > len(own):
         yield f"  {count_word(len(rows) - len(own), 'finding')} on other resources of the account"
+
+
+def _refuted(found: SecurityMap) -> Iterator[str]:
+    """List what the other tool said and the facts do not bear out, with the reason."""
+    rows = [r for r in found.findings if r.verdict == "refuted"]
+    if not rows:
+        return
+    yield ""
+    yield f"Said by {found.tool}, but not so:"
+    for row in rows[:_MAX_FINDINGS]:
+        where = f"{row.address}: " if row.address else ""
+        yield f"  {where}{row.title}. But {row.why}."
+    if len(rows) > _MAX_FINDINGS:
+        yield f"  and {len(rows) - _MAX_FINDINGS} more"
 
 
 def _unsure(found: SecurityMap) -> Iterator[str]:

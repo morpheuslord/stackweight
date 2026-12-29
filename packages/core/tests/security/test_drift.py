@@ -233,7 +233,8 @@ def test_azure_firewalls_machines_and_storage(tmp_path: Path) -> None:
     found = mapped(tmp_path, AZURE, rows, links)
     web = found.of("azurerm_linux_virtual_machine.web")
     assert web is not None
-    assert (web.id, web.internet, web.ports) == (machine, "yes", "22, 443")
+    assert (web.id, web.internet, web.ports) == (machine, "unknown", None)
+    assert web.because == "the way in is not worked out for Azure yet"
     assert ("opened", "anyone on port 22") in {(d.kind, d.running) for d in found.differences}
     [public] = [d for d in found.differences if d.kind == "changed"]
     assert public.setting == "allow_nested_items_to_be_public"

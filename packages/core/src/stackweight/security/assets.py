@@ -16,7 +16,7 @@ __all__ = [
     "Asset",
     "labels",
     "policies",
-    "ports_text",
+    "port_span",
     "protocol_word",
     "rules",
     "settings",
@@ -48,6 +48,14 @@ _HOLDING: Final = frozenset(
     }
 )
 """What starts and stops other resources by itself."""
+
+_ONLY_INSIDE: Final = frozenset(
+    {
+        *("elasticache:cluster", "elasticache:replicationgroup", "memorydb:cluster"),
+        "elasticfilesystem:file-system",
+    }
+)
+"""What AWS never gives a public address."""
 
 _PROTOCOLS: Final = {"-1": "all", "*": "all", "6": "tcp", "17": "udp", "1": "icmp"}
 _PORTLESS: Final = frozenset({"all", "icmp", "icmpv6", "58", "esp", "ah"})
@@ -179,7 +187,8 @@ def _ports(value: str, protocol: str) -> str:
     return "all" if protocol in _PORTLESS or value in _EVERY_PORT else value[:512]
 
 
-def _span(low: object, high: object, protocol: str) -> str:
+def port_span(low: object, high: object, protocol: str) -> str:
+    """Return the first and last port of a rule as ``80-90``; ``all`` when it names none."""
     if low is None or protocol in _PORTLESS:
         return "all"
     return _ports(str(low) if high in (None, low) else f"{low}-{high}", protocol)
@@ -202,7 +211,7 @@ def rules(asset: Asset, around: Around) -> list[LiveRule] | None:
 def _aws_rules(asset: Asset, around: Around) -> Iterator[LiveRule]:
     for rule in _objects(asset.metadata.get("ingress_rules")):
         protocol = protocol_word(rule.get("IpProtocol"))
-        ports = _span(rule.get("FromPort"), rule.get("ToPort"), protocol)
+        ports = port_span(rule.get("FromPort"), rule.get("ToPort"), protocol)
         sources = [
             *((r.get("CidrIp"), "address") for r in _objects(rule.get("IpRanges"))),
             *((r.get("CidrIpv6"), "address") for r in _objects(rule.get("Ipv6Ranges"))),
@@ -264,15 +273,6 @@ def _source_kind(source: str) -> str:
     return "address" if source == "*" or re.match(r"^[0-9a-fA-F:.]+(/\d+)?$", source) else "service"
 
 
-def ports_text(ranges: object) -> str:
-    """Return the ports of ``{"tcp": ["22", "80-443"]}`` as ``22, 80-443``; empty for none."""
-    out: list[str] = []
-    for protocol, spans in sorted(ranges.items()) if isinstance(ranges, Mapping) else ():
-        shown = [_ports(str(s), str(protocol)) for s in _listed(spans)]
-        out.extend(shown if protocol == "tcp" else [f"{protocol} {s}" for s in shown])
-    return ", ".join(out)[:512]
-
-
 # -- what is around a resource -------------------------------------------------------------------
 
 
@@ -316,21 +316,26 @@ class Around:
         """Return what a resource is connected to."""
         return sorted(self.near.get(asset.id, ()))
 
-    def groups(self, asset: Asset) -> list[str]:
-        """Return the firewalls in front of a resource; on Azure through its network interfaces."""
+    def groups(self, asset: Asset) -> list[str] | None:
+        """Return the firewalls in front of a resource; on Azure through its network interfaces.
+
+        ``None`` when cloudg does not say which there are.
+        """
         if _is_firewall(asset):
             return []
+        said = asset.provider != "aws" or "security_groups" in asset.metadata
         named = _strings(asset.metadata.get("security_groups"))
         network = asset.metadata.get("vpc_config")
         if isinstance(network, Mapping):
             named += _strings(network.get("SecurityGroupIds"))
+            said = True
         out = [self.group_id(n) for n in named]
         out += self.firewalls.get(asset.id, [])
         for card in self._cards(asset):
             out += self.firewalls.get(card.id, [])
             for subnet in _strings(card.metadata.get("subnet_ids")):
                 out += self.firewalls.get(subnet, [])
-        return list(dict.fromkeys(out))
+        return list(dict.fromkeys(out)) if out or said else None
 
     def _cards(self, asset: Asset) -> list[Asset]:
         if asset.provider != "azure":
@@ -341,8 +346,12 @@ class Around:
     def public_address(self, asset: Asset) -> bool | None:
         """Return whether a resource has a public address, when cloudg says."""
         data = asset.metadata
+        if asset.native in _ONLY_INSIDE:
+            return False
         if asset.native == "ec2:instance":
-            return bool(data.get("public_ip"))
+            return bool(data["public_ip"]) if "public_ip" in data else None
+        if asset.native == "rds:cluster":
+            return self._of_members(data)
         if asset.native == "elasticloadbalancing:loadbalancer":
             scheme = data.get("scheme")
             return None if not isinstance(scheme, str) else scheme == "internet-facing"
@@ -356,6 +365,18 @@ class Around:
             return bool(data["public_ips"])
         access = data.get("public_network_access")
         return access.lower() != "disabled" if isinstance(access, str) else None
+
+    def _of_members(self, cluster: Mapping[str, Any]) -> bool | None:
+        """Return whether a machine of a database cluster has a public address."""
+        names = set(_strings(cluster.get("members")))
+        said = [
+            a.metadata.get("publicly_accessible")
+            for a in self.by_id.values()
+            if a.native == "rds:db" and a.name in names
+        ]
+        if True in said:
+            return True
+        return False if names and len(said) == len(names) and None not in said else None
 
     def holder(self, asset: Asset) -> str | None:
         """Return what looks after a resource by itself, so that no person has to."""

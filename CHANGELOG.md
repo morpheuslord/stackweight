@@ -18,6 +18,12 @@ came before it are summed up in its entry.
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
+- [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional step after a
+  deployment: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
+  code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
+  listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
+  cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
+  never as closed. Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
 
 ### Fixed
 

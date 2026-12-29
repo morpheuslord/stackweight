@@ -99,10 +99,20 @@ def run_cloudg(scope: Scope, out: Path) -> None:
     line = command(program, scope, config, out)
     try:
         # The arguments are a list, and none of them is run by a shell.
-        done = subprocess.run(line, stdout=sys.stderr, check=False)  # noqa: S603  # nosec B603
+        done = subprocess.run(  # noqa: S603  # nosec B603
+            line, stdout=_errors(), check=False
+        )
     except OSError as exc:
         msg = f"cloudg can't be started: {exc}"
         raise CloudgRun(msg) from None
     if done.returncode:
         msg = f"cloudg ended with status {done.returncode}; what it said is above"
         raise CloudgRun(msg)
+
+
+def _errors() -> int:
+    """Return where cloudg's words go: to the errors, so that standard output has only the map."""
+    try:
+        return sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):  # in a program that has no terminal
+        return subprocess.DEVNULL
