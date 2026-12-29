@@ -129,12 +129,12 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-knowledgebase.html
     type: aws_bedrockagent_knowledge_base
     name_from: [Name]
-    attributes: {name: Name, role_arn: RoleArn}
+    attributes: {name: Name, role_arn: RoleArn, knowledge_base_configuration: {object: {type: KnowledgeBaseConfiguration.Type, vector_knowledge_base_configuration: {object: {embedding_model_arn: KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn}}}}}
   AWS::Bedrock::Guardrail:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-guardrail.html
     type: aws_bedrock_guardrail
     name_from: [Name]
-    attributes: {name: Name}
+    attributes: {name: Name, content_policy_config: ContentPolicyConfig, topic_policy_config: TopicPolicyConfig, contextual_grounding_policy_config: ContextualGroundingPolicyConfig, sensitive_information_policy_config: {object: {pii_entities_config: SensitiveInformationPolicyConfig.PiiEntitiesConfig}}, automated_reasoning_policy_config: {object: {policies: AutomatedReasoningPolicyConfig.Policies}}}
   AWS::IoT::TopicRule:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-iot-topicrule.html
     type: aws_iot_topic_rule
@@ -166,7 +166,7 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-gamelift-fleet.html
     type: aws_gamelift_fleet
     name_from: [Name]
-    attributes: {name: Name, ec2_instance_type: EC2InstanceType, fleet_type: FleetType}
+    attributes: {name: Name, ec2_instance_type: EC2InstanceType, fleet_type: FleetType, desired_ec2_instances: {from: DesiredEC2Instances, as: number}, build_id: BuildId}
   AWS::Location::PlaceIndex:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-placeindex.html
     type: aws_location_place_index
@@ -235,6 +235,190 @@ types:
     attributes:
       tracking_server_name: TrackingServerName
       tracking_server_size: TrackingServerSize
+  AWS::AgentRegistry::Registry:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-agentregistry-registry.html
+    type: aws_agentregistry_registry
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::AppFabric::AppBundle:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appfabric-appbundle.html
+    type: aws_appfabric_app_bundle
+  AWS::AppStream::Fleet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appstream-fleet.html
+    type: aws_appstream_fleet
+    name_from: [Name]
+    attributes: {name: Name, instance_type: InstanceType, fleet_type: FleetType, compute_capacity: {object: {desired_instances: {from: ComputeCapacity.DesiredInstances, as: number}, desired_sessions: {from: ComputeCapacity.DesiredSessions, as: number}}}, max_sessions_per_instance: {from: MaxSessionsPerInstance, as: number}, enable_default_internet_access: {from: EnableDefaultInternetAccess, as: bool}}
+  AWS::AppStream::ImageBuilder:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-appstream-imagebuilder.html
+    type: aws_appstream_image_builder
+    name_from: [Name]
+    attributes: {name: Name, instance_type: InstanceType}
+  AWS::ARCRegionSwitch::Plan:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-arcregionswitch-plan.html
+    type: aws_arcregionswitch_plan
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::AuditManager::Assessment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-auditmanager-assessment.html
+    type: aws_auditmanager_assessment
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Bedrock::Flow:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-flow.html
+    type: aws_bedrockagent_flow
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Bedrock::DataAutomationProject:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrock-dataautomationproject.html
+    type: aws_bedrockdataautomation_project
+    name_from: [ProjectName]
+    attributes: {project_name: ProjectName}
+  AWS::BedrockAgentCore::BrowserCustom:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-browsercustom.html
+    type: aws_bedrockagentcore_browser
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::BedrockAgentCore::CodeInterpreterCustom:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-codeinterpretercustom.html
+    type: aws_bedrockagentcore_code_interpreter
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::BedrockAgentCore::Gateway:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-gateway.html
+    type: aws_bedrockagentcore_gateway
+    name_from: [Name]
+    attributes: {name: Name, protocol_configuration: {object: {mcp: {object: {search_type: ProtocolConfiguration.Mcp.SearchType}}}}}
+  AWS::BedrockAgentCore::Harness:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-harness.html
+    type: aws_bedrockagentcore_harness
+    name_from: [HarnessName]
+    attributes: {harness_name: HarnessName}
+  AWS::BedrockAgentCore::Memory:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-memory.html
+    type: aws_bedrockagentcore_memory
+    name_from: [Name]
+    attributes: {name: Name, event_expiry_duration: {from: EventExpiryDuration, as: number}}
+    children:
+      - type: aws_bedrockagentcore_memory_strategy
+        each: MemoryStrategies
+        link: memory_id
+        attributes:
+          type:
+            hook: memory_strategy_type
+            reads: [CustomMemoryStrategy, SummaryMemoryStrategy, UserPreferenceMemoryStrategy, EpisodicMemoryStrategy, SemanticMemoryStrategy]
+  AWS::BedrockAgentCore::OnlineEvaluationConfig:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-onlineevaluationconfig.html
+    type: aws_bedrockagentcore_online_evaluation_config
+    name_from: [OnlineEvaluationConfigName]
+    attributes: {online_evaluation_config_name: OnlineEvaluationConfigName}
+  AWS::BedrockAgentCore::PolicyEngine:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-bedrockagentcore-policyengine.html
+    type: aws_bedrockagentcore_policy_engine
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Budgets::Budget:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-budgets-budget.html
+    type: aws_budgets_budget
+    name_from: [Budget.BudgetName]
+    attributes: {name: Budget.BudgetName, budget_type: Budget.BudgetType}
+  AWS::Connect::Instance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-connect-instance.html
+    type: aws_connect_instance
+    name_from: [InstanceAlias]
+    attributes: {instance_alias: InstanceAlias}
+  AWS::Connect::PhoneNumber:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-connect-phonenumber.html
+    type: aws_connect_phone_number
+    attributes: {country_code: CountryCode, type: Type}
+  AWS::FSx::FileCache:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-fsx-filecache.html
+    type: aws_fsx_file_cache
+    attributes: {storage_capacity: {from: StorageCapacity, as: number}, lustre_configuration: {object: {metadata_configuration: {object: {storage_capacity: {from: LustreConfiguration.MetadataConfiguration.StorageCapacity, as: number}}}}}}
+  AWS::GameLift::GameServerGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-gamelift-gameservergroup.html
+    type: aws_gamelift_game_server_group
+    name_from: [GameServerGroupName]
+    attributes: {game_server_group_name: GameServerGroupName, balancing_strategy: BalancingStrategy, min_size: {from: MinSize, as: number}, instance_definition: {each: InstanceDefinitions, object: {instance_type: InstanceType}}}
+  AWS::IVS::Channel:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ivs-channel.html
+    type: aws_ivs_channel
+    name_from: [Name]
+    attributes: {name: Name, type: Type}
+  AWS::IVSChat::Room:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ivschat-room.html
+    type: aws_ivschat_room
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Kendra::DataSource:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kendra-datasource.html
+    type: aws_kendra_data_source
+    name_from: [Name]
+    attributes: {name: Name, type: Type, index_id: IndexId}
+  AWS::Lex::Bot:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lex-bot.html
+    type: aws_lexv2models_bot
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Lightsail::Bucket:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-bucket.html
+    type: aws_lightsail_bucket
+    name_from: [BucketName]
+    attributes: {name: BucketName, bundle_id: BundleId}
+  AWS::Lightsail::Database:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-database.html
+    type: aws_lightsail_database
+    name_from: [RelationalDatabaseName]
+    attributes: {relational_database_name: RelationalDatabaseName, bundle_id: RelationalDatabaseBundleId}
+  AWS::Lightsail::Distribution:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lightsail-distribution.html
+    type: aws_lightsail_distribution
+    name_from: [DistributionName]
+    attributes: {name: DistributionName, bundle_id: BundleId}
+  AWS::Location::GeofenceCollection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-geofencecollection.html
+    type: aws_location_geofence_collection
+    name_from: [CollectionName]
+    attributes: {collection_name: CollectionName}
+  AWS::Location::Map:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-map.html
+    type: aws_location_map
+    name_from: [MapName]
+    attributes: {map_name: MapName, configuration: {object: {style: Configuration.Style}}}
+  AWS::Location::RouteCalculator:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-routecalculator.html
+    type: aws_location_route_calculator
+    name_from: [CalculatorName]
+    attributes: {calculator_name: CalculatorName, data_source: DataSource}
+  AWS::Location::Tracker:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-location-tracker.html
+    type: aws_location_tracker
+    name_from: [TrackerName]
+    attributes: {tracker_name: TrackerName}
+  AWS::MSK::Channel:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-msk-channel.html
+    type: aws_msk_channel
+    name_from: [ChannelName]
+    attributes: {channel_name: ChannelName, cluster_arn: ClusterArn, iceberg_destination: IcebergDestinationConfiguration}
+  AWS::Route53RecoveryControl::Cluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53recoverycontrol-cluster.html
+    type: aws_route53recoverycontrolconfig_cluster
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Route53RecoveryReadiness::ReadinessCheck:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-route53recoveryreadiness-readinesscheck.html
+    type: aws_route53recoveryreadiness_readiness_check
+    name_from: [ReadinessCheckName]
+    attributes: {readiness_check_name: ReadinessCheckName}
+  AWS::WorkSpaces::WorkspacesPool:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-workspaces-workspacespool.html
+    type: aws_workspaces_pool
+    name_from: [PoolName]
+    attributes: {pool_name: PoolName, bundle_id: BundleId}
+  AWS::WorkSpacesWeb::Portal:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-workspacesweb-portal.html
+    type: aws_workspacesweb_portal
+    name_from: [DisplayName]
+    attributes: {display_name: DisplayName, instance_type: InstanceType}
 
 free:
   - AWS::Amplify::Branch
@@ -254,7 +438,6 @@ free:
   - AWS::AppMesh::VirtualNode
   - AWS::AppMesh::VirtualRouter
   - AWS::AppMesh::VirtualService
-  - AWS::Budgets::Budget
   - AWS::Chatbot::SlackChannelConfiguration
   - AWS::CodeArtifact::Domain
   - AWS::CodeBuild::ReportGroup

@@ -20,7 +20,7 @@
   attribute: operating_system
   value: "Amazon Linux"
   source: assumed
-  reason: the image's name says that it is a Amazon Linux image
+  reason: the image's name says that it is an Amazon Linux image
   when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('AmazonLinux')"
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_fleet
 - type: aws_appstream_fleet
@@ -47,7 +47,7 @@
   attribute: operating_system
   value: "Amazon Linux"
   source: assumed
-  reason: the image's name says that it is a Amazon Linux image
+  reason: the image's name says that it is an Amazon Linux image
   when: "(has(attrs.image_name) ? attrs.image_name : has(attrs.image_arn) ? attrs.image_arn : '').contains('AmazonLinux')"
   reference: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appstream_image_builder
 - type: aws_appstream_image_builder

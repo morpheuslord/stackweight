@@ -206,6 +206,11 @@ NO_CLOUDFORMATION_TYPE: Final = {
     *("aws_cloudhsm_v2_hsm", "aws_glacier_vault", "aws_inspector2_enabler"),
     *("aws_globalaccelerator_custom_routing_accelerator", "aws_storagegateway_gateway"),
     *("aws_kms_external_key", "aws_kms_replica_external_key"),
+    *("aws_bedrock_custom_model", "aws_bedrock_evaluation_job"),
+    *("aws_bedrock_model_invocation_job", "aws_bedrock_provisioned_model_throughput"),
+    "aws_macie2_classification_job",
+    # Older forms that AWS has ended.
+    *("aws_bedrockagentcore_registry", "aws_lex_bot"),
 }
 """Types a cost model may exist for that no template can declare on its own."""
 
@@ -231,6 +236,9 @@ NEVER_SET: Final = {
     ("aws_waf_web_acl", "rule"): "an old name in Terraform for rules",
     ("aws_elasticsearch_domain", "ebs_options.throughput"): "only OpenSearch domains take gp3",
     ("aws_elasticache_cluster", "replication_group_id"): "members come with the group itself",
+    ("aws_bedrockagentcore_agent_runtime", "x86"): "worked out from the processors it is given",
+    ("aws_appstream_fleet", "operating_system"): "worked out from the name of the image",
+    ("aws_appstream_image_builder", "operating_system"): "worked out from the name of the image",
 }
 
 
@@ -305,7 +313,9 @@ def read_paths(data: Path) -> set[tuple[str, str]]:
         value = re.sub(r"\.filter\(b, has\(b\.ebs\)\)", "", str(link["value"]))
         for found in re.finditer(PATH, value):
             out.add((link["target"], re.sub(r"\[\d+\]", "", found[1])))
-        out |= {(link["type"], via) for via in link["via"]}
+        # A reverse rule follows the reference that the other resource holds.
+        holder = link["target"] if link.get("reverse") else link["type"]
+        out |= {(holder, via) for via in link["via"]}
         linked.add((link["type"], link["attribute"]))
     return {(type_, path) for type_, path in out if (type_, path.split(".")[0]) not in linked}
 

@@ -1292,3 +1292,444 @@
   range: [0, 50]
   reason: "Assumed, light use: 200,000 writes a month"
   reference: https://aws.amazon.com/dynamodb/pricing/
+
+# --- Types added in December 2026 ---
+
+- types: [aws_agentregistry_registry]
+  usage_key: stored_records
+  value: "20"
+  range: [0.1, 50]
+  reason: "Assumed, light use: twenty agents and tools listed"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_agentregistry_registry]
+  usage_key: search_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 searches a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_agentregistry_registry]
+  usage_key: read_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 reads a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_appfabric_app_bundle, aws_workspacesweb_portal]
+  usage_key: active_users
+  value: "25"
+  range: [0.04, 40]
+  reason: "Assumed: a team of 25 people uses it each month"
+  reference: https://aws.amazon.com/appfabric/pricing/
+- types: [aws_appstream_fleet]
+  usage_key: active_users
+  value: "25"
+  range: [0.04, 40]
+  reason: "Assumed: a team of 25 people uses the fleet each month"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_appstream_fleet]
+  usage_key: streaming_hours_per_month
+  value: "25.0 * 80.0"
+  range: [0.05, 10]
+  reason: "Assumed: 25 people stream for 80 hours each month, half of their working time"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_appstream_image_builder]
+  usage_key: running_hours_per_month
+  value: "16"
+  range: [0.1, 10]
+  reason: "Assumed: two working days a month to build and test images; it is stopped the rest of the time"
+  reference: https://aws.amazon.com/appstream2/pricing/
+- types: [aws_auditmanager_assessment]
+  usage_key: evaluations_per_month
+  value: "stack.resources * 300.0"
+  range: [0.1, 20]
+  reason: "Assumed: ten pieces of evidence a day for each resource of the stack"
+  reference: https://aws.amazon.com/audit-manager/pricing/
+- types: [aws_bedrock_custom_model]
+  usage_key: trained_tokens_per_month
+  value: "1000000"
+  range: [0, 100]
+  reason: "Assumed, light use: one training run a month over a million tokens"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_guardrail]
+  usage_key: text_units_per_month
+  value: "has(stack.requests_per_month) ? stack.requests_per_month * 0.01 * 4.0 : 40000.0"
+  range: [0, 100]
+  reason: "Assumed: one in a hundred requests of the load, or 10,000 requests a month without a load, asks a model; its question and answer are four text units"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_guardrail]
+  usage_key: images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only text is checked, as no resource says that images are sent; give the number when they are"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_model_invocation_job]
+  usage_key: input_tokens_per_month
+  value: "100000000"
+  range: [0.001, 100]
+  reason: "Assumed, light use: 100,000 records of a thousand tokens a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrock_model_invocation_job]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.2"
+  range: [0.1, 5]
+  reason: "Assumed: an answer has a fifth of the tokens of its question"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_flow]
+  usage_key: state_transitions_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 runs a month through five nodes"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: agentic_requests_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: questions use the plain search; agentic retrieval is chosen in each request, which no resource shows"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: stored_bytes
+  value: "10.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 10 GB of documents"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 questions a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockagent_knowledge_base]
+  usage_key: input_tokens_per_month
+  value: "10000000.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: ten million tokens a month, for new documents and questions"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types:
+    - aws_bedrockagentcore_browser
+    - aws_bedrockagentcore_code_interpreter
+    - aws_bedrockagentcore_harness
+  usage_key: vcpu_hours_per_month
+  value: "10000.0 / 60.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 10,000 sessions a month that use one vCPU for a minute each"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types:
+    - aws_bedrockagentcore_browser
+    - aws_bedrockagentcore_code_interpreter
+    - aws_bedrockagentcore_harness
+  usage_key: memory_gb_hours_per_month
+  when: "has(usage.vcpu_hours_per_month)"
+  value: "usage.vcpu_hours_per_month * 2.0"
+  range: [0.5, 4]
+  reason: "Assumed: 2 GB of memory for each vCPU in use"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway, aws_bedrockagentcore_policy_engine]
+  usage_key: requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 tool calls a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: search_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 tool searches a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: indexed_tools
+  value: "20"
+  range: [0.1, 20]
+  reason: "Assumed: twenty tools behind the gateway"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_gateway]
+  usage_key: bytes_to_vpc_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: the targets are not in a private network, or little is sent to them; give the amount when a target is"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: events_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: 5,000 conversations a month of ten messages"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: avg_event_bytes
+  value: "2000"
+  range: [0.1, 30]
+  reason: "Assumed: a message of about 2 KB; one is billed as 12 KB at least"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: events_read_per_month
+  when: "has(usage.events_per_month)"
+  value: "usage.events_per_month"
+  range: [0, 10]
+  reason: "Assumed: each event is read once"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory]
+  usage_key: records_retrieved_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 searches of the long-term memory a month"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_memory_strategy]
+  usage_key: stored_records
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 memories kept"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_online_evaluation_config]
+  usage_key: input_tokens_per_month
+  value: "5000000"
+  range: [0, 100]
+  reason: "Assumed, light use: a thousand sessions a month judged, of 5,000 tokens each"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockagentcore_online_evaluation_config]
+  usage_key: output_tokens_per_month
+  when: "has(usage.input_tokens_per_month)"
+  value: "usage.input_tokens_per_month * 0.1"
+  range: [0.1, 5]
+  reason: "Assumed: a judgement has a tenth of the tokens it reads"
+  reference: https://aws.amazon.com/bedrock/agentcore/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: audio_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: video_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_connect_instance]
+  usage_key: voice_minutes_per_month
+  value: "2000.0 * 5.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 2,000 calls a month of five minutes"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: outbound_call_minutes_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 minutes of calls out a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: messages_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 chats a month of ten messages"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: emails_per_month
+  value: "500"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 mails a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_instance]
+  usage_key: tasks_per_month
+  value: "500"
+  range: [0, 100]
+  reason: "Assumed, light use: 500 tasks a month"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_connect_phone_number]
+  usage_key: voice_minutes_per_month
+  value: "5000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 calls a month of five minutes to this number"
+  reference: https://aws.amazon.com/connect/pricing/
+- types: [aws_ivs_channel]
+  usage_key: streaming_hours_per_month
+  value: "60"
+  range: [0, 12]
+  reason: "Assumed, light use: two hours a day on air"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: sd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 20.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, a fifth of them in SD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: hd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 40.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, two fifths of them in HD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivs_channel]
+  usage_key: full_hd_viewer_hours_per_month
+  when: "has(usage.streaming_hours_per_month)"
+  value: "usage.streaming_hours_per_month * 40.0"
+  range: [0, 100]
+  reason: "Assumed: a hundred viewers while on air, two fifths of them in full HD"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivschat_room]
+  usage_key: messages_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 messages a month"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_ivschat_room]
+  usage_key: messages_delivered_per_month
+  when: "has(usage.messages_per_month)"
+  value: "usage.messages_per_month * 100.0"
+  range: [0.01, 100]
+  reason: "Assumed: a hundred people in the room get each message"
+  reference: https://aws.amazon.com/ivs/pricing/
+- types: [aws_kendra_data_source]
+  usage_key: running_hours_per_month
+  value: "30"
+  range: [0.1, 24]
+  reason: "Assumed: a sync of an hour each day"
+  reference: https://aws.amazon.com/kendra/pricing/
+- types: [aws_kendra_data_source]
+  usage_key: documents_scanned_per_month
+  value: "10000.0 * 30.0"
+  range: [0.01, 30]
+  reason: "Assumed: 10,000 documents looked at in each daily sync"
+  reference: https://aws.amazon.com/kendra/pricing/
+- types: [aws_lexv2models_bot]
+  usage_key: text_requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 text messages a month"
+  reference: https://aws.amazon.com/lex/pricing/
+- types: [aws_lexv2models_bot]
+  usage_key: speech_requests_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: the bot is written to, not spoken to; give the number when it takes calls"
+  reference: https://aws.amazon.com/lex/pricing/
+- types: [aws_lightsail_bucket]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 5 GB stored, which the bundle includes"
+  reference: https://aws.amazon.com/lightsail/pricing/
+- types: [aws_lightsail_bucket, aws_lightsail_distribution]
+  usage_key: bytes_out_per_month
+  value: "25.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 25 GB sent out a month, which the bundle includes"
+  reference: https://aws.amazon.com/lightsail/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: stored_geofences
+  value: "1000"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 1,000 geofences"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: positions_evaluated_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 positions checked a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_geofence_collection]
+  usage_key: write_requests_per_month
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 geofences written a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_map]
+  usage_key: tiles_per_month
+  value: "500000"
+  range: [0, 100]
+  reason: "Assumed, light use: 50,000 map views a month of ten tiles"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_place_index, aws_location_route_calculator]
+  usage_key: requests_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 requests a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_place_index]
+  usage_key: suggestions_per_month
+  value: "50000"
+  range: [0, 100]
+  reason: "Assumed, light use: five suggestions while someone types for each of 10,000 searches a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_tracker]
+  usage_key: positions_written_per_month
+  value: "100.0 * 8.0 * 60.0 * 22.0"
+  range: [0.01, 100]
+  reason: "Assumed: a hundred devices send their position each minute of a working day"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_location_tracker]
+  usage_key: read_requests_per_month
+  value: "100000"
+  range: [0, 100]
+  reason: "Assumed, light use: 100,000 reads a month"
+  reference: https://aws.amazon.com/location/pricing/
+- types: [aws_macie2_classification_job]
+  usage_key: scanned_bytes_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB of objects read a month"
+  reference: https://aws.amazon.com/macie/pricing/
+- types: [aws_msk_channel, aws_msk_replicator]
+  usage_key: bytes_processed_per_month
+  value: "100.0 * 1073741824.0"
+  range: [0.01, 100]
+  reason: "Assumed, light use: 100 GB of messages a month"
+  reference: https://aws.amazon.com/msk/pricing/
+- types: [aws_neptunegraph_graph]
+  usage_key: snapshot_stored_bytes
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: no snapshot is kept, as none is made unless someone asks for it"
+  reference: https://aws.amazon.com/neptune/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: pages_per_month
+  when: "!has(attrs.custom_output_configuration)"
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 pages of documents a month"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: pages_per_month
+  when: "has(attrs.custom_output_configuration)"
+  value: "0"
+  range: [0, 1]
+  reason: "The project has blueprints, so its pages are billed as pages read with a blueprint"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_pages_per_month
+  when: "has(attrs.custom_output_configuration)"
+  value: "1000"
+  range: [0, 100]
+  reason: "Assumed, light use: 1,000 pages of documents a month, read with the project's blueprints"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_pages_per_month
+  when: "!has(attrs.custom_output_configuration)"
+  value: "0"
+  range: [0, 1]
+  reason: "The project has no blueprints"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_images_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_audio_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
+- types: [aws_bedrockdataautomation_project]
+  usage_key: blueprint_video_minutes_per_month
+  value: "0"
+  range: [0, 1]
+  reason: "Assumed: only documents are read; give the number when images, sound or video are sent"
+  reference: https://aws.amazon.com/bedrock/pricing/
