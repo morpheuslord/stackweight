@@ -21,6 +21,7 @@ import type {
   HiddenCost,
   JSONValue,
   LineItem,
+  OwnPriceUsed,
   LoadInputs,
   Placement,
   PricingState,
@@ -37,6 +38,7 @@ import type {
   UnknownsView,
   UnpricedNote,
 } from "./types";
+import { OWN_PRICE_COMPONENT } from "./types";
 import { withoutPrice } from "../coverage";
 import { dimensionName } from "../dimensions";
 import { toLoad } from "./load-adapter";
@@ -436,7 +438,11 @@ function toLineItem(
   return {
     address: li.address,
     component_id: li.component_id,
-    description: li.label ?? li.component_id.replaceAll("_", " "),
+    description:
+      li.label ??
+      (li.component_id === OWN_PRICE_COMPONENT
+        ? "Whole resource"
+        : li.component_id.replaceAll("_", " ")),
     quantity: num(li.quantity),
     unit: li.unit,
     unit_price: num(li.unit_price_usd),
@@ -460,6 +466,7 @@ function toLineItem(
     tier_pool: li.tier_pool
       ? { quantity: num(li.tier_pool.quantity) ?? 0, lines: li.tier_pool.lines }
       : null,
+    own_price: (li as { own_price?: OwnPriceUsed | null }).own_price ?? null,
   };
 }
 

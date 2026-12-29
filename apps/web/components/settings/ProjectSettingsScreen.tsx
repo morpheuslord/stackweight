@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { OwnPrices } from "@/components/prices/OwnPrices";
 import { PageHead } from "@/components/ui/PageHead";
 import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
@@ -9,7 +10,7 @@ import { useSettle } from "@/lib/motion";
 import { DeleteProject } from "./DeleteProject";
 import { ProjectSettingsForm } from "./ProjectSettingsForm";
 
-/** Project settings: name, default regions, currency, uploads, discounts, commitments, delete. */
+/** Project settings: name, default regions, currency, uploads, discounts, commitments, own prices, delete. */
 export function ProjectSettingsScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
   const p = project.data;
@@ -30,6 +31,7 @@ export function ProjectSettingsScreen({ org, slug }: { org: string; slug: string
               org={org}
               project={p}
             />
+            <OwnPrices project={p} />
             <DeleteProject org={org} project={p} />
           </div>
         ) : null}

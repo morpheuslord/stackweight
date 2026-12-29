@@ -480,6 +480,7 @@ export function Workspace({
                 play={play}
                 settled={!editor.pending}
                 lenses={lenses}
+                project={w.project.data}
                 onSelect={setSelected}
                 onClose={() => {
                   setSelected(null);

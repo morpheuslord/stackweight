@@ -26,6 +26,7 @@ import {
 import { ago } from "@/lib/format";
 import { now } from "@/lib/now";
 import { PLATFORMS, PRICED_PROVIDERS, providerLabel } from "@/lib/providers";
+import { AllOwnPrices } from "@/components/prices/OwnPrices";
 import { PlatformPulls } from "./PlatformPulls";
 import { State, providerState } from "./PriceState";
 import { ImportSnapshotForm, RefreshForm } from "./PricingPanel";
@@ -849,6 +850,7 @@ export function PricesPanel({ initial = null }: { initial?: PriceSearch | null }
       <div id="prices-search">
         <SearchSection key={jumps} initial={jump} library={providers} />
       </div>
+      <AllOwnPrices />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel
           title="Pull with options"
