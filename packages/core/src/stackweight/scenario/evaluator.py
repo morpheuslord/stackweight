@@ -16,7 +16,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -345,7 +345,7 @@ class Evaluator:
                 on_step=step,
             )
         context = with_requests(
-            usage_context(scenario, definitions, graph, usage),
+            self._context(scenario, definitions, graph, excluded, usage),
             self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
         )
         memo = PricingMemo()  # for this evaluation only: its graph and prices do not change
@@ -473,7 +473,7 @@ class Evaluator:
             excluded,
             memo=memo_for(graph) if memo_for is not None else None,
             context=with_requests(
-                usage_context(scenario, definitions, graph, usage),
+                self._context(scenario, definitions, graph, excluded, usage),
                 self._load.action_rates(definitions, scenario.load_inputs) if definitions else {},
             ),
             offers=False,
@@ -647,7 +647,7 @@ class Evaluator:
                     if entry.ready_after is not None
                     for address in resolve_target(entry.target, graph.resources)
                 }
-                model = with_nodes(model, fitter, base, highest, starts)
+                model = with_nodes(model, fitter, base, highest, starts, context.steady)
             return play_profile(
                 profile,
                 model,
@@ -658,6 +658,21 @@ class Evaluator:
             )
         except ProfileError as exc:
             raise ScenarioError(str(exc)) from exc
+
+    def _context(
+        self,
+        scenario: Scenario,
+        definitions: CompiledDefinitions | None,
+        graph: StackGraph,
+        excluded: frozenset[str],
+        by_hand: UsageMap | None,
+    ) -> UsageContext:
+        """Return the settings for derived usage, with what of the load is always there."""
+        context = usage_context(scenario, definitions, graph, by_hand)
+        if definitions is None:
+            return context
+        calm = self._load.steady_usage(graph, definitions, scenario.load_inputs, excluded)
+        return replace(context, steady=calm)
 
     def _sweep(
         self,
@@ -688,7 +703,8 @@ class Evaluator:
             rates = self._load.action_rates(definitions, scaled)
             peaks, usage, flows = basis.at(rates)
             usage = with_definition_usage(usage, definitions, graph)
-            peaks |= clusters.peaks(usage, peak, peaks)
+            calm = self._load.steady_usage(graph, definitions, scaled, excluded)
+            peaks |= clusters.peaks(usage, peak, peaks, calm)
             total, unpriced = self._estimate.total(
                 graph,
                 merge_usage(usage, by_hand),
@@ -696,7 +712,7 @@ class Evaluator:
                 flows,
                 excluded,
                 memo,
-                with_requests(context, rates),
+                with_requests(replace(context, steady=calm), rates),
             )
             return total, peaks, unpriced
 

@@ -68,7 +68,7 @@ came before it are summed up in its entry.
 - How many users a system holds was too low with work that is always there, such as containers that run all day:
   it was taken to grow with the users. An action whose rate has no count driver in it now stays as it is, as it
   already did in the saturation scale. One with a `steady` shape of its own in the load profile is no busier at the
-  peak either. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
+  peak either, and asks for no more pods or nodes in a cluster then. See [Work that is always there](https://morpheuslord.github.io/stackweight/definitions/#work-that-is-always-there).
 
 ## [1.0.2] - 2026-12-28
 
