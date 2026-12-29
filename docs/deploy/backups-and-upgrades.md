@@ -135,6 +135,8 @@ The newest scan of each open branch and the live one are computed again in the b
 work that is always there and idle functions are counted. How many users a system holds can go up, and what it costs can
 change. The history of the project says so on the scan.
 
+Take a [backup](#back-up) first, so that you can go [back to 1.0.2](#from-110-back-to-102).
+
 ### From PostgreSQL 16 to 19
 
 Stackweight 1.0.1 and earlier ran on PostgreSQL 16. From 1.0.2 on it is 19, which cannot open the old
@@ -217,6 +219,21 @@ stored**, nor backups. If your code held secrets:
 Migrations only move forward. To go back to an older version, set `STACKWEIGHT_VERSION` to it, check out
 the files that belong to it (`git checkout v1.0.1`), and [restore](#restore) the backup you took before
 the upgrade.
+
+### From 1.1.0 back to 1.0.2
+
+1.0.2 starts on a database that 1.1.0 or its test release has used, and has all projects and scans. It can't open the
+results that the newer version worked out, though: until it has worked out the newest scan of each branch again, pages such
+as the deployments of a project fail with an error, and older results of the newer version stay closed. So
+[restore](#restore) the backup from before the upgrade:
+
+1. Stop `server`, `worker`, `pricing-worker` and `scheduler`.
+2. Load the backup, as [Restore](#restore) or [the Komodo stack](#the-komodo-stack) shows.
+3. Set `STACKWEIGHT_VERSION=1.0.2` and start the stack.
+
+What was added since the backup is gone. If the backup has no price rows, [load the prices again](#load-the-prices-again).
+
+### From 1.0.2 or newer back to 1.0.1 or earlier
 
 From 1.0.2 or newer back to 1.0.1 or earlier you need no backup, because the data of PostgreSQL 16 is still where
 it was. Put the old version and the old compose file back and start the stack, on Komodo without the
