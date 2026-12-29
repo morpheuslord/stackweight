@@ -1,0 +1,16 @@
+# google_parameter_manager_regional_template_version: a month of the version while it is enabled;
+# six versions of an account are free.
+type: google_parameter_manager_regional_template_version
+provider: gcp
+references:
+  - https://cloud.google.com/secret-manager/pricing
+components:
+  - id: version
+    unit: version-month
+    quantity: "1"
+    when: "!(has(attrs.disabled) && attrs.disabled == true)"
+    filters_checked: 2026-12-29
+    price:
+      service: Parameter Manager
+      filters:
+        description: "Parameter Manager version storage"

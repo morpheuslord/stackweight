@@ -1,0 +1,26 @@
+# google_network_services_gateway: hours of the gateway of Secure Web Proxy and the traffic
+# through it. An open mesh gateway is free: its proxies are your own.
+type: google_network_services_gateway
+provider: gcp
+references:
+  - https://cloud.google.com/secure-web-proxy/pricing
+components:
+  - id: gateway_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "has(attrs.type) && attrs.type == 'SECURE_WEB_GATEWAY'"
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: "Networking Cloud SWP Standard Gateway"
+  - id: data_processed
+    unit: GiB
+    quantity: "usage.bytes_processed_per_month / 1073741824.0"
+    usage_keys: [bytes_processed_per_month]
+    when: "has(attrs.type) && attrs.type == 'SECURE_WEB_GATEWAY'"
+    filters_checked: 2026-12-29
+    price:
+      service: Networking
+      filters:
+        description: "Networking Cloud SWP Standard Data Processing"

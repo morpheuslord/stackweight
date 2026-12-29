@@ -379,3 +379,19 @@
   target: google_compute_instance_template
   value: "'machine'"
   reverse: true
+# Only a move from another kind of database is billed.
+- type: google_database_migration_service_migration_job
+  attribute: source_kind
+  via: [source]
+  target: google_database_migration_service_connection_profile
+  value: "(has(attrs.oracle) && size(attrs.oracle) > 0) || (has(attrs.sqlserver) && size(attrs.sqlserver) > 0) ? 'other' : 'same'"
+- type: google_compute_instant_snapshot
+  attribute: disk_type
+  via: [source_disk]
+  target: google_compute_disk
+  value: "attrs.type"
+- type: google_compute_region_instant_snapshot
+  attribute: disk_type
+  via: [source_disk]
+  target: google_compute_region_disk
+  value: "attrs.type"

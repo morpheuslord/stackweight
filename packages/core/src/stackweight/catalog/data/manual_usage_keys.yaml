@@ -339,3 +339,9 @@
   description: Average number of active and draft consents over the month.
 - key: uptime_hours_per_month
   description: Hours the machine is switched on each month.
+- key: audio_seconds_per_month
+  description: Seconds of speech an agent hears and answers each month.
+- key: class_a_operations_per_month
+  description: Writes and listings of Cloud Storage objects each month.
+- key: class_b_operations_per_month
+  description: Reads of Cloud Storage objects each month.

@@ -1,0 +1,28 @@
+# google_database_migration_service_migration_job: a move between two databases of the same kind
+# is free. From Oracle or SQL Server to PostgreSQL the first copy and the changes are billed by
+# the GiB; and the profile of the source says which kind it is.
+type: google_database_migration_service_migration_job
+provider: gcp
+references:
+  - https://cloud.google.com/database-migration/pricing
+components:
+  - id: changes
+    unit: GiB
+    quantity: "usage.bytes_processed_per_month / 1073741824.0"
+    usage_keys: [bytes_processed_per_month]
+    when: "has(attrs.source_kind) && attrs.source_kind == 'other'"
+    filters_checked: 2026-12-29
+    price:
+      service: Database Migration
+      filters:
+        description_prefix: "Database migration service CDC bytes copied in"
+  - id: first_copy
+    unit: GiB
+    quantity: "usage.backfill_bytes_per_month / 1073741824.0"
+    usage_keys: [backfill_bytes_per_month]
+    when: "has(attrs.source_kind) && attrs.source_kind == 'other'"
+    filters_checked: 2026-12-29
+    price:
+      service: Database Migration
+      filters:
+        description_prefix: "Database migration service full dump bytes copied in"

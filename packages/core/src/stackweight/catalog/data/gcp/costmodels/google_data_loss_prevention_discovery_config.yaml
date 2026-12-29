@@ -1,0 +1,17 @@
+# google_data_loss_prevention_discovery_config: gibibytes profiled at the consumption price. A
+# discovery subscription is an alternative that is not in the code.
+type: google_data_loss_prevention_discovery_config
+provider: gcp
+references:
+  - https://cloud.google.com/sensitive-data-protection/pricing
+components:
+  - id: profiled
+    unit: GiB
+    quantity: "usage.scanned_bytes_per_month / 1073741824.0"
+    usage_keys: [scanned_bytes_per_month]
+    when: "!(has(attrs.status) && attrs.status == 'PAUSED')"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Data Loss Prevention
+      filters:
+        description: "Storage Bytes Profiled"

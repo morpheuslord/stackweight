@@ -1,0 +1,48 @@
+# google_scc_folder_custom_module: a module of your own needs the Premium tier of Security Command
+# Center, which bills the vCPUs of the organization by the hour, whatever the number of modules.
+# The figure monitored_vcpus is shared between the modules of the stack. The first use of Cloud
+# Storage and BigQuery counts too. A subscription is a contract.
+type: google_scc_folder_custom_module
+provider: gcp
+references:
+  - https://cloud.google.com/security-command-center/pricing
+components:
+  - id: monitored_vcpus
+    unit: vCPU-hour
+    quantity: "usage.monitored_vcpus * month_hours"
+    usage_keys: [monitored_vcpus]
+    filters_checked: 2026-12-29
+    price:
+      service: Security Command Center
+      filters:
+        description_prefix: "Organization Level Security Command Center Premium for Compute Engine - Core Running"
+  - id: storage_writes
+    unit: operation
+    quantity: "usage.class_a_operations_per_month"
+    usage_keys: [class_a_operations_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: Security Command Center
+      filters:
+        description_prefix: "Organization Level Security Command Center Premium for Cloud Storage - Class A Operations"
+  - id: storage_reads
+    unit: operation
+    quantity: "usage.class_b_operations_per_month"
+    usage_keys: [class_b_operations_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: Security Command Center
+      filters:
+        description_prefix: "Organization Level Security Command Center Premium for Cloud Storage - Class B Operations"
+  - id: bigquery_analysis
+    unit: TiB
+    quantity: "usage.scanned_bytes_per_month / 1099511627776.0"
+    usage_keys: [scanned_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2026-12-29
+    price:
+      service: Security Command Center
+      filters:
+        description_prefix: "Organization Level Security Command Center Premium for BigQuery - Analysis"

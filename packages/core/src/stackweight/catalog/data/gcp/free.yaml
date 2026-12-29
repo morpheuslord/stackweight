@@ -11,6 +11,19 @@ references:
   - https://cloud.google.com/healthcare-api/pricing
   - https://cloud.google.com/bigtable/pricing
   - https://cloud.google.com/storage/pricing
+  - https://cloud.google.com/secret-manager/pricing
+  - https://cloud.google.com/products/secure-source-manager
+  - https://cloud.google.com/netapp/volumes/pricing
+  - https://cloud.google.com/integration-connectors/pricing
+  - https://cloud.google.com/document-ai/pricing
+  - https://cloud.google.com/apigee/pricing
+  - https://cloud.google.com/vertex-ai/pricing
+  - https://cloud.google.com/transcoder/pricing
+  - https://cloud.google.com/dataplex/pricing
+  - https://cloud.google.com/dataproc/pricing
+  - https://cloud.google.com/kubernetes-engine/pricing
+  - https://cloud.google.com/dialogflow/pricing
+  - https://cloud.google.com/generative-ai-app-builder/pricing
 types:
   - google_access_context_manager_access_level
   - google_access_context_manager_access_level_condition
@@ -793,20 +806,12 @@ types:
   - google_runtimeconfig_config
   - google_runtimeconfig_config_iam
   - google_runtimeconfig_variable
-  - google_scc_event_threat_detection_custom_module
-  - google_scc_folder_custom_module
   - google_scc_folder_notification_config
   - google_scc_folder_scc_big_query_export
-  - google_scc_management_folder_security_health_analytics_custom_module
-  - google_scc_management_organization_event_threat_detection_custom_module
-  - google_scc_management_organization_security_health_analytics_custom_module
-  - google_scc_management_project_security_health_analytics_custom_module
   - google_scc_mute_config
   - google_scc_notification_config
   - google_scc_notification_service_account
-  - google_scc_organization_custom_module
   - google_scc_organization_scc_big_query_export
-  - google_scc_project_custom_module
   - google_scc_project_notification_config
   - google_scc_project_scc_big_query_export
   - google_scc_source
@@ -956,3 +961,59 @@ types:
   - google_healthcare_workspace
   - google_bigtable_materialized_view
   - google_storage_ftp_user
+  - google_parameter_manager_template
+  - google_parameter_manager_regional_template
+  - google_secure_source_manager_repository
+  - google_secure_source_manager_branch_rule
+  - google_secure_source_manager_hook
+  - google_netapp_volume_snapshot
+  - google_integration_connectors_custom_connector
+  - google_integration_connectors_endpoint_attachment
+  - google_integration_connectors_managed_zone
+  - google_document_ai_processor_default_version
+  - google_apigee_instance
+  - google_apigee_endpoint_attachment
+  - google_apigee_security_action
+  - google_vertex_ai_feature_online_store_featureview
+  - google_vector_search_data_object
+  - google_transcoder_job_template
+  - google_dataplex_lake
+  - google_dataplex_zone
+  - google_dataplex_asset
+  - google_gkeonprem_vmware_cluster
+  - google_gkeonprem_vmware_admin_cluster
+  - google_gkeonprem_bare_metal_cluster
+  - google_gkeonprem_bare_metal_admin_cluster
+  - google_container_aws_cluster
+  - google_container_azure_cluster
+  - google_container_azure_client
+  - google_dialogflow_cx_entity_type
+  - google_dialogflow_cx_environment
+  - google_dialogflow_cx_flow
+  - google_dialogflow_cx_generative_settings
+  - google_dialogflow_cx_generator
+  - google_dialogflow_cx_intent
+  - google_dialogflow_cx_page
+  - google_dialogflow_cx_playbook
+  - google_dialogflow_cx_security_settings
+  - google_dialogflow_cx_test_case
+  - google_dialogflow_cx_tool
+  - google_dialogflow_cx_tool_version
+  - google_dialogflow_cx_version
+  - google_dialogflow_cx_webhook
+  - google_dialogflow_encryption_spec
+  - google_dialogflow_entity_type
+  - google_dialogflow_environment
+  - google_dialogflow_fulfillment
+  - google_dialogflow_intent
+  - google_dialogflow_version
+  - google_dialogflow_tool
+  - google_discovery_engine_acl_config
+  - google_discovery_engine_cmek_config
+  - google_discovery_engine_control
+  - google_discovery_engine_schema
+  - google_discovery_engine_serving_config
+  - google_discovery_engine_sitemap
+  - google_discovery_engine_target_site
+  - google_discovery_engine_user_store
+  - google_discovery_engine_widget_config

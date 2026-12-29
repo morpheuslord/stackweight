@@ -1,0 +1,16 @@
+# google_container_aws_node_pool: vCPU hours of the workers. The machines are billed by the other
+# cloud.
+type: google_container_aws_node_pool
+provider: gcp
+references:
+  - https://cloud.google.com/kubernetes-engine/pricing
+components:
+  - id: vcpu_hours
+    unit: vCPU-hour
+    quantity: "month_hours * usage.cluster_vcpus"
+    usage_keys: [cluster_vcpus]
+    filters_checked: 2026-12-29
+    price:
+      service: GKE Enterprise / GDC
+      filters:
+        description: "GKE Enterprise Multicloud (AWS)"

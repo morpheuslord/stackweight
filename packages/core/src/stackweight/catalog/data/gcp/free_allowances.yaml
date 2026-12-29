@@ -374,3 +374,13 @@
   scope: account
   source: https://cloud.google.com/skus
   checked: 2026-12-28
+- id: cloud_deploy_pipeline
+  label: Cloud Deploy first delivery pipeline
+  service: Cloud Deploy
+  filters:
+    description: Active Multiple Target Delivery Pipelines
+  unit: pipeline-month
+  amount: 1
+  scope: account
+  source: https://cloud.google.com/deploy/pricing
+  checked: 2026-12-29

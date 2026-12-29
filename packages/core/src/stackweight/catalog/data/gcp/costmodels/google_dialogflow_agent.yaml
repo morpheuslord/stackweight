@@ -1,0 +1,16 @@
+# google_dialogflow_agent: text requests that the agent answers, in the Essentials edition.
+type: google_dialogflow_agent
+provider: gcp
+references:
+  - https://cloud.google.com/dialogflow/pricing
+components:
+  - id: queries
+    unit: request
+    quantity: "usage.requests_per_month"
+    usage_keys: [requests_per_month]
+    when: "!(has(attrs.tier) && attrs.tier == 'TIER_STANDARD')"
+    filters_checked: 2026-12-29
+    price:
+      service: Cloud Dialogflow API
+      filters:
+        description: "Intent Detection Text Query Operations for Enterprise Essentials Agents"
