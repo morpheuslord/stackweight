@@ -120,18 +120,20 @@ jobs:
           "./dist/${ASSET}" agent status | tee "$RUNNER_TEMP/status.txt" || true
           security delete-generic-password -s stackweight > /dev/null
           grep -q "key from: operating system keyring" "$RUNNER_TEMP/status.txt"
-      # The checksum of the other chip's file is made up here: Homebrew reads only its own.
+      # The checksum of the other chip's file is made up here: Homebrew reads only its own. The folder
+      # is named like the address of a release, because Homebrew reads the version from that.
       - name: Install it with the Homebrew formula
         if: runner.os == 'macOS'
         run: |
-          mkdir -p "$RUNNER_TEMP/brew/v${VERSION}"
-          cp "dist/${ASSET}" "$RUNNER_TEMP/brew/v${VERSION}/"
-          cd "$RUNNER_TEMP/brew"
-          { (cd "v${VERSION}" && shasum -a 256 -- *)
+          release="$RUNNER_TEMP/github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}"
+          mkdir -p "$release"
+          cp "dist/${ASSET}" "$release/"
+          cd "$RUNNER_TEMP"
+          { (cd "$release" && shasum -a 256 -- *)
             for name in stackweight-agent-macos-arm64 stackweight-agent-macos-x86_64; do
               if [ "$name" != "$ASSET" ]; then echo "$(printf '0%.0s' {1..64})  ${name}"; fi
-            done; } | tee SHA256SUMS
-          python3 "$GITHUB_WORKSPACE/tools/ci/homebrew_formula.py" SHA256SUMS "file://$PWD/v${VERSION}" > stackweight.rb
+            done; } | tee macos.sums
+          python3 "$GITHUB_WORKSPACE/tools/ci/homebrew_formula.py" macos.sums "file://$release" > stackweight.rb
           cat stackweight.rb
           "$GITHUB_WORKSPACE/tools/ci/homebrew-try.sh" stackweight.rb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
