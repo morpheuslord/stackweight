@@ -237,7 +237,30 @@ def read_cloudg(where: Path) -> LiveCloud:
         paths=paths,
         paths_read="paths" in (read.files.get("attack-paths.json") or {}),
         others=others,
+        older=_is_older(own.values()),
     )
+
+
+_SINCE: Final[Mapping[str, tuple[str, ...]]] = {
+    "ec2:subnet": ("internet_gateway_block_mode",),
+    "ec2:instance": ("ipv6_addresses",),
+    "s3:": ("public_statements",),
+    "microsoft.dbforpostgresql/flexibleservers": ("firewall_rules",),
+    "microsoft.dbformysql/flexibleservers": ("firewall_rules",),
+    "microsoft.cache/redis": ("firewall_rules",),
+    "compute.googleapis.com/Instance": ("created_by",),
+}
+"""What cloudg writes down since the release after 1.0.2, for kinds that most accounts have."""
+
+
+def _is_older(assets: Iterable[Asset]) -> bool:
+    """Whether a cloudg that leaves out what decides some answers wrote the files."""
+    known = [
+        any(name in a.metadata for name in _SINCE[a.native])
+        for a in assets
+        if a.native in _SINCE and not a.metadata.get("summary_only")
+    ]
+    return bool(known) and not any(known)
 
 
 def _no_doors(_: Asset) -> None:

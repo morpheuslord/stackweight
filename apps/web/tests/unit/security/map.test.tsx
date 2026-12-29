@@ -69,7 +69,7 @@ describe("the Security page", () => {
     const reached = screen.getByRole("region", { name: "Open to the internet" });
     expect(within(reached).getAllByText("closed in the code").length).toBeGreaterThan(0);
     expect(screen.getByRole("region", { name: "Not known" })).toHaveTextContent(
-      /VPC Block Public Access/,
+      /cloudg 1\.0\.2 or older/,
     );
     expect(await serious(container)).toEqual([]);
   });

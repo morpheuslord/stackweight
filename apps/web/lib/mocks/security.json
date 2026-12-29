@@ -1311,6 +1311,6 @@
     }
   ],
   "gaps": [
-    "cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed."
+    "This was read by cloudg 1.0.2 or older. The map works with it, but knows less than with a newer one: who gets in to buckets, queues and functions is cloudg's own word here, and where a network has Block Public Access, what is shown as open may be closed."
   ]
 }

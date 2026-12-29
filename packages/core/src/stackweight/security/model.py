@@ -465,6 +465,8 @@ class LiveCloud(_Model):
             state said so.
         applied: What the state remembers of each address; ``None`` when no state was given.
         logs: What logs say; ``None`` when none were read.
+        older: Whether it was read by cloudg 1.0.2 or older, which leaves out what decides some of
+            the answers.
         accepted: The problems that the file next to the code leaves as they are. It is sent with
             a reading, so that the terminal and the web app go by one list.
     """
@@ -483,6 +485,7 @@ class LiveCloud(_Model):
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None
     logs: LiveLogs | None = None
+    older: bool = False
     accepted: list[Accepted] = []
 
     def packed(self) -> bytes:

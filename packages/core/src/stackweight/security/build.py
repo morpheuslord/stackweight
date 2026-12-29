@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import operator
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
@@ -63,6 +65,27 @@ _NO_DOOR: Final = frozenset(
     }
 )
 """What nobody connects to: cloudg marks an internet gateway as open, since it leads outside."""
+
+
+_OLDER: Final = (
+    "This was read by cloudg 1.0.2 or older. "
+    "The map works with it, but knows less than with a newer one:"
+)
+_LEFT_OUT: Final[Mapping[str, str]] = {
+    "aws": (
+        "who gets in to buckets, queues and functions is cloudg's own word here, and where a "
+        "network has Block Public Access, what is shown as open may be closed."
+    ),
+    "azure": "the own firewalls of databases, Redis, Service Bus and Event Hubs are not known.",
+    "gcp": (
+        "firewall policies, who is in an instance group and the DNS address of a cluster are not "
+        "known."
+    ),
+}
+_TOO_OLD: Final = re.compile(
+    r"own firewall|firewall policy|sends to it|DNS address|IPv6|policy lets in|access policy"
+)
+"""What is not known because the file does not say it, in the words of the gates."""
 
 
 def security_map(
@@ -176,6 +199,13 @@ class _Internet:
                 note = f"{sides.live.tool} marks it as open to the internet, and nothing checked it"
                 found = Verdict("unknown", note)
             if found is not None:
+                if (
+                    sides.live.older
+                    and found.internet == "unknown"
+                    and _TOO_OLD.search(found.because)
+                ):
+                    note = f"{found.because}, because only a cloudg newer than 1.0.2 writes it down"
+                    found = dataclasses.replace(found, because=note)
                 self.doors[item.id] = _settled(found, *sides.logs.lately(item.id))
         self.behind: dict[str, dict[str, Ports]] = {}
         for item in sides.live.resources:
@@ -498,13 +528,9 @@ def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
         failed = sorted(steps & set(account.failed))
         if failed:
             out.append(f"cloudg could not read everything{where}: {', '.join(failed)}.")
-    if any(a.provider == "aws" for a in live.accounts) and (
-        not live.subnets or any(s.blocked is None for s in live.subnets)
-    ):
-        out.append(
-            "This cloudg does not read VPC Block Public Access. Where that is on, what is shown "
-            "as open may be closed."
-        )
+    if live.older:
+        clouds = {a.provider for a in live.accounts}
+        out.append(" ".join([_OLDER, *(t for c, t in _LEFT_OUT.items() if c in clouds)]))
     if not live.paths_read:
         out.append("cloudg did not look for attack paths. Run it with --attack-paths.")
     return [*out, *live.missed]

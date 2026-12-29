@@ -70,6 +70,8 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   firewalls of Azure's databases, Redis, Service Bus and Event Hubs; firewall policies on Google Cloud in their order, instance
   groups behind a load balancer and the DNS address of a GKE cluster. AWS WAF is shown on the way in. What two scanners say
   about one resource counts once when it is plainly the same thing.
+- The security map works with cloudg 1.0.2 and older, and says so when one of them read the account: which answers are weaker,
+  and which are "not known" only because of that.
 - A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
   terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over. With
   `--push` both are one list.
