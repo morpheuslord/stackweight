@@ -115,6 +115,14 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
         lede="What Stackweight could not price or had to assume. Fill a value to price it now, or scan again with the variable set."
         actions={
           <>
+            <a
+              href="https://morpheuslord.github.io/stackweight/catalog/report-a-price/"
+              target="_blank"
+              rel="noreferrer"
+              className="btn no-underline"
+            >
+              Report a wrong price
+            </a>
             {workspace ? (
               <Link href={workspace} className="btn no-underline">
                 Open scan {p?.latest_scan?.number}

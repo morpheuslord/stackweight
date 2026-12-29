@@ -1,0 +1,12 @@
+#!/bin/sh
+# Scans what is pushed for secrets: a commit can come from a machine or a tool that ran no hook.
+here=$(cd "$(dirname "$0")" && pwd)
+SCAN_REFS=$(cat)
+[ -n "$SCAN_REFS" ] || exit 0
+export SCAN_REFS
+if command -v uv > /dev/null 2>&1; then
+    printf '%s\n' "$SCAN_REFS" | uv run --frozen pre-commit hook-impl --config=.pre-commit-config.yaml \
+        --hook-type=pre-push --hook-dir="$here" -- "$@"
+    exit $?
+fi
+exec "$here/scan-secrets" pushed
