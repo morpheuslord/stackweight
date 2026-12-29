@@ -138,10 +138,13 @@ export function Workspace({
   const load = evaluation?.load;
   const drawn = w.graph.data;
   const security = useMapOfScan(w.project.data, scanId);
-  const view = useMemo(() => {
-    const flowing = drawn && load ? withTraffic(drawn, load) : drawn;
-    return flowing && security ? { ...flowing, security } : flowing;
-  }, [drawn, load, security]);
+  // In two steps: an edit that changes no path gives the same object back, and the diagram keeps
+  // its layout and the viewport for as long as it does.
+  const flowing = useMemo(() => (drawn && load ? withTraffic(drawn, load) : drawn), [drawn, load]);
+  const view = useMemo(
+    () => (flowing && security ? { ...flowing, security } : flowing),
+    [flowing, security],
+  );
   const offered = useMemo(() => lensesFor(view), [view]);
 
   const play = usePlay(evaluation?.timeline);
