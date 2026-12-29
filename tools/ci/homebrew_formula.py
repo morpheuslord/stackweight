@@ -4,7 +4,7 @@ Usage: ``python tools/ci/homebrew_formula.py SHA256SUMS BASE_URL``. ``SHA256SUMS
 of ``sha256sum`` over the release assets, and ``BASE_URL`` is the address they are downloaded
 from, which ends in the tag, such as
 ``https://github.com/morpheuslord/stackweight/releases/download/v1.2.0``. Homebrew reads the
-version from it. The formula goes to standard output.
+version from it, or the formula names it for a pre-release. The formula goes to standard output.
 
 The release workflow attaches the result to the release as ``stackweight.rb``, and the tap takes
 it from there (``packaging/homebrew/tap``).
@@ -20,7 +20,8 @@ from collections.abc import Mapping
 ASSETS = {"arm": "stackweight-agent-macos-arm64", "intel": "stackweight-agent-macos-x86_64"}
 
 _LINE = re.compile(r"^(?P<digest>[0-9a-f]{64}) [ *](?P<name>\S+)$")
-_BASE_URL = re.compile(r"^(https|file)://[A-Za-z0-9._/~-]+/v[0-9][A-Za-z0-9.-]*$")
+_BASE_URL = re.compile(r"^(?:https|file)://[A-Za-z0-9._/~-]+/v(?P<version>[0-9][A-Za-z0-9.-]*)$")
+_PLAIN = re.compile(r"[0-9]+(\.[0-9]+)+")
 
 _FORMULA = """\
 # Written by Stackweight's release workflow. The next release replaces this file; change
@@ -32,7 +33,7 @@ class Stackweight < Formula
   desc "Estimate cost, load and bottlenecks from infrastructure code"
   homepage "https://morpheuslord.github.io/stackweight/"
   url "{base_url}/#{{executable}}"
-  sha256 on_arch_conditional(
+{version}  sha256 on_arch_conditional(
     arm:   "{arm_digest}",
     intel: "{intel_digest}",
   )
@@ -80,13 +81,18 @@ def formula(digests: Mapping[str, str], base_url: str) -> str:
     Raises:
         ValueError: An executable has no checksum, or the address names no tag.
     """
-    if not _BASE_URL.match(base_url):
+    address = _BASE_URL.match(base_url)
+    if address is None:
         raise ValueError(f"{base_url!r} is not an https or file address that ends in a tag")
     missing = [name for name in ASSETS.values() if name not in digests]
     if missing:
         raise ValueError(f"no checksum for {', '.join(missing)}")
+    # Homebrew reads 1.2.0 from the address, and wants no version next to one that it can read. In
+    # 1.2.0.dev1 it finds something else, such as the 86.64 of x86_64.
+    version = address["version"]
     return _FORMULA.format(
         base_url=base_url,
+        version="" if _PLAIN.fullmatch(version) else f'  version "{version}"\n',
         arm=ASSETS["arm"],
         arm_digest=digests[ASSETS["arm"]],
         intel=ASSETS["intel"],
