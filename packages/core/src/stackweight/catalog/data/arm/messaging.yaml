@@ -161,6 +161,15 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.communication/emailservices
     type: azurerm_email_communication_service
     attributes: {data_location: properties.dataLocation}
+  Microsoft.DeviceUpdate/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.deviceupdate/accounts
+    type: azurerm_iothub_device_update_account
+    attributes: {sku: properties.sku}
+  Microsoft.DeviceUpdate/accounts/instances:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.deviceupdate/accounts/instances
+    type: azurerm_iothub_device_update_instance
+    references: [{path: _.parent, type: azurerm_iothub_device_update_account, attribute: device_update_account_id}]
+    attributes: {device_update_account_id: _.parent}
 free:
   - Microsoft.ServiceBus/namespaces/authorizationRules
   - Microsoft.ServiceBus/namespaces/queues/authorizationRules

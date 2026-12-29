@@ -26,7 +26,7 @@ components:
       service: Azure Database for PostgreSQL
       filters:
         productName: Azure Cosmos DB for PostgreSQL Compute- Burstable
-        skuName: "${string(int(attrs.coordinator_vcore_count))}${attrs.coordinator_server_edition == 'BurstableMemoryOptimized' ? 'm' : ''} vCore"
+        skuName: "${string(int(attrs.coordinator_vcore_count))}${attrs.coordinator_server_edition == 'BurstableMemoryOptimized' && attrs.coordinator_vcore_count > 1 ? 'm' : ''} vCore"
   - id: worker_vcores
     unit: vCore-hour
     quantity: "month_hours * attrs.node_count * attrs.node_vcores * (has(attrs.ha_enabled) && attrs.ha_enabled ? 2.0 : 1.0)"

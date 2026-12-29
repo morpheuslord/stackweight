@@ -78,8 +78,11 @@ LINK_TYPES = re.compile(r"_association$|_attachment$|^azurerm_role_assignment$")
 IMPLIED = {"azurerm_resource_group"}
 """A template deployed into a group does not declare the group."""
 
-ONLY_WRITTEN_IN_ARM = {("azurerm_private_dns_zone", "location")}
-"""Attributes that a template has to write and Terraform has no argument for."""
+ONLY_WRITTEN_IN_ARM = {
+    ("azurerm_private_dns_zone", "location"),
+    ("azurerm_monitor_autoscale_setting", "enabled"),
+}
+"""Attributes that a template has to write and Terraform has no argument for or leaves out."""
 
 NOT_READ_FROM_TERRAFORM = {"azurerm_kubernetes_cluster", "azurerm_kubernetes_cluster_node_pool"}
 """Types whose subnet only the templates give the graph."""

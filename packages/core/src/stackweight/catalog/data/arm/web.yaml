@@ -164,6 +164,10 @@ types:
     type: azurerm_spring_cloud_app
     attributes: {service_name: _.parentName}
     references: [{path: _.parent, type: azurerm_spring_cloud_service, attribute: service_name}]
+  Microsoft.ApiManagement/gateways:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/gateways
+    type: azurerm_api_management_standalone_gateway
+    attributes: {sku: {object: {name: sku.name, capacity: sku.capacity}}, virtual_network_type: properties.virtualNetworkType}
 free:
   - Microsoft.AppConfiguration/configurationStores/replicas  # read as part of the store
   - Microsoft.Web/sites/config

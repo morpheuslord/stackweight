@@ -317,3 +317,23 @@
   description: Requests per second a Kubernetes workload answers, for autoscalers that count requests.
 - key: messages_per_s
   description: Queue messages per second a Kubernetes workload handles, for autoscalers that follow a queue.
+- key: gateway_deployments
+  description: Average number of places in which this self-hosted gateway runs. Without it one is counted.
+- key: protected_bytes
+  description: Size of the data that is backed up, as the backup service measures it.
+- key: protected_namespaces
+  description: Number of Kubernetes namespaces that are backed up.
+- key: mqtt_operations_per_month
+  description: MQTT messages sent and received each month, one for each started 64 KB.
+- key: bytes_out_per_month
+  description: Bytes sent out through this connection each month.
+- key: bytes_in_per_month
+  description: Bytes received through this connection each month.
+- key: registered_devices
+  description: Average number of devices registered with the service.
+- key: managed_networks
+  description: Average number of virtual networks that a deployed configuration of this manager reaches.
+- key: registered_servers
+  description: Average number of servers registered with this service.
+- key: write_operations_per_month
+  description: Write operations each month.

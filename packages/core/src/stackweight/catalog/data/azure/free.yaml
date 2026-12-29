@@ -746,7 +746,6 @@ types:
   - azurerm_storage_object_replication
   - azurerm_storage_share_directory
   - azurerm_storage_share_file
-  - azurerm_storage_sync
   - azurerm_storage_sync_cloud_endpoint
   - azurerm_storage_sync_group
   - azurerm_storage_table_entity

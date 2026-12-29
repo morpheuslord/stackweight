@@ -300,6 +300,10 @@ types:
     attributes:
       sku_name: _.sku
       high_availability_enabled: {from: properties.highAvailability, values: {Enabled: true, Disabled: false}}
+  Microsoft.Sql/servers/jobAgents:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.sql/servers/jobagents
+    type: azurerm_mssql_job_agent
+    attributes: {database_id: properties.databaseId, sku: sku.name}
 free:
   - Microsoft.Sql/servers/administrators
   - Microsoft.Sql/servers/azureADOnlyAuthentications

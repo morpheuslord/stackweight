@@ -9,7 +9,7 @@ components:
   - id: port_pair
     unit: month
     quantity: "1"
-    when: "attrs.peering_location in tables.expressroute_zones"
+    when: "attrs.peering_location in tables.expressroute_zones && !(attrs.peering_location.endsWith(' Metro') && has(attrs.billing_type) && attrs.billing_type == 'UnlimitedData')"
     filters_checked: 2026-12-28
     price:
       service: ExpressRoute
@@ -23,3 +23,8 @@ gaps:
     reason: >-
       the billing zone of this peering location is not known; add the monthly price from the
       ExpressRoute page as an outside service
+  - id: unlimited_metro
+    when: "attrs.peering_location.endsWith(' Metro') && has(attrs.billing_type) && attrs.billing_type == 'UnlimitedData'"
+    reason: >-
+      Microsoft lists no price for ports with unlimited data at a metro location; ask for one and
+      add it as an outside service

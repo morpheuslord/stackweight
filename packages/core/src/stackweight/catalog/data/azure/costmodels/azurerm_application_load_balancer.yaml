@@ -1,4 +1,5 @@
-# azurerm_application_load_balancer: the gateway itself by the hour and its capacity units (2,500n# connections or 2.22 Mbps each). Frontends and associations are resources of their own.
+# azurerm_application_load_balancer: the gateway itself by the hour and its capacity units (2,500
+# connections or 2.22 Mbps each). Frontends and associations are resources of their own.
 # A firewall policy on the gateway moves every meter to a higher rate.
 type: azurerm_application_load_balancer
 provider: azure

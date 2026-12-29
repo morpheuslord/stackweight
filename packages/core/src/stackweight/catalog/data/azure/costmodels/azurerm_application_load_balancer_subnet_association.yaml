@@ -1,4 +1,5 @@
-# azurerm_application_load_balancer_subnet_association: the link of Application Gateway for Containersn# to its subnet, by the hour.
+# azurerm_application_load_balancer_subnet_association: the link of Application Gateway for Containers
+# to its subnet, by the hour.
 # A firewall policy on the gateway moves every meter to a higher rate.
 type: azurerm_application_load_balancer_subnet_association
 provider: azure

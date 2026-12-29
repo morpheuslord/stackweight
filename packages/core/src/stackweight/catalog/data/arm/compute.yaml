@@ -230,6 +230,10 @@ types:
     attributes:
       virtual_machine_id: properties.virtualMachineResourceId
       sql_license_type: properties.sqlServerLicenseType
+  Microsoft.Compute/restorePointCollections/restorePoints:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/restorepointcollections/restorepoints
+    type: azurerm_virtual_machine_restore_point
+    attributes: {virtual_machine_restore_point_collection_id: _.parent}
 free:
   - Microsoft.Compute/virtualMachines/runCommands
   - Microsoft.DevTestLab/schedules

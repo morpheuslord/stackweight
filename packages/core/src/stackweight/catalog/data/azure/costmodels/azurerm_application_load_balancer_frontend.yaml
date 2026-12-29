@@ -1,4 +1,5 @@
-# azurerm_application_load_balancer_frontend: a frontend of Application Gateway for Containers by then# hour.
+# azurerm_application_load_balancer_frontend: a frontend of Application Gateway for Containers by the
+# hour.
 # A firewall policy on the gateway moves every meter to a higher rate.
 type: azurerm_application_load_balancer_frontend
 provider: azure

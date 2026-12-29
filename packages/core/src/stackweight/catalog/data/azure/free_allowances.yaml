@@ -74,3 +74,36 @@
     attributes: [free_tier_enabled, enable_free_tier]
   source: https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier
   checked: 2026-12-25
+- id: container_apps_vcpu
+  label: Container Apps, 180,000 vCPU-seconds
+  service: Azure Container Apps
+  filters:
+    productName: Azure Container Apps
+    meterName: Standard vCPU Active Usage
+  unit: vCPU-second
+  amount: 180000
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  checked: 2026-12-29
+- id: container_apps_memory
+  label: Container Apps, 360,000 GiB-seconds
+  service: Azure Container Apps
+  filters:
+    productName: Azure Container Apps
+    meterName: Standard Memory Active Usage
+  unit: GiB-second
+  amount: 360000
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  checked: 2026-12-29
+- id: container_apps_requests
+  label: Container Apps, 2 million requests
+  service: Azure Container Apps
+  filters:
+    productName: Azure Container Apps
+    meterName: Standard Requests
+  unit: million requests
+  amount: 2
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+  checked: 2026-12-29

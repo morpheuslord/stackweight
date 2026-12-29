@@ -137,6 +137,8 @@ OTHER_NAME: Final = {
     "azurerm_app_service_slot_custom_hostname_binding",
     # One Azure type for four services, of which only this one has a Terraform name.
     "azurerm_cosmosdb_sql_dedicated_gateway",
+    # A template writes its pool, with the machines, as a resource of its own.
+    "azurerm_horizondb_cluster",
 }
 """Types a cost model exists for that no template gives under that name."""
 
