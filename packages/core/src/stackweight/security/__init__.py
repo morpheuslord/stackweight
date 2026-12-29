@@ -9,12 +9,13 @@ attacker could take, and where the running cloud differs from the code.
 from stackweight.security.build import security_map
 from stackweight.security.cloudg import CloudgError, read_cloudg
 from stackweight.security.model import LiveCloud, SecurityMap
-from stackweight.security.state import StateError, read_state, with_state
+from stackweight.security.state import State, StateError, read_state, with_state
 
 __all__ = [
     "CloudgError",
     "LiveCloud",
     "SecurityMap",
+    "State",
     "StateError",
     "read_cloudg",
     "read_state",
