@@ -13,10 +13,12 @@ written down before the program saw the case. "Not known" is the right answer wh
 | 20 on Azure | no | 14 | 20 |
 | 20 on Google Cloud | no | 15 | 20 |
 | 20 on AWS, from one resource to the next | no | 18 | 20 |
+| 36 on all three, for what a newer cloudg writes down | no | 29 | 36 |
+| 12 more, after the fixes for those 36 | no | 10 | 12 |
 | 25 ways of several steps on AWS | yes, written together with the rules | | 25 |
 
-**Read the "Before" column.** For the 90 cases that nobody had seen, it is the first and only run on them before any
-correction: 73 of 90, or 81%. Every miss was then corrected, with a test, so "now" says that these cases stay
+**Read the "Before" column.** For the 138 cases that nobody had seen, it is the first and only run on them before any
+correction: 112 of 138, or 81%. Every miss was then corrected, with a test, so "now" says that these cases stay
 right, and not how the next unknown account will do. For the first 12, "before" is an unfinished version from the
 day before.
 
@@ -26,6 +28,8 @@ day before.
   or the documentation of this map.
 - **On AWS** a case changes one small shop, whose list cloudg 1.0.2 wrote from a simulated account.
 - **On Azure and Google Cloud** the raw answers of the clouds were made up, and cloudg 1.0.2 itself turned them into its list.
+- **The 48 later cases** are about policies with conditions, Block Public Access, the own firewalls of databases and queues,
+  firewall policies and groups. They need a cloudg newer than 1.0.2. The last 12 were written after the fixes for the first 36.
 - **Right** means the same answer and, for what is open, exactly the same ports.
 - **The internet** means at least half of all addresses. A port is open when anybody can connect, also when a password is
   asked for afterwards.
@@ -57,6 +61,59 @@ uv run pytest packages/core/tests/security/test_reach_cases.py packages/core/tes
 - **From one resource to the next on Azure and Google Cloud.** The map does not work that out yet.
 - **Facts that cloudg leaves out.** [The guide](../getting-started/security-map.md#what-it-does-not-do-yet) lists what stays "not
   known", and why.
+
+## The 48 later cases
+
+| Case | What decides | Right answer | First time | Now |
+| --- | --- | --- | --- | --- |
+| 01 | RestrictPublicBuckets on the account applies to every bucket and limits a bucket with a public policy to AWS services and the owner's own account, whatever the other three settings say | closed | right | right |
+| 02 | BlockPublicPolicy only refuses new public policies; a public policy that is already on the bucket keeps working while RestrictPublicBuckets is off | open | right | right |
+| 03 | There is no bucket policy, but the access list grants READ to the AllUsers group and IgnorePublicAcls is off on the bucket and the account, so anybody can list the bucket | open | right | right |
+| 04 | The access list is private and nothing blocks public policies, but the bucket policy could not be read, so it may or may not let everybody in | not known | right | right |
+| 05 | An explicit deny with NotPrincipal hits everybody except the named role, and a deny always wins over the public allow | closed | **open** | right |
+| 06 | The allow is for everybody, but an explicit deny refuses every source address outside the office range 198.51.100.0/24, and a deny always wins | closed | right | right |
+| 07 | This is the policy AWS puts on a new topic: the principal is everybody, but the AWS:SourceOwner condition only fits requests from the owner's own account | closed | right | right |
+| 08 | The allow holds for every IPv4 address (aws:SourceIp 0.0.0.0/0), and the deny only refuses requests without TLS, which anybody can avoid by using HTTPS | open | right | right |
+| 09 | Auth type NONE only switches off the signature check; the caller still needs a resource policy that allows lambda:InvokeFunctionUrl, and this function has none | closed | right | right |
+| 10 | Auth type NONE together with the policy AWS writes for it (InvokeFunctionUrl for auth type NONE and InvokeFunction through the URL, for everybody) lets anybody call the URL | open | right | right |
+| 11 | The principal is everybody, but aws:PrincipalOrgID only fits signed requests from accounts of the organisation | closed | right | right |
+| 12 | The endpoint is public, but the access policy only lets two small address ranges in and anonymous requests from anywhere else are refused | closed | right | right |
+| 13 | The endpoint is regional, but the resource policy denies every request that does not come through the one named VPC endpoint, and a deny always wins | closed | **not known** | right |
+| 14 | The deny only refuses one small address range, so the rest of the internet keeps the allow of the resource policy | open, 443 | right | right |
+| 15 | VPC Block Public Access is on in both directions and the exclusion of the VPC is allow-egress, which only lets connections out; connections from the internet stay blocked whatever the security group says | closed | right | right |
+| 16 | VPC Block Public Access is on, but the subnet itself has an allow-bidirectional exclusion, so its route to the internet gateway works in both directions although the VPC has no exclusion | open, 443 | right | right |
+| 17 | Routes, address and rules are all open, but VPC Block Public Access of the region could not be read, and it would stop everything from the internet gateway | not known | right | right |
+| 18 | A port of a Classic Load Balancer is open only where a listener and its security group agree: 80 has a listener but no rule, and 8080 is the port of the machines behind it, with a rule but no listener | open, 443 | right | right |
+| 19 | The machine has no public IPv4 address, but an IPv6 address is public by itself: ::/0 goes to an internet gateway and the group opens 22 to ::/0, while 443 is only open to IPv4 addresses | open, 22 | right | right |
+| 20 | The IPv6 default route goes to an egress-only internet gateway, which lets connections out but none in, and the machine has no public IPv4 address | closed | right | right |
+| 21 | The only wide rule names the AWS-managed list of CloudFront's own addresses, which are not the public internet, so a direct connection from anywhere else is dropped | closed | right | right |
+| 22 | The web ACL lets through whatever no rule blocks (default action allow), so it filters bad requests but does not close the load balancer | open, 443 | right | right |
+| 23 | The web ACL blocks whatever no rule allows (default action block), and the file holds only the names of the rules, so it does not say who is let in | not known | **open, 443** | right |
+| 24 | The public endpoint is open to 0.0.0.0/1 and 128.0.0.0/1, which together are every IPv4 address; the cluster's security group does not guard the public endpoint | open, 443 | right | right |
+| 25 | Without any address rule nobody on the internet gets in; the 0.0.0.0-0.0.0.0 rule stands for connections from inside Azure, not for every address | closed | right | right |
+| 26 | Any matching rule lets an address in, and the two ranges together hold every IPv4 address | open, 3306 | right | right |
+| 27 | Azure Cache for Redis starts to filter addresses only once it has a firewall rule, so with none and public access enabled everybody gets in, here also on the non-TLS port that is switched on | open, 6379, 6380 | right | right |
+| 28 | With the default action Allow the service does not enforce its address rules, so the one office range that is listed shuts nobody out | open, 443, 5671-5672, 9093 | right | right |
+| 29 | The default action is Deny, but Service Bus enforces it only when there is at least one address or virtual network rule; there is no address rule, and the file does not say whether there are virtual network rules | not known | **closed** | right |
+| 30 | The network uses the default order, so VPC firewall rules come first and the one that matches 443 decides; the deny of the network firewall policy only sees what no VPC rule matched | open, 443 | right | right |
+| 31 | The network evaluates its firewall policy before the VPC rules, and the policy denies 443 from anywhere, so the VPC rule that allows 443 is never asked | closed | right | right |
+| 32 | Rules of the organisation come first: its allow for 22 is final although a VPC rule denies 22, its deny names another network as target, and everything else goes on to the VPC rules, where 443 is allowed | open, 22, 443 | **open, 443** | right |
+| 33 | The first deny only covers addresses on threat lists, the allow for 8443 names the machine's own service account, and the allow for 3389 names another one, so 3389 ends at the implied deny | open, 8443 | **not known** | right |
+| 34 | The only rule that opens 443 takes its sources from an address group, and the file says that there is a group but not which addresses are in it | not known | right | right |
+| 35 | The address endpoint is closed to the outside, but the DNS endpoint of the control plane allows external traffic, and that one is reached through Google's public front end from anywhere (a login is still needed) | open, 443 | right | right |
+| 36 | The machine has no public address, but the group that made it is behind an external passthrough load balancer, which hands packets over with the client's address: 443 is forwarded and allowed, 80 is forwarded but no rule allows it | open, 443 | **closed** | right |
+| 37 | The allow is for everybody and for every action but writing and deleting, so it includes s3:GetObject; the deny takes away listing and the reading of the policy and the access lists, but not s3:GetObject, and nothing blocks public policies | open | right | right |
+| 38 | Both allows are for everybody, but each asks for aws:SourceArn or aws:SourceAccount; only an AWS service that calls on behalf of the named topic or account sends these keys, and a condition on a key that a direct request doesn't have never fits | closed | right | right |
+| 39 | The URL now has auth type AWS_IAM, so requests without a signature are refused; the policy still is the one from the time it was open, and its InvokeFunctionUrl allow only holds for auth type NONE, so it helps nobody any more, and InvokeFunction alone is not enough for the URL | closed | **not known** | right |
+| 40 | The public endpoint only takes connections from the office range in publicAccessCidrs; the cluster's security group is open on 443, but it guards the private endpoint, which has private addresses only | closed | right | right |
+| 41 | 443 is open to a prefix list that could not be read: the file has only its id, not its owner, its name or its ranges, so the list may be a few addresses or everybody; address, route and network access list are all open | not known | right | right |
+| 42 | Disabling the execute-api endpoint only closes the default address; the regional custom domain api.shop.example still is mapped to the API, needs no client certificate, and the resource policy lets everybody call | open, 443 | **not known** | right |
+| 43 | The machine has no public address, so nobody connects to it directly and its open port 80 is of no use; the balancer sends everything to port 8080, which the machine's group only opens to the group of an older balancer, not to that of the one in front, so nothing arrives through the balancer either | closed | right | right |
+| 44 | Any matching server firewall rule lets an address in, and the rule left from a migration spans 2.0.0.0 to 213.255.255.255, over four fifths of all IPv4 addresses, although it is not 0.0.0.0 to 255.255.255.255 | open, 1433 | right | right |
+| 45 | The default action is Deny and there is an address rule, so the rules are enforced and only the office range gets in; that public network access is enabled just means that the rules decide | closed | right | right |
+| 46 | The firewall policy comes before the VPC rules and denies everything to machines with one secure tag; the VPC rule opens 443. Whether this machine has the tag is written nowhere in the file (network tags are something else), so either rule may decide | not known | right | right |
+| 47 | A hierarchical policy only holds for what is below the folder it is attached to. The deny of everything is on the folder finance, which is not above this machine; the policy on retail is, and it only denies 22 and 3389, so 443 goes on to the VPC rule that allows it | open, 443 | right | right |
+| 48 | The address endpoint is public, but its authorized networks only hold the office range, and the DNS endpoint refuses external traffic; the VPC rule for 443 does not apply to the control plane | closed | right | right |
 
 ## The 30 cases on AWS
 

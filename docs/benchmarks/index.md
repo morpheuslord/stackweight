@@ -26,7 +26,7 @@ You can add to it: [compare Stackweight with your own bill](take-part.md).
 | Random Google Cloud systems with a total within 2% | a separate bill | 486 of 600 | 600 of 600 |
 | Random groups that scale, every check right | simulators | 28 of 60 | 55 of 60 |
 | Random whole systems under load, every check right | simulators | 28 of 52 | 64 of 88 |
-| Whether the internet, or one resource, reaches another, in [cases nobody had seen](security-map.md) | the rules of the three clouds | 73 of 90 | 90 of 90 |
+| Whether the internet, or one resource, reaches another, in [cases nobody had seen](security-map.md) | the rules of the three clouds | 112 of 138 | 138 of 138 |
 
 The named combinations were used to find faults, so passing them all is what they are for. The random ones are the
 honest test: nobody had looked at them while the program was being corrected. In the last row the two columns are

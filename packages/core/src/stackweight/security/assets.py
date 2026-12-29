@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Self
 
 from stackweight.security.kinds import kind_of
-from stackweight.security.model import LiveRule
+from stackweight.security.model import LiveFilter, LiveRule
 
 __all__ = [
     "Around",
@@ -299,13 +299,21 @@ class Around:
     cards: dict[str, list[str]] = field(default_factory=dict)
     """The short ids of the network cards of each resource, on AWS."""
 
+    filters: dict[str, Asset] = field(default_factory=dict)
+    """The web firewall in front of each resource, on AWS."""
+
     lists: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    """The address ranges of each prefix list. Those of AWS itself are not among them."""
+    """The address ranges of each prefix list, those of AWS itself as well."""
 
     @classmethod
-    def of(cls, assets: Iterable[Asset], links: Iterable[tuple[Asset, Asset, str]]) -> Self:
-        """Index ``assets`` and what connects them."""
-        out = cls(by_id={a.id: a for a in assets})
+    def of(
+        cls,
+        assets: Iterable[Asset],
+        links: Iterable[tuple[Asset, Asset, str]],
+        lists: Mapping[str, tuple[str, ...]] | None = None,
+    ) -> Self:
+        """Index ``assets`` and what connects them. ``lists`` are more prefix lists."""
+        out = cls(by_id={a.id: a for a in assets}, lists=dict(lists or {}))
         for asset in out.by_id.values():
             if asset.native == "ec2:security-group":
                 out.groups_by_short[asset.id.rpartition("/")[2]] = asset.id
@@ -324,6 +332,8 @@ class Around:
             out.near.setdefault(target.id, {})[source.id] = None
             if kind == "MANAGES" and source.native in _HOLDING:
                 out.held.setdefault(target.id, source.name)
+            if kind == "PROTECTS" and "/webacl/" in source.id:
+                out.filters.setdefault(target.id, source)
             if kind == "ATTACHED_TO" and _is_firewall(target):
                 out.firewalls.setdefault(source.id, []).append(target.id)
         return out
@@ -385,6 +395,19 @@ class Around:
             return bool(data["public_ips"])
         access = data.get("public_network_access")
         return access.lower() != "disabled" if isinstance(access, str) else None
+
+    def sixth_address(self, asset: Asset) -> bool | None:
+        """Return whether a machine has an IPv6 address, when cloudg says."""
+        listed = asset.metadata.get("ipv6_addresses")
+        return bool(listed) if isinstance(listed, list) else None
+
+    def filter(self, asset: Asset) -> LiveFilter | None:
+        """Return the web firewall in front of a resource."""
+        own = self.filters.get(asset.id)
+        if own is None:
+            return None
+        said = own.metadata.get("default_action")
+        return LiveFilter(name=own.name, blocks=str(said).lower() != "allow" if said else None)
 
     def _of_members(self, cluster: Mapping[str, Any]) -> bool | None:
         """Return whether a machine of a database cluster has a public address."""

@@ -453,7 +453,8 @@ class _Words:
         is_open = any(
             (r := self._running(f.address or "")) is not None and r.internet == "yes" for f in held
         )
-        why = [f"{first.tool} says so of {where}."]
+        says = "say" if " and " in first.tool else "says"
+        why = [f"{first.tool} {says} so of {where}."]
         if is_open:
             why.append("The internet reaches it.")
         holds = all(f.verdict == "holds" for f in held)

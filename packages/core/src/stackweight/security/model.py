@@ -34,6 +34,7 @@ __all__ = [
     "LiveApplied",
     "LiveChange",
     "LiveCloud",
+    "LiveFilter",
     "LiveFinding",
     "LiveLogs",
     "LiveNetworkRule",
@@ -152,9 +153,10 @@ class LiveWall(_Model):
 
 
 class LiveDoor(_Model):
-    """One way in to a resource on Azure or Google Cloud, with everything that is on it.
+    """One way in to a resource, with everything that is on it.
 
     Attributes:
+        name: What ``address`` is about: a public address, or a setting that lets people in.
         address: Whether the way starts at a public address; ``None`` when that was not read.
         address_note: The same in words.
         route: Whether the network sends the replies back to the internet.
@@ -165,6 +167,7 @@ class LiveDoor(_Model):
         family: The kind of address.
     """
 
+    name: Literal["address", "setting"] = "address"
     address: bool | None = None
     address_note: _Name
     route: bool | None = True
@@ -173,6 +176,18 @@ class LiveDoor(_Model):
     listens: _Name | None = None
     listens_note: _Name | None = None
     family: Literal["v4", "v6"] = "v4"
+
+
+class LiveFilter(_Model):
+    """A web firewall: it looks into every request, after the network let it in.
+
+    Attributes:
+        name: What people call it.
+        blocks: Whether it stops what none of its rules allows; ``None`` when that was not read.
+    """
+
+    name: _Name
+    blocks: bool | None = None
 
 
 class LiveSubnet(_Model):
@@ -186,6 +201,8 @@ class LiveSubnet(_Model):
             ``None`` when its route table was not read.
         inbound: The rules for traffic coming in; ``None`` when they were not read.
         outbound: The rules for the replies going out.
+        blocked: Whether the network's Block Public Access stops what the internet gateway lets
+            in. Nothing when the file is of a cloudg that does not look for it.
     """
 
     id: _Id
@@ -194,6 +211,7 @@ class LiveSubnet(_Model):
     outside: list[Literal["v4", "v6"]] | None = None
     inbound: list[LiveNetworkRule] | None = None
     outbound: list[LiveNetworkRule] | None = None
+    blocked: Literal["yes", "no", "unread"] | None = None
 
 
 class LiveResource(_Model):
@@ -210,14 +228,17 @@ class LiveResource(_Model):
         settings: The settings of ``kinds.yaml`` that both sides know.
         exposed: Whether cloudg marks it as open to the internet.
         public_address: Whether it has a public address; ``None`` when cloudg does not say.
+        sixth_address: Whether it has an IPv6 address; ``None`` when cloudg does not say.
         subnets: The subnets it is in, by id; empty when it is in none, or cloudg does not say.
         listens: The ports it listens on, such as ``80, 443``; ``None`` when cloudg does not say.
+        filter: The web firewall in front of it.
         sends_to: Where a load balancer sends traffic, by id, and on which ports.
         groups: The firewalls in front of it, by id. One that was not read is in no other place.
             ``None`` when cloudg does not say.
         rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
         cards: Its network cards, by the short id that a flow log has: ``eni-0a1b2c3d``.
-        doors: The ways in, on Azure and Google Cloud; ``None`` when they were not worked out.
+        doors: The ways in, on Azure and Google Cloud, and on AWS those that a setting decides
+            about; ``None`` when they were not worked out.
         policies: The permission policies of a role, by name; ``None`` for anything else.
         admin: Whether it is a role that may do everything.
         links: The ids of what it is connected to.
@@ -234,8 +255,10 @@ class LiveResource(_Model):
     settings: dict[_Name, _Setting] = {}
     exposed: bool = False
     public_address: bool | None = None
+    sixth_address: bool | None = None
     subnets: list[_Id] = []
     listens: _Name | None = None
+    filter: LiveFilter | None = None
     sends_to: dict[_Id, _Name] = {}
     groups: list[_Id] | None = None
     rules: list[LiveRule] | None = None
@@ -435,8 +458,9 @@ class Gate(_Model):
 
     Attributes:
         name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``
-            rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, or a
-            ``setting`` of a service that has no network of its own.
+            rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, a
+            web ``filter`` in front of it, or a ``setting`` of a service that has no network of
+            its own.
         state: ``unknown`` when it was not read. That is never taken for closed.
         ports: The ports that get through.
         note: What was found, in words.
@@ -444,7 +468,7 @@ class Gate(_Model):
             running cloud does not say.
     """
 
-    name: Literal["address", "route", "network", "firewall", "listens", "setting"]
+    name: Literal["address", "route", "network", "firewall", "listens", "filter", "setting"]
     state: Literal["open", "closed", "unknown"]
     ports: str | None = None
     note: str
