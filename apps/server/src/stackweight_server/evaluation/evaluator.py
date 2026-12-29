@@ -578,15 +578,16 @@ def input_hash(
     The scenario's name and version are not part of it, so two scenarios with the same
     content on the same stack share one stored evaluation. The definition set source, the
     project's benchmark entries and its default regions are, so editing any gives a new
-    evaluation. Default regions and the project's decisions about its deployments join the hash
-    only when set, so older hashes stay the same.
+    evaluation. Default regions, own prices and the project's decisions about its deployments
+    join the hash only when set, so older hashes stay the same.
     """
     inputs = inputs or EvaluationInputs()
+    unset = None if adjustments.own_prices else {"own_prices"}
     payload: dict[str, object] = {
         "engine": engine_id,
         "stack": str(stack_id),
         "scenario": scenario.model_dump(mode="json", exclude={"pricing"}),
-        "pricing": adjustments.model_dump(mode="json"),
+        "pricing": adjustments.model_dump(mode="json", exclude=unset),
         "snapshots": dict(sorted(snapshot_ids.items())),
         "definitions": inputs.definitions_source,
         "benchmarks": sorted(

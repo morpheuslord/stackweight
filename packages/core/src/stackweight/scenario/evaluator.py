@@ -128,12 +128,14 @@ def input_hash(
 ) -> str:
     """Return the SHA-256 (hex) of the canonical JSON of every evaluation input.
 
-    Usage entered by hand and a load profile are part of the inputs only when there are some,
-    so evaluations without them keep the same hash.
+    Usage entered by hand, a load profile and own prices are part of the inputs only when there
+    are some, so evaluations without them keep the same hash.
     """
     settings = scenario.model_dump(mode="json")
     if scenario.load_inputs.load_profile is None:
         settings["load_inputs"].pop("load_profile")
+    if not scenario.pricing.own_prices:
+        settings["pricing"].pop("own_prices")
     payload: dict[str, object] = {
         "stack": json.loads(stack.to_canonical_json()),
         "scenario": settings,
