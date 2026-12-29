@@ -1,0 +1,197 @@
+# What cloudg calls a running resource, and what the code calls it.
+#
+# aws: the service and the kind in the resource's ARN, with nothing after the colon for the services
+#      whose ARN names no kind (S3, SQS, SNS).
+# azure: the resource type of Azure Resource Manager, in lower case.
+# gcp: the asset type of Cloud Asset Inventory.
+# kubernetes: the kind of the object.
+#
+# types: the canonical types it can be in the code.
+# step:  the step of cloudg that lists it. Something that is not there is only called missing when
+#        this step worked in the resource's region.
+# name:  the attributes that name it in the code; "name" when left out. "tags" is the Name tag. An
+#        empty list is for what has no name of its own: only its links tell which one it is.
+# same:  settings that both sides know: the attribute in the code, and where cloudg keeps it.
+# whole_account: whether it belongs to no region.
+#
+# The names on cloudg's side are those of cloudg 1.0:
+# https://github.com/morpheuslord/cloudg/blob/main/docs/INVENTORY_CATALOG.md
+aws:
+  "ec2:instance":
+    types: [aws_instance]
+    step: ec2
+    name: [tags]
+    same: {instance_type: instance_type}
+  "ec2:vpc": {types: [aws_vpc], step: vpc, name: [tags], same: {cidr_block: cidr_block}}
+  "ec2:subnet": {types: [aws_subnet], step: subnets, name: [tags], same: {cidr_block: cidr_block}}
+  "ec2:security-group": {types: [aws_security_group], step: security_groups, name: [name, tags]}
+  "ec2:route-table": {types: [aws_route_table], step: route_tables, name: [tags]}
+  "ec2:internet-gateway": {types: [aws_internet_gateway], step: internet_gateways, name: [tags]}
+  "ec2:natgateway": {types: [aws_nat_gateway], step: nat_gateways, name: [tags]}
+  "ec2:elastic-ip": {types: [aws_eip], step: elastic_ips, name: [tags]}
+  "ec2:volume": {types: [aws_ebs_volume], step: ebs_volumes, name: [tags]}
+  "ec2:vpc-endpoint": {types: [aws_vpc_endpoint], step: vpc_endpoints, name: [tags]}
+  "ec2:launch-template": {types: [aws_launch_template], step: launch_templates}
+  "ec2:transit-gateway": {types: [aws_ec2_transit_gateway], step: transit_gateways, name: [tags]}
+  "autoscaling:autoScalingGroup": {types: [aws_autoscaling_group], step: autoscaling}
+  "elasticloadbalancing:loadbalancer": {types: [aws_lb, aws_elb], step: elbv2}
+  "elasticloadbalancing:targetgroup": {types: [aws_lb_target_group], step: elbv2}
+  "lambda:function":
+    types: [aws_lambda_function]
+    step: lambda
+    name: [function_name]
+    same: {runtime: runtime, memory_size: memory_size, timeout: timeout}
+  "ecs:cluster": {types: [aws_ecs_cluster], step: ecs}
+  "ecs:service": {types: [aws_ecs_service], step: ecs, same: {launch_type: launch_type}}
+  "eks:cluster": {types: [aws_eks_cluster], step: eks}
+  "eks:nodegroup": {types: [aws_eks_node_group], step: eks, name: [node_group_name]}
+  "ecr:repository": {types: [aws_ecr_repository], step: ecr}
+  "rds:db":
+    types: [aws_db_instance, aws_rds_cluster_instance]
+    step: rds
+    name: [identifier]
+    same:
+      instance_class: instance_class
+      engine: engine
+      engine_version: engine_version
+      multi_az: multi_az
+      publicly_accessible: publicly_accessible
+      storage_encrypted: storage_encrypted
+  "rds:cluster":
+    types: [aws_rds_cluster, aws_docdb_cluster, aws_neptune_cluster]
+    step: rds
+    name: [cluster_identifier]
+    same: {engine: engine, engine_version: engine_version, storage_encrypted: storage_encrypted}
+  "dynamodb:table":
+    types: [aws_dynamodb_table]
+    step: dynamodb
+    same: {billing_mode: billing_mode}
+  "elasticache:cluster":
+    types: [aws_elasticache_cluster]
+    step: elasticache
+    name: [cluster_id]
+    same: {node_type: node_type}
+  "elasticache:replicationgroup":
+    types: [aws_elasticache_replication_group]
+    step: elasticache
+    name: [replication_group_id]
+    same: {node_type: node_type}
+  "memorydb:cluster": {types: [aws_memorydb_cluster], step: memorydb, same: {node_type: node_type}}
+  "redshift:cluster":
+    types: [aws_redshift_cluster]
+    step: redshift
+    name: [cluster_identifier]
+    same: {publicly_accessible: publicly_accessible}
+  "es:domain": {types: [aws_opensearch_domain], step: opensearch, name: [domain_name]}
+  "kafka:cluster": {types: [aws_msk_cluster], step: msk, name: [cluster_name]}
+  "mq:broker": {types: [aws_mq_broker], step: amazon_mq, name: [broker_name]}
+  "elasticfilesystem:file-system":
+    types: [aws_efs_file_system]
+    step: efs
+    name: [tags, creation_token]
+  "s3:": {types: [aws_s3_bucket], step: s3, name: [bucket], whole_account: true}
+  "sqs:": {types: [aws_sqs_queue], step: sqs}
+  "sns:": {types: [aws_sns_topic], step: sns}
+  "kinesis:stream": {types: [aws_kinesis_stream], step: kinesis}
+  "firehose:deliverystream": {types: [aws_kinesis_firehose_delivery_stream], step: firehose}
+  "states:stateMachine": {types: [aws_sfn_state_machine], step: stepfunctions}
+  "events:rule": {types: [aws_cloudwatch_event_rule], step: eventbridge}
+  "events:event-bus": {types: [aws_cloudwatch_event_bus], step: eventbridge}
+  "apigateway:restapis": {types: [aws_api_gateway_rest_api], step: apigateway}
+  "apigateway:apis": {types: [aws_apigatewayv2_api], step: apigatewayv2}
+  "cloudfront:distribution":
+    types: [aws_cloudfront_distribution]
+    step: cloudfront
+    name: []
+    whole_account: true
+  "route53:hostedzone": {types: [aws_route53_zone], step: route53, whole_account: true}
+  "cognito-idp:userpool": {types: [aws_cognito_user_pool], step: cognito_user_pools}
+  "wafv2:webacl": {types: [aws_wafv2_web_acl], step: wafv2}
+  "iam:role": {types: [aws_iam_role], step: iam, whole_account: true}
+  "iam:user": {types: [aws_iam_user], step: iam, whole_account: true}
+  "iam:policy": {types: [aws_iam_policy], step: iam, whole_account: true}
+  "iam:instance-profile": {types: [aws_iam_instance_profile], step: iam, whole_account: true}
+  "kms:key": {types: [aws_kms_key], step: kms, name: []}
+  "secretsmanager:secret": {types: [aws_secretsmanager_secret], step: secretsmanager}
+  "logs:log-group": {types: [aws_cloudwatch_log_group], step: log_groups}
+azure:
+  microsoft.compute/virtualmachines:
+    types: [azurerm_linux_virtual_machine, azurerm_windows_virtual_machine]
+    same: {size: vm_size}
+  microsoft.compute/virtualmachinescalesets:
+    types: [azurerm_linux_virtual_machine_scale_set, azurerm_windows_virtual_machine_scale_set]
+  microsoft.compute/disks: {types: [azurerm_managed_disk]}
+  microsoft.network/virtualnetworks: {types: [azurerm_virtual_network]}
+  microsoft.network/virtualnetworks/subnets: {types: [azurerm_subnet]}
+  microsoft.network/networksecuritygroups: {types: [azurerm_network_security_group]}
+  microsoft.network/networkinterfaces: {types: [azurerm_network_interface]}
+  microsoft.network/publicipaddresses: {types: [azurerm_public_ip]}
+  microsoft.network/loadbalancers: {types: [azurerm_lb]}
+  microsoft.network/applicationgateways: {types: [azurerm_application_gateway]}
+  microsoft.network/natgateways: {types: [azurerm_nat_gateway]}
+  microsoft.network/azurefirewalls: {types: [azurerm_firewall]}
+  microsoft.cdn/profiles: {types: [azurerm_cdn_frontdoor_profile]}
+  microsoft.web/serverfarms: {types: [azurerm_service_plan]}
+  microsoft.web/sites:
+    types: [azurerm_linux_web_app, azurerm_windows_web_app, azurerm_linux_function_app, azurerm_windows_function_app]
+  microsoft.containerservice/managedclusters: {types: [azurerm_kubernetes_cluster]}
+  microsoft.containerregistry/registries: {types: [azurerm_container_registry]}
+  microsoft.app/containerapps: {types: [azurerm_container_app]}
+  microsoft.sql/servers: {types: [azurerm_mssql_server]}
+  microsoft.sql/servers/databases: {types: [azurerm_mssql_database]}
+  microsoft.dbforpostgresql/flexibleservers: {types: [azurerm_postgresql_flexible_server]}
+  microsoft.dbformysql/flexibleservers: {types: [azurerm_mysql_flexible_server]}
+  microsoft.documentdb/databaseaccounts: {types: [azurerm_cosmosdb_account]}
+  microsoft.cache/redis: {types: [azurerm_redis_cache]}
+  microsoft.storage/storageaccounts:
+    types: [azurerm_storage_account]
+    same: {allow_nested_items_to_be_public: public_blob_access}
+  microsoft.servicebus/namespaces: {types: [azurerm_servicebus_namespace]}
+  microsoft.eventhub/namespaces: {types: [azurerm_eventhub_namespace]}
+  microsoft.keyvault/vaults: {types: [azurerm_key_vault]}
+  microsoft.managedidentity/userassignedidentities: {types: [azurerm_user_assigned_identity]}
+gcp:
+  compute.googleapis.com/Instance: {types: [google_compute_instance]}
+  compute.googleapis.com/InstanceGroupManager: {types: [google_compute_instance_group_manager]}
+  compute.googleapis.com/RegionInstanceGroupManager:
+    types: [google_compute_region_instance_group_manager]
+  compute.googleapis.com/Network: {types: [google_compute_network], whole_account: true}
+  compute.googleapis.com/Subnetwork: {types: [google_compute_subnetwork]}
+  compute.googleapis.com/Firewall: {types: [google_compute_firewall], whole_account: true}
+  compute.googleapis.com/Router: {types: [google_compute_router]}
+  compute.googleapis.com/ForwardingRule: {types: [google_compute_forwarding_rule]}
+  compute.googleapis.com/GlobalForwardingRule:
+    types: [google_compute_global_forwarding_rule]
+    whole_account: true
+  compute.googleapis.com/BackendService:
+    types: [google_compute_backend_service]
+    whole_account: true
+  container.googleapis.com/Cluster: {types: [google_container_cluster]}
+  container.googleapis.com/NodePool: {types: [google_container_node_pool]}
+  run.googleapis.com/Service: {types: [google_cloud_run_v2_service, google_cloud_run_service]}
+  cloudfunctions.googleapis.com/Function:
+    types: [google_cloudfunctions2_function, google_cloudfunctions_function]
+  sqladmin.googleapis.com/Instance: {types: [google_sql_database_instance]}
+  redis.googleapis.com/Instance: {types: [google_redis_instance]}
+  storage.googleapis.com/Bucket: {types: [google_storage_bucket]}
+  pubsub.googleapis.com/Topic: {types: [google_pubsub_topic], whole_account: true}
+  pubsub.googleapis.com/Subscription: {types: [google_pubsub_subscription], whole_account: true}
+  bigquery.googleapis.com/Dataset: {types: [google_bigquery_dataset], name: [dataset_id]}
+  iam.googleapis.com/ServiceAccount:
+    types: [google_service_account]
+    name: [account_id]
+    whole_account: true
+  secretmanager.googleapis.com/Secret:
+    types: [google_secret_manager_secret]
+    name: [secret_id]
+    whole_account: true
+  artifactregistry.googleapis.com/Repository:
+    types: [google_artifact_registry_repository]
+    name: [repository_id]
+kubernetes:
+  Deployment: {types: [kubernetes_deployment]}
+  StatefulSet: {types: [kubernetes_stateful_set]}
+  DaemonSet: {types: [kubernetes_daemonset]}
+  CronJob: {types: [kubernetes_cron_job]}
+  Service: {types: [kubernetes_service]}
+  Ingress: {types: [kubernetes_ingress]}

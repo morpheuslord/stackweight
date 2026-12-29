@@ -65,6 +65,12 @@ def _access() -> Target:
     return access_cmd
 
 
+def _security() -> Target:
+    from stackweight.cli.security_cmd import security_cmd
+
+    return security_cmd
+
+
 def _define() -> Target:
     from stackweight.cli.define_cmd import define_cmd
 
@@ -340,6 +346,10 @@ COMMANDS: Final[dict[str, tuple[Callable[[], Target], str]]] = {
     "access": (
         _access,
         "Show who can reach each resource and what each role may do, from the stack's own rules.",
+    ),
+    "security": (
+        _security,
+        "Show what runs in the cloud over the code: what is open, and what differs.",
     ),
     "schema": (_schema, "Work with the published ParsedStack and definition file schemas."),
     "catalog": (_catalog, "Check and report on the cost catalog."),

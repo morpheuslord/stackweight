@@ -1,0 +1,100 @@
+# Look at the running cloud
+
+Everything else in Stackweight works from your code alone. This step is optional and comes after a
+deployment: it looks at what really runs, and lays it over the map from your code. You see
+
+- what the internet reaches, and which setting closes the rest,
+- where the running cloud differs from the code, such as a port that somebody opened by hand,
+- which security findings hold, on which resource of your code.
+
+[cloudg](https://github.com/morpheuslord/cloudg), an open-source program of its own, reads the account.
+Stackweight never signs in to your cloud.
+
+## Read the account
+
+Install cloudg and sign in to your cloud the way you usually do. cloudg only reads; on AWS a role with
+the managed policies `SecurityAudit` and `ViewOnlyAccess` will do.
+
+```bash
+pipx install "cloudg[all]"
+stackweight security path/to/stack --run
+```
+
+`--run` reads the clouds and regions that the code uses. Name others with `--regions`, and pick the account with
+`--profile`, `--subscription` or `--project-id`.
+
+If you use cloudg already, give the folder with its reports instead:
+
+```bash
+stackweight security path/to/stack --cloud cloudg-reports
+```
+
+To have every running resource matched for certain, also give the Terraform state. Only identifiers are read from it.
+
+```bash
+terraform state pull > state.json
+stackweight security path/to/stack --cloud cloudg-reports --state state.json
+```
+
+## Read the result
+
+The repository has a small shop to try it on, in which somebody changed things by hand:
+
+```bash
+uv run stackweight security packages/core/tests/fixtures/security/shop \
+  --cloud packages/core/tests/fixtures/security/shop/changed
+```
+
+```text
+  19 of 20 resources found running, 4 open to the internet, 12 differences
+
+Open to the internet:
+  aws_db_instance.main  port 5432       closed in the code
+  aws_instance.api[0]   port 22         closed in the code
+...
+Different from the code:
+  critical  aws_db_instance.main is open to the internet on port 5432. In the code, nobody outside may reach it.
+...
+  low       aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.
+```
+
+A firewall rule for every address does not make a machine reachable by itself. On AWS, Stackweight calls a resource open
+only when the same port gets through everything in its way:
+
+| What has to be open | It is closed when |
+| --- | --- |
+| Address | the resource has no public address |
+| Route | its subnet has no route to an internet gateway |
+| Network rules | the network ACL of its subnet stops the port, or the replies |
+| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet |
+| Listener | it is a load balancer that does not listen on the port |
+
+One of them that is closed is enough, and the result names it. Services without a network of their own, such as S3, SQS and
+Lambda, depend on one setting, which cloudg reads.
+
+Other parts of the result:
+
+- **Not known whether the internet reaches it**: something in the way could not be read, for example because the role may not
+  list route tables. This is never shown as closed.
+- **Said by cloudg, but not so**: a finding or a path that these facts do not bear out, with the reason. It is not counted.
+- **Not looked at**: what cloudg did not read, and what that leaves open.
+
+## Hold a deployment to it
+
+`--fail-on high` ends with exit code 1 when a difference, a finding or an attack path on this code's resources is high or
+critical. What does not hold does not count.
+
+```bash
+stackweight security . --run --fail-on high
+```
+
+`--save cloud.json` keeps what the map needs of the running cloud, without secrets. Give that file to `--cloud` later to get the
+same map again.
+
+## What it does not do yet
+
+- For Azure and Google Cloud, differences and findings are shown, and whether the internet reaches a resource is not worked out.
+- cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed.
+- Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
+  and so is a machine that only IPv6 could reach.
+- It sends nothing to your machines to try a port. It says what the settings let through.
