@@ -54,7 +54,7 @@ Fix now:
   aws_db_instance.main is open to the internet on port 5432.
       aws_security_group.db lets in anyone on port 5432, and the code does not.
       aws_db_instance.main holds data.
-      Fix: Take the rule for anyone on port 5432 out of aws_security_group.db.
+      Fix: Take the rule for anyone on port 5432 out of aws_security_group.db. aws_instance.api (2 of them) still get in.
 ...
 Look at it:
   aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.
@@ -74,6 +74,11 @@ There is no score. What to do about a problem comes from the answers to four que
 | Open to named addresses only, and not in the code | Fix soon | Look at it |
 | Not known, because something was not read | Look at it | Look at it |
 | Closed by something else on the way | Fine, and the map says by what | Fine |
+
+Before you take a rule out, the map says who of your own stack comes through it. In the shop, the API servers have a rule of
+their own, so they still get in. Where the open rule is the only one that lets a service in, that is what the map says, and
+the fix starts with a rule for that service. It knows the services whose settings name the resource, the load balancers that
+send to it, and those that the code lets in. A person who signs in from an office is not in the code, and so not in this list.
 
 With a Terraform state, each problem also says where it comes from:
 

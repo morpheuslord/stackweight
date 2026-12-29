@@ -32,7 +32,7 @@ from stackweight.security.model import (
 )
 from stackweight.security.ports import EPHEMERAL, EVERY_PORT, NO_PORT, Ports
 
-__all__ = ["Answer", "Doors", "Verdict", "from_anyone"]
+__all__ = ["Answer", "Doors", "Verdict", "from_anyone", "ranges_of"]
 
 type Answer = Literal["yes", "no", "unknown"]
 
@@ -126,7 +126,7 @@ def _size(networks: Iterable[ipaddress.IPv4Network | ipaddress.IPv6Network], fam
     return sum(n.num_addresses for n in ipaddress.collapse_addresses(six))
 
 
-def _sources(rule: LiveRule) -> tuple[str, ...]:
+def ranges_of(rule: LiveRule) -> tuple[str, ...]:
     """Return the address ranges that a rule lets in: its own, or those of the list it names."""
     return (rule.source,) if rule.ranges is None else rule.ranges
 
@@ -139,7 +139,7 @@ def _unread_list(rule: LiveRule) -> bool:
 def from_anyone(rules: Iterable[LiveRule], family: Family = "v4") -> Ports:
     """Return the ports that rules open to the internet, looking at them together."""
     listed = [
-        (n, Ports.of(r.protocol, r.ports)) for r in rules for s in _sources(r) if (n := network(s))
+        (n, Ports.of(r.protocol, r.ports)) for r in rules for s in ranges_of(r) if (n := network(s))
     ]
     out = NO_PORT
     for piece in _pieces(p for _, p in listed):
@@ -275,7 +275,7 @@ class Doors:
             let = NO_PORT
             for group in item.groups:
                 for rule in (self.firewalls[group].rules or []) if group in self.firewalls else []:
-                    wide = any(_covers(s, inside) for s in _sources(rule))
+                    wide = any(_covers(s, inside) for s in ranges_of(rule))
                     if wide or rule.source in (front.groups or ()):
                         let |= Ports.of(rule.protocol, rule.ports)
             ports = Ports.read(wanted) & let

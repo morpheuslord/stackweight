@@ -466,6 +466,9 @@ class Problem(_Model):
         missing: What was not read, when it is not sure.
         why: Why it matters, or why it does not.
         fix: What puts it right.
+        breaks: What of this stack stops working when that is done, unless it gets a rule of its own
+            first.
+        keeps: Who of this stack still gets in afterwards, when somebody uses it.
         origin: Where it comes from, as for a difference.
         resources: The resources of the code it is about.
         names: What it is about that is not in the code.
@@ -481,6 +484,8 @@ class Problem(_Model):
     missing: list[str] = []
     why: list[str] = []
     fix: str | None = None
+    breaks: list[str] = []
+    keeps: str | None = None
     origin: Origin | None = None
     resources: list[str] = []
     names: list[str] = []

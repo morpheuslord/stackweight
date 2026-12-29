@@ -86,8 +86,9 @@ def _problems(rows: Sequence[Problem]) -> Iterator[str]:
             yield from (f"      {w}" for w in [*([origin] if origin else []), *row.why])
             if row.missing:
                 yield f"      Not sure: {'; '.join(row.missing)}."
+            yield from (f"      {b}" for b in row.breaks)
             if row.fix:
-                yield f"      Fix: {row.fix}"
+                yield f"      Fix: {row.fix}{f' {row.keeps}' if row.keeps else ''}"
 
 
 def _lines(found: SecurityMap) -> Iterator[str]:
