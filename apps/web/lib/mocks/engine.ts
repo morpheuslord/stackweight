@@ -339,13 +339,13 @@ function estimateMock(
         value = cls ? (CLASS_PRICE[cls] ?? null) : null;
       }
       if (value === null && s.fill) {
-        const fv = s.fill.variable
-          ? input.unknown_fills.variables[s.fill.variable]
-          : input.unknown_fills.attributes[r.address]?.[s.fill.attribute ?? ""];
+        const fv = s.fill.variable ? input.unknown_fills.variables[s.fill.variable] : undefined;
         if (typeof fv === "number") value = fv * s.fill.perUnit;
       }
+      const given = s.figure ? input.usage?.[r.address]?.[s.figure.key] : undefined;
+      if (s.figure && given !== undefined) value = given * s.figure.perUnit;
       let scale = 1;
-      if (value !== null && s.usage) {
+      if (value !== null && s.usage && given === undefined) {
         const b = amount(base, s.usage);
         scale = b > 0 ? amount(rates, s.usage) / b : 1;
       }
@@ -370,6 +370,23 @@ function estimateMock(
         state: cost === null ? "unpriced" : "priced",
         reason: cost === null ? (s.reason ?? null) : null,
         why: cost === null ? mockNote(r.address, s.component_id, s.reason).message : null,
+        worked_out:
+          cost !== null && s.figure && s.figure.value !== null && given === undefined
+            ? {
+                low: cost * 0.5,
+                high: cost * 3,
+                figures: [
+                  {
+                    key: s.figure.key,
+                    value: s.figure.value * scale,
+                    low: s.figure.value * scale * 0.5,
+                    high: s.figure.value * scale * 3,
+                    reason: s.figure.reason,
+                    reference: s.figure.reference,
+                  },
+                ],
+              }
+            : null,
       });
     }
     // A missing usage figure leaves the resource priced on an assumption; any other gap leaves it unpriced.
@@ -513,8 +530,8 @@ export function mockNote(
     return {
       ...base,
       code: "usage_not_set",
-      message: "Needs a usage figure to be priced: backup storage gb.",
-      usage_keys: ["backup_storage_gb"],
+      message: "Needs a usage figure to be priced: backup stored bytes.",
+      usage_keys: ["backup_stored_bytes"],
     };
   if (reason === "variable_without_value")
     return {

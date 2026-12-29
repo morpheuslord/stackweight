@@ -7,6 +7,8 @@ adjustments. The baseline scenario has none of them.
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.errors import StackweightError
@@ -23,6 +25,14 @@ ADDED_PREFIX = "added."
 
 class ScenarioError(StackweightError):
     """A scenario cannot be applied to the stack, such as an override of a missing address."""
+
+
+type Figures = dict[str, dict[str, Annotated[float, Field(ge=0, allow_inf_nan=False)]]]
+"""Monthly usage figures per address and usage key."""
+
+
+def _is_empty(value: object) -> bool:
+    return value == {}
 
 
 class Scenario(BaseModel):
@@ -42,6 +52,8 @@ class Scenario(BaseModel):
             instances.
         variable_fills: ``{variable: value}``, applied to every unknown whose expression was
             exactly that variable.
+        usage: Monthly usage figures, ``{address: {usage key: figure}}``. They win over what the
+            load brings and over what is worked out from the stack.
         load_inputs: Driver values, peak factor, scale and time profile.
         pricing: Discounts, commitments and the cost range.
         version: Incremented on every save; used for optimistic concurrency.
@@ -56,6 +68,7 @@ class Scenario(BaseModel):
     added_resources: list[Resource] = []
     attribute_fills: dict[str, dict[str, JSONValue]] = {}
     variable_fills: dict[str, JSONValue] = {}
+    usage: Annotated[Figures, Field(exclude_if=_is_empty)] = {}
     load_inputs: LoadInputs = LoadInputs()
     pricing: PricingAdjustments = PricingAdjustments()
     version: int = Field(default=1, ge=1)

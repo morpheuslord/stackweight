@@ -161,6 +161,9 @@ export type PathCheck = Schema<"PathCheck">;
 
 export type PricingState = "priced" | "priced_with_assumptions" | "free" | "excluded" | "unpriced";
 
+/** A usage figure worked out from the stack and its load, with the range to expect. */
+export type UsageFigure = Schema<"UsageFigure">;
+
 export interface LineItem {
   address: string;
   component_id: string;
@@ -180,6 +183,8 @@ export interface LineItem {
   why: string | null;
   /** Plain name of an adjustment line, such as "AWS free allowance: CloudFront 1 TB data out". */
   label?: string | null;
+  /** Set when it rests on usage figures nobody gave: their values, and its cost at their ends. */
+  worked_out?: { low: number; high: number; figures: UsageFigure[] } | null;
   /** Set when the price tiers ran once on several items' summed quantity. */
   tier_pool?: { quantity: number; lines: number } | null;
 }
@@ -643,6 +648,8 @@ export interface Scenario {
     attributes: Record<string, Record<string, JSONValue>>;
     variables: Record<string, JSONValue>;
   };
+  /** Monthly usage figures by address and usage key; they win over worked-out ones. */
+  usage?: Record<string, Record<string, number>>;
   load_inputs: LoadInputs;
   pricing_adjustments: Record<string, JSONValue> | null;
 }
@@ -664,8 +671,11 @@ export interface Comparison {
 
 /* ---------- Unknowns (GET /scans/{scan_id}/unknowns) ---------- */
 
-export type UnknownGroupReason =
-  "variable_without_value" | "usage_not_provided" | "not_priced" | "assumption";
+/**
+ * Why a value is listed: a variable without a value, an attribute the code leaves open, a note
+ * from reading the code, or one that no price or limit reads.
+ */
+export type UnknownGroupReason = "variable" | "attribute" | "note" | "other";
 
 export interface UnknownItem {
   id: string;
@@ -673,7 +683,10 @@ export interface UnknownItem {
   address: string | null;
   attribute: string | null;
   variable: string | null;
-  depends_on_vars: string[];
+  /** The resources whose price or limit depends on it. */
+  readers: string[];
+  /** What it decides: a price, or only a limit or a count. */
+  read_by: "price" | "capacity" | null;
   title: string;
   detail: string;
   fill: { label: string; unit: string | null; kind: "number" | "text" | "count" } | null;

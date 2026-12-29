@@ -177,6 +177,15 @@ def merge_usage(
     return merged
 
 
+def _by_hand(scenario: Scenario, usage: UsageMap | None) -> UsageMap | None:
+    """Return the figures entered by hand: the scenario's win over the others."""
+    if not scenario.usage:
+        return usage
+    return merge_usage(
+        merge_usage(usage or {}, None), {a: {**k} for a, k in scenario.usage.items()}
+    )
+
+
 def usage_context(
     scenario: Scenario,
     definitions: CompiledDefinitions | None,
@@ -318,6 +327,7 @@ class Evaluator:
             step("scenario", 0, 1)
         source = definitions.source if definitions is not None else None
         whole = stack
+        usage = _by_hand(scenario, usage)
         stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
@@ -442,6 +452,7 @@ class Evaluator:
         Raises:
             ScenarioError: When the scenario does not fit the stack.
         """
+        usage = _by_hand(scenario, usage)
         stack, definitions = _live(stack, definitions)
         services = definitions.doc.services if definitions is not None else None
         graph, excluded = apply_scenario(stack, scenario, self._catalog, services)
@@ -514,6 +525,7 @@ class Evaluator:
             ScenarioError: When the scenario does not fit the stack or ``address`` is not in
                 its graph.
         """
+        usage = _by_hand(scenario, usage)
         stack, named = _live(stack, definitions)
         definitions = named or definitions
         graph, excluded = apply_scenario(stack, scenario, self._catalog, definitions.doc.services)

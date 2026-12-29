@@ -291,7 +291,15 @@ export interface CostSpec {
   rule_id?: string;
   reason?: string;
   /** Variable or attribute fill that prices an unpriced line. */
-  fill?: { variable?: string; attribute?: string; perUnit: number };
+  fill?: { variable?: string; perUnit: number };
+  /** The usage figure it rests on: worked out from the stack, or one nobody gave (no value). */
+  figure?: {
+    key: string;
+    value: number | null;
+    perUnit: number;
+    reason: string;
+    reference: string;
+  };
 }
 
 const c = (
@@ -362,7 +370,13 @@ export const COST_SPECS: Record<string, CostSpec[]> = {
       base: null,
       category: "usage",
       reason: "usage_not_provided",
-      fill: { attribute: "backup_storage_gb", perUnit: 0.095 },
+      figure: {
+        key: "backup_stored_bytes",
+        value: null,
+        perUnit: 0.095e-9,
+        reason: "",
+        reference: "https://aws.amazon.com/rds/postgresql/pricing/",
+      },
       sources: { bytes: "unknown" },
     }),
   ],
@@ -421,6 +435,13 @@ export const COST_SPECS: Record<string, CostSpec[]> = {
       category: "usage",
       usage: { upload_image: 1, view_image: 0.05 },
       sources: { requests: "usage" },
+      figure: {
+        key: "requests_per_month",
+        value: 920_000,
+        perUnit: 5e-6,
+        reason: "The requests of the load; crawlers and retries come on top",
+        reference: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingMetadata.html",
+      },
     }),
   ],
   "aws_cloudfront_distribution.media": [
@@ -439,6 +460,13 @@ export const COST_SPECS: Record<string, CostSpec[]> = {
       category: "usage",
       usage: { view_image: 1 },
       sources: { requests: "usage" },
+      figure: {
+        key: "requests_per_month",
+        value: 8_610_000,
+        perUnit: 1e-6,
+        reason: "The requests of the load; crawlers and retries come on top",
+        reference: "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingMetadata.html",
+      },
     }),
   ],
   "aws_cloudwatch_metric_alarm.db_cpu": [
@@ -457,6 +485,13 @@ export const COST_SPECS: Record<string, CostSpec[]> = {
       usage: { send_message: 1, upload_image: 1 },
       rule_id: "aws.logs_ingestion",
       sources: { log_bytes: "usage" },
+      figure: {
+        key: "log_bytes_ingested_per_month",
+        value: 85e9,
+        perUnit: 0.5e-9,
+        reason: "Assumed: 2 KB of logs for each request that the load brings",
+        reference: "https://aws.amazon.com/cloudwatch/pricing/",
+      },
     }),
     c({
       component_id: "storage",

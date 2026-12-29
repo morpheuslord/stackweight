@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowRight, Upload } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Note } from "@/components/ui/Note";
 import { PageHead } from "@/components/ui/PageHead";
@@ -12,27 +11,14 @@ import { Ring } from "@/components/ui/Ring";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { useProject } from "@/lib/api/hooks/projects";
 import { useCreateScenario, useEvaluation, useScenarios, useUnknowns } from "@/lib/api/hooks/scans";
-import type {
-  LeftOut,
-  Scenario,
-  ScenarioInput,
-  UnknownGroupReason,
-  UnknownItem,
-  UnpricedNote,
-} from "@/lib/api/types";
+import type { Scenario, ScenarioInput } from "@/lib/api/types";
 import { withoutPrice } from "@/lib/coverage";
 import { costTotal, count, percent, signedMoney } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
+import { mergeUsage, review } from "@/lib/review";
 import { toast } from "@/lib/toast";
-import { FillField } from "./FillField";
 import { buildFills, fillCount, type Fills } from "./fills";
-
-const GROUPS: { key: UnknownGroupReason; title: string; aside: string }[] = [
-  { key: "variable_without_value", title: "Variables without a value", aside: "Blocks a price" },
-  { key: "usage_not_provided", title: "Usage not provided", aside: "Priced once you enter it" },
-  { key: "not_priced", title: "Not priced", aside: "Shown in the diagram, left out of the total" },
-  { key: "assumption", title: "Assumptions", aside: "Priced, check they hold" },
-];
+import { ReviewSections } from "./ReviewSections";
 
 function inputOf(s: Scenario): ScenarioInput {
   return {
@@ -41,6 +27,7 @@ function inputOf(s: Scenario): ScenarioInput {
     toggles: s.toggles,
     added_resources: s.added_resources,
     unknown_fills: s.unknown_fills,
+    usage: s.usage ?? {},
     load_inputs: s.load_inputs,
     pricing_adjustments: s.pricing_adjustments,
   };
@@ -54,13 +41,14 @@ export function withFills(input: ScenarioInput, fills: Fills): ScenarioInput {
       attributes: { ...input.unknown_fills.attributes, ...fills.attributes },
       variables: { ...input.unknown_fills.variables, ...fills.variables },
     },
+    usage: mergeUsage(input.usage, fills.usage),
   };
 }
 
 /**
- * What the latest scan could not price or had to assume, grouped by reason, with a field to
- * fill each one. Applying saves the fills as a new scenario; the scan itself stays as it was
- * read.
+ * What there is to check in the latest scan: usage figures, values the code leaves open and what
+ * has no price. Applying what was filled in saves it as a new scenario; the scan itself stays as
+ * it was read.
  */
 export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
@@ -72,10 +60,12 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
   const input = useMemo(() => (baseline ? inputOf(baseline) : undefined), [baseline]);
   const [values, setValues] = useState<Record<string, string>>({});
   const items = useMemo(() => unknowns.data?.items ?? [], [unknowns.data]);
-  const fills = useMemo(() => buildFills(items, values), [items, values]);
+  const before = useEvaluation(scanId, baseline?.id, input);
+  const b = before.data?.estimate;
+  const found = useMemo(() => review(items, b), [items, b]);
+  const fills = useMemo(() => buildFills(items, values, found.figures), [items, values, found]);
   const n = fillCount(fills);
   const filled = useMemo(() => (input ? withFills(input, fills) : undefined), [input, fills]);
-  const before = useEvaluation(scanId, baseline?.id, input);
   const after = useEvaluation(scanId, baseline?.id, n > 0 ? filled : undefined);
   const create = useCreateScenario(scanId);
   const canSave = p?.my_permissions.includes("scenario.write") ?? false;
@@ -100,7 +90,6 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
     );
   };
 
-  const b = before.data?.estimate;
   const a = n > 0 ? after.data?.estimate : undefined;
   const totalBefore = b ? costTotal(b.total_monthly, withoutPrice(b.coverage)) : null;
   return (
@@ -112,7 +101,7 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
             : slug
         }
         title="Coverage"
-        lede="What Stackweight could not price or had to assume. Fill a value to price it now, or scan again with the variable set."
+        lede="What the price rests on and what it leaves out. Give a figure or a value to see its effect at once."
         actions={
           <>
             {workspace ? (
@@ -142,46 +131,24 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       {p?.latest_scan ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-6">
-            {b?.coverage.left_out.length ? <LeftOutOfTotal items={b.coverage.left_out} /> : null}
-            {b?.unpriced_notes.length ? <WhyUnpriced notes={b.unpriced_notes} /> : null}
             <QueryState
               query={unknowns}
               what="the coverage list"
               empty={
-                items.length === 0 && !b?.unpriced_notes.length && !b?.coverage.left_out.length
+                b && found.count + found.notes.length + found.others.length === 0
                   ? "Everything in this scan is priced from code."
                   : null
               }
             >
-              {GROUPS.map((g) => {
-                const group = items.filter((i) => i.group === g.key);
-                if (group.length === 0) return null;
-                return (
-                  <section key={g.key} aria-labelledby={`cov-${g.key}`} data-settle>
-                    <div className="mb-2.5 flex items-center gap-2">
-                      <h2 id={`cov-${g.key}`} className="text-[14.5px] font-semibold">
-                        {g.title}
-                      </h2>
-                      <Badge tone={g.key === "not_priced" ? "mid" : "soft"}>{group.length}</Badge>
-                      <span className="flex-1" />
-                      <span className="text-caption text-ink-3">{g.aside}</span>
-                    </div>
-                    <ul className="sheet divide-y divide-line overflow-hidden">
-                      {group.map((item) => (
-                        <Row
-                          key={item.id}
-                          item={item}
-                          value={values[item.id] ?? ""}
-                          onChange={(v) => {
-                            setValues((prev) => ({ ...prev, [item.id]: v }));
-                          }}
-                          uploadHref={`/${org}/p/${slug}#upload`}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
+              <ReviewSections
+                review={found}
+                estimate={b}
+                values={values}
+                onChange={(field, v) => {
+                  setValues((prev) => ({ ...prev, [field]: v }));
+                }}
+                canFill={canSave}
+              />
             </QueryState>
           </div>
           <div className="flex flex-col gap-5 lg:sticky lg:top-[110px]">
@@ -204,8 +171,8 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
                     <dd className="fig">{count(b.coverage.unpriced)}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt>To review in this list</dt>
-                    <dd className="fig">{count(items.length)}</dd>
+                    <dt>To review</dt>
+                    <dd className="fig">{count(found.count)}</dd>
                   </div>
                 </dl>
               </section>
@@ -283,123 +250,5 @@ export function CoverageScreen({ org, slug }: { org: string; slug: string }) {
       ) : null}
       <SheetFoot sheet="10" title="Coverage" extra={[{ k: "ref", v: slug }]} />
     </main>
-  );
-}
-
-/** What the code asks for that is no resource of the scan: a missing module, an unknown type. */
-export function LeftOutOfTotal({ items }: { items: LeftOut[] }) {
-  return (
-    <section aria-labelledby="cov-left-out" data-settle>
-      <div className="mb-2.5 flex items-center gap-2">
-        <h2 id="cov-left-out" className="text-[14.5px] font-semibold">
-          In the code but not in this scan
-        </h2>
-        <Badge tone="mid">{items.reduce((n, x) => n + x.count, 0)}</Badge>
-        <span className="flex-1" />
-        <span className="text-caption text-ink-3">Left out of the total</span>
-      </div>
-      <ul className="sheet divide-y divide-line overflow-hidden">
-        {items.map((x) => (
-          <li key={`${x.what} ${x.file ?? ""} ${String(x.line)}`} className="px-[18px] py-3">
-            <p className="text-control text-ink">{x.reason}</p>
-            <p className="mt-1 font-mono text-[11.5px] break-all text-ink-3">
-              {x.count > 1 ? `${String(x.count)} × ${x.what}` : x.what}
-              {x.file ? ` · ${x.file}${x.line ? `:${String(x.line)}` : ""}` : ""}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/**
- * Why each unpriced item has no price, from the latest estimate. Items with the same reason
- * share one row, so three instances missing the same usage figure read as one line.
- */
-export function WhyUnpriced({ notes }: { notes: UnpricedNote[] }) {
-  const groups = new Map<string, UnpricedNote[]>();
-  for (const n of notes) groups.set(n.message, [...(groups.get(n.message) ?? []), n]);
-  return (
-    <section aria-labelledby="cov-why" data-settle>
-      <div className="mb-2.5 flex items-center gap-2">
-        <h2 id="cov-why" className="text-[14.5px] font-semibold">
-          Why some items have no price
-        </h2>
-        <Badge tone="mid">{notes.length}</Badge>
-        <span className="flex-1" />
-        <span className="text-caption text-ink-3">Left out of the total</span>
-      </div>
-      <ul className="sheet divide-y divide-line overflow-hidden">
-        {[...groups.entries()].map(([message, group]) => (
-          <li key={message} className="px-[18px] py-3">
-            <p className="text-control text-ink">{message}</p>
-            <p className="mt-1 font-mono text-[11.5px] break-all text-ink-3">
-              {group
-                .map((n) =>
-                  n.component_id
-                    ? `${n.address} · ${n.component_id.replaceAll("_", " ")}`
-                    : n.address,
-                )
-                .join(", ")}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The mono line naming the item: its variable, or its address and attribute. */
-const nameOf = (item: UnknownItem) =>
-  `${item.variable ? `var.${item.variable}` : (item.address ?? "")}${item.attribute ? ` · ${item.attribute}` : ""}`;
-
-/** True when the title only repeats the address or variable shown above it. */
-function titleRepeatsName(item: UnknownItem): boolean {
-  const title = item.title.replace(/[, ]+/g, " ");
-  const names = [item.address, item.variable, item.variable ? `var.${item.variable}` : null];
-  return names.some((n) => n !== null && title.includes(n));
-}
-
-function Row({
-  item,
-  value,
-  onChange,
-  uploadHref,
-}: {
-  item: UnknownItem;
-  value: string;
-  onChange: (v: string) => void;
-  uploadHref: string;
-}) {
-  return (
-    <li className="flex flex-wrap items-start gap-x-6 gap-y-3 px-[18px] py-4">
-      <div className="min-w-[260px] flex-1">
-        <p className="font-mono text-[13px] font-medium [overflow-wrap:anywhere]">{nameOf(item)}</p>
-        {titleRepeatsName(item) ? null : (
-          <p className="mt-0.5 text-control font-medium">{item.title}</p>
-        )}
-        <p className="mt-0.5 max-w-[72ch] text-caption break-words text-ink-3">{item.detail}</p>
-        {item.rescan_hint ? (
-          <p className="code mt-2 inline-block text-[11.5px] whitespace-normal">
-            {item.rescan_hint}
-          </p>
-        ) : null}
-      </div>
-      <div className="w-[240px]">
-        {item.fill ? (
-          <FillField item={item} value={value} onChange={onChange} />
-        ) : item.depends_on_vars.length > 0 ? (
-          <span className="text-caption text-ink-3">Fills with the variable above</span>
-        ) : item.group === "not_priced" ? (
-          <Link href={uploadHref} className="btn sm no-underline">
-            <Upload aria-hidden size={12} />
-            Upload again
-          </Link>
-        ) : (
-          <span className="text-caption text-ink-3">Nothing to fill</span>
-        )}
-      </div>
-    </li>
   );
 }
