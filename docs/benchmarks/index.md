@@ -110,7 +110,8 @@ exactly, 0.50% for a DynamoDB table and 0.39% for an EBS volume, whose pages rou
 The cases above are priced with extracts, so they can't show a filter that finds the wrong row among all the others.
 [`stackweight prices check`](../reference/cli.md#stackweight-prices-check) prices cases with a whole price file and compares
 the result with the page. On 29 December the lists were AWS's as pulled that day (1.2 million rows), Azure's of
-28 December (1 million rows) and Google Cloud's public SKU list of 28 and 29 December.
+28 December (1 million rows) and Google Cloud's [public SKU page](https://cloud.google.com/skus) as read on 28 and
+29 December 2026.
 
 | Figures read from the provider's pages | Cases compared | Same before | Same now |
 | --- | ---: | ---: | ---: |
@@ -237,7 +238,8 @@ checked by worked examples and are not in this round.
 
 What it doesn't show:
 
-- Both programs read the same price rows, from Google's public SKU list. A mistake in that list would not show.
+- Both programs read the same price rows, from Google's [public SKU page](https://cloud.google.com/skus) as it stood on 28 and
+  29 December 2026. A mistake in that list would not show.
 - Traffic between places, discounts for committed use, groups that scale and the lower price of data that BigQuery keeps for long
   are not in it.
 - Machines of the C3 and C3D families with local disks, and the G4, A4 and X4 families, are shown as unknown. Spanner in several regions
@@ -267,7 +269,9 @@ Azure was checked with tests by hand and with this example, not with random syst
 
 ### What the cost checks don't cover
 
-- **Google Cloud** as its Billing API gives it. The tests use the public SKU list, because the API needs a key.
+- **Google Cloud** as its Billing API gives it. The tests use the figures of the public SKU page, read on 28 and
+  29 December 2026, because the API needs a key. For your own estimates, give Stackweight a key: the API is Google's official
+  price list and the one that `stackweight prices fetch gcp` reads.
 - **Scaling costs** were compared with a range and not with one figure, because a group follows its load with a delay.
 - **Your own bill** also has taxes, support plans and private terms. [Pricing gaps](../reference/pricing-gaps.md)
   lists what stays open.
