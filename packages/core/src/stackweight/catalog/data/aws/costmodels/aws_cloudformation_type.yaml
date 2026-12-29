@@ -1,0 +1,17 @@
+# Each time a stack makes, changes or deletes something with the type. Time beyond thirty
+# seconds an operation is billed too and left out.
+type: aws_cloudformation_type
+provider: aws
+references:
+  - https://aws.amazon.com/cloudformation/pricing/
+components:
+  - id: operations
+    unit: operation
+    quantity: "usage.handler_operations_per_month"
+    usage_keys: [handler_operations_per_month]
+    when: "!(has(attrs.type) && attrs.type == 'MODULE')"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSCloudFormation
+      filters:
+        usagetype_name: "${has(attrs.type) && attrs.type == 'HOOK' ? 'Hook-Invocation-Count' : 'Resource-Invocation-Count'}"

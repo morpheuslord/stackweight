@@ -1,0 +1,15 @@
+# The domain controllers of the directory in one more region, two unless more are set.
+type: aws_directory_service_region
+provider: aws
+references:
+  - https://aws.amazon.com/directoryservice/pricing/
+components:
+  - id: controller_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.desired_number_of_domain_controllers) ? attrs.desired_number_of_domain_controllers : 2.0)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSDirectoryService
+      region: "${attrs.region_name}"
+      filters:
+        usagetype_name: "${has(attrs.edition) && attrs.edition == 'Standard' ? 'Std-MicrosoftAD-DC-Usage' : 'MicrosoftAD-DC-Usage'}"

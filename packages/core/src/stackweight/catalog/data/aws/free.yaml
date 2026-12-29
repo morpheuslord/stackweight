@@ -25,6 +25,8 @@ references:
   - https://aws.amazon.com/workspaces-family/workspaces/pricing/
   - https://aws.amazon.com/appfabric/pricing/
   - https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/
+  - https://aws.amazon.com/workmail/pricing/
+  - https://aws.amazon.com/network-firewall/pricing/
 types:
   - aws_accessanalyzer_archive_rule
   - aws_account_alternate_contact
@@ -763,6 +765,7 @@ types:
   - aws_networkfirewall_logging_configuration
   - aws_networkfirewall_resource_policy
   - aws_networkfirewall_rule_group
+  - aws_networkfirewall_tls_inspection_configuration
   - aws_networkflowmonitor_scope
   - aws_networkmanager_attachment_accepter
   - aws_networkmanager_attachment_routing_policy_label
@@ -1260,6 +1263,7 @@ types:
   - aws_workmail_default_domain
   - aws_workmail_domain
   - aws_workmail_group
+  - aws_workmail_organization
   - aws_workspaces_connection_alias
   - aws_workspaces_directory
   - aws_workspaces_ip_group

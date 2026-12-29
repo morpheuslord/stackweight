@@ -149,6 +149,10 @@ types:
       - type: aws_dynamodb_contributor_insights
         when: ContributorInsightsSpecification.Enabled
         link: table_name
+      - type: aws_dynamodb_kinesis_streaming_destination
+        when: KinesisStreamSpecification.StreamArn
+        link: table_name
+        attributes: {stream_arn: ^KinesisStreamSpecification.StreamArn}
   AWS::DynamoDB::GlobalTable:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dynamodb-globaltable.html
     type: aws_dynamodb_table

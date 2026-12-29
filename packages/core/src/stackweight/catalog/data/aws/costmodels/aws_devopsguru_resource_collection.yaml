@@ -1,0 +1,25 @@
+# The price list has two groups of resources, each with one rate. Lambda functions and S3
+# buckets are in group A, all others in group B.
+type: aws_devopsguru_resource_collection
+provider: aws
+references:
+  - https://aws.amazon.com/devops-guru/pricing/
+components:
+  - id: group_a
+    unit: resource-hour
+    quantity: "month_hours * usage.monitored_resources_group_a"
+    usage_keys: [monitored_resources_group_a]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDevOpsGuru
+      filters:
+        usagetype_name: Lambda-Function-GroupA
+  - id: group_b
+    unit: resource-hour
+    quantity: "month_hours * usage.monitored_resources_group_b"
+    usage_keys: [monitored_resources_group_b]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonDevOpsGuru
+      filters:
+        usagetype_name: EC2-Instance-GroupB

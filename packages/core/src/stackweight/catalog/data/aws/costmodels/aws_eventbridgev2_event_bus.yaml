@@ -1,0 +1,36 @@
+type: aws_eventbridgev2_event_bus
+provider: aws
+references:
+  - https://aws.amazon.com/eventbridge/pricing/
+components:
+  - id: data_in
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.received_bytes_per_month / unit_bytes"
+    usage_keys: [received_bytes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: EventsV2-Ingress-Bytes
+  - id: data_out
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.delivered_bytes_per_month / unit_bytes"
+    usage_keys: [delivered_bytes_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: EventsV2-Egress-Bytes
+  - id: retention
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    when: "has(attrs.storage_configuration)"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSEvents
+      filters:
+        usagetype_name: EventsV2-BusRetention-ByteHrs

@@ -205,6 +205,7 @@ def _component(
             yield CatalogIssue(path, f"{where}: filter {key}: {problem}")
             continue
         sources.extend((f"filter {key}", s) for s in template_sources(value))
+    sources.extend(("region", s) for s in template_sources(component.price.region or ""))
     for label, source in sources:
         yield from _cel(path, f"{where} {label}", source, roots)
         yield from _usage_refs(path, f"{where} {label}", source, component)

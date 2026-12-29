@@ -18,7 +18,12 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Any, Final, Literal
 
-from stackweight.catalog.filters import cached_expression, render_filters, template_sources
+from stackweight.catalog.filters import (
+    cached_expression,
+    render_filters,
+    render_value,
+    template_sources,
+)
 from stackweight.catalog.schema import Bundle, CostComponent, CostModel, HiddenRule
 from stackweight.estimate.inputs import ResourceFacts
 from stackweight.estimate.machine import INSTANCE_TYPE_ATTRIBUTES
@@ -478,6 +483,8 @@ def price_component(
         if quantity is None:
             return unpriced(UnpricedReason.INVALID_QUANTITY, f"quantity is {raw!r}")
         filters = render_filters(component.price.filters, request.activation)
+        # A copy in another region is billed at that region's price.
+        filed_in = render_value(component.price.region or "", request.activation)
         never_free = component.without_allowance
         paid = never_free is not None and (
             cached_expression(never_free).evaluate(request.activation) is True
@@ -491,7 +498,7 @@ def price_component(
         return unpriced(UnpricedReason.UNKNOWN_INPUT, filters.reason_text(), quantity)
     if isinstance(request.region, str) and (apart := _sold_apart(request.provider, request.region)):
         return unpriced(UnpricedReason.PRICE_NOT_FOUND, apart, quantity)
-    region = component.price.region or request.region
+    region = filed_in or request.region
     if isinstance(region, Unknown):
         return unpriced(UnpricedReason.REGION_UNKNOWN, region.reason_text(), quantity)
     selector = component.price.model_copy(update={"filters": filters})

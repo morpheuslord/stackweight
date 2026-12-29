@@ -399,3 +399,75 @@
   description: Text requests each month.
 - key: speech_requests_per_month
   description: Speech requests each month.
+- key: handler_operations_per_month
+  description: Times a month that stacks make, change or delete something with the type
+- key: batch_uploads_per_month
+  description: Batches of documents sent to a CloudSearch domain a month
+- key: sampling_hours_per_month
+  description: Hours a month that CodeGuru Profiler samples applications
+- key: lines_of_code
+  description: Lines of code in a repository that CodeGuru Reviewer reads
+- key: activities
+  description: Activities of a data pipeline
+- key: compute_units_per_month
+  description: Compute units that a DataZone domain uses a month
+- key: metadata_stored_bytes
+  description: Size of the metadata kept in a DataZone domain, in bytes
+- key: api_requests_per_month
+  description: Requests to the API of the service a month
+- key: device_minutes_per_month
+  description: Minutes a month that tests run on devices
+- key: browser_minutes_per_month
+  description: Minutes a month that tests run in browsers
+- key: change_units_per_month
+  description: Changes sent to a stream a month, one for each KB of an item written
+- key: exported_bytes
+  description: Size of an export, in bytes
+- key: action_minutes_per_month
+  description: Minutes a month that the actions of experiments run, added up
+- key: reports_per_month
+  description: Reports made a month
+- key: copied_bytes_per_month
+  description: Data copied to another region a month, in bytes
+- key: labeled_objects_per_month
+  description: Objects labeled a month
+- key: objects_scanned_per_month
+  description: Objects scanned a month
+- key: bytes_routed_per_month
+  description: Data that goes through a Multi-Region Access Point a month, in bytes
+- key: table_updates_per_month
+  description: Updates of S3 tables that are copied a month
+- key: city_networks
+  description: City and network pairs that Internet Monitor sees traffic from
+- key: analysis_units_per_month
+  description: Evidently analysis units a month
+- key: lite_users
+  description: Users with a Lite subscription
+- key: pro_users
+  description: Users with a Pro subscription
+- key: replicating_servers
+  description: Servers that are copied by Elastic Disaster Recovery
+- key: assessments_per_month
+  description: Machines assessed a month, counted each time
+- key: training_hours_per_month
+  description: Hours a month that a model is trained
+- key: inference_hours_per_month
+  description: Hours a month that a model is started, for each unit
+- key: stored_faces
+  description: Faces kept in a collection
+- key: archived_bytes_per_month
+  description: Mail added to an archive a month, in bytes
+- key: agent_hours_per_month
+  description: Hours a month that an agent works
+- key: profiles_used_per_month
+  description: Customer profiles used a month, counted once a day
+- key: monitored_resources_group_a
+  description: Lambda functions and S3 buckets that DevOps Guru looks at
+- key: monitored_resources_group_b
+  description: Other resources that DevOps Guru looks at
+- key: actions_per_month
+  description: Tasks, timers, signals and markers of workflows a month
+- key: delivered_bytes_per_month
+  description: Data delivered to subscribers a month, in bytes
+- key: started_workflows_per_month
+  description: Workflows started a month

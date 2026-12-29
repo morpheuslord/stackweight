@@ -1,0 +1,19 @@
+# Data that goes through the access point, in or out. The rate is the same from and to every
+# region that has one. Requests and transfer between regions are billed at the buckets.
+type: aws_s3control_multi_region_access_point
+provider: aws
+references:
+  - https://aws.amazon.com/s3/pricing/
+components:
+  - id: routed_data
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.bytes_routed_per_month / unit_bytes"
+    usage_keys: [bytes_routed_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonS3
+      filters:
+        operation: MRAP-Dtransfer
+        transferType: InterRegion Inbound
+        fromRegionCode: "${region == 'eu-west-1' ? 'eu-central-1' : 'eu-west-1'}"

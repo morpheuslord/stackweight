@@ -468,3 +468,7 @@
   dimension: requests_per_s
   usage_key: requests_per_month
   factor: SECONDS_PER_MONTH
+- type: aws_lambdaweb_function
+  dimension: requests_per_s
+  usage_key: requests_per_month
+  factor: SECONDS_PER_MONTH

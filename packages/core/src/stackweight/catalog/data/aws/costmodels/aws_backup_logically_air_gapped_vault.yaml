@@ -1,0 +1,17 @@
+# At the rate of EBS backups in such a vault. Copies of databases cost more; give them under
+# another service.
+type: aws_backup_logically_air_gapped_vault
+provider: aws
+references:
+  - https://aws.amazon.com/backup/pricing/
+components:
+  - id: warm_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.backup_stored_bytes / unit_bytes"
+    usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSBackup
+      filters:
+        usagetype_name: WarmStorage-ByteHrs-EBS-LAGV

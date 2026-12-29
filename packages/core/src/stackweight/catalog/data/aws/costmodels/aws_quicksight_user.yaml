@@ -1,0 +1,43 @@
+# Users of an account of the Enterprise edition, paid by the month.
+type: aws_quicksight_user
+provider: aws
+references:
+  - https://aws.amazon.com/quicksight/pricing/
+components:
+  - id: author
+    unit: user-month
+    quantity: "1"
+    when: "attrs.user_role in ['AUTHOR', 'ADMIN', 'RESTRICTED_AUTHOR']"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQuickSight
+      region: aws-other
+      filters:
+        usagetype_name: QS-User-Enterprise-Month
+  - id: reader
+    unit: user-month
+    quantity: "1"
+    when: "attrs.user_role in ['READER', 'RESTRICTED_READER']"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQuickSight
+      filters:
+        usagetype_name: Reader-Enterprise-Month
+  - id: pro_author
+    unit: user-month
+    quantity: "1"
+    when: "attrs.user_role in ['AUTHOR_PRO', 'ADMIN_PRO']"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQuickSight
+      filters:
+        usagetype_name: Author-Pro-Enterprise-Month
+  - id: pro_reader
+    unit: user-month
+    quantity: "1"
+    when: "attrs.user_role == 'READER_PRO'"
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonQuickSight
+      filters:
+        usagetype_name: Reader-Pro-Enterprise-Month

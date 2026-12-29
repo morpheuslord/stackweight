@@ -23,7 +23,7 @@ types:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codebuild-fleet.html
     type: aws_codebuild_fleet
     name_from: [Name]
-    attributes: {name: Name, base_capacity: {from: BaseCapacity, as: number}, compute_type: ComputeType}
+    attributes: {name: Name, base_capacity: {from: BaseCapacity, as: number}, compute_type: ComputeType, environment_type: EnvironmentType, compute_configuration: {object: {instance_type: ComputeConfiguration.instanceType}}}
   AWS::CodePipeline::Pipeline:
     docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codepipeline-pipeline.html
     type: aws_codepipeline
@@ -419,6 +419,223 @@ types:
     type: aws_workspacesweb_portal
     name_from: [DisplayName]
     attributes: {display_name: DisplayName, instance_type: InstanceType}
+  AWS::Backup::LogicallyAirGappedBackupVault:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-backup-logicallyairgappedbackupvault.html
+    type: aws_backup_logically_air_gapped_vault
+    name_from: [BackupVaultName]
+    attributes: {name: BackupVaultName}
+  AWS::Chime::SipMediaApplication:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-chime-sipmediaapplication.html
+    type: aws_chimesdkvoice_sip_media_application
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::CloudFormation::ResourceVersion:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudformation-resourceversion.html
+    type: aws_cloudformation_type
+    name_from: [TypeName]
+    attributes: {type_name: TypeName, type: {value: RESOURCE}}
+  AWS::CloudFormation::HookVersion:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-cloudformation-hookversion.html
+    type: aws_cloudformation_type
+    name_from: [TypeName]
+    attributes: {type_name: TypeName, type: {value: HOOK}}
+  AWS::CodeGuruProfiler::ProfilingGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codeguruprofiler-profilinggroup.html
+    type: aws_codeguruprofiler_profiling_group
+    name_from: [ProfilingGroupName]
+    attributes: {name: ProfilingGroupName, compute_platform: ComputePlatform}
+  AWS::CodeGuruReviewer::RepositoryAssociation:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-codegurureviewer-repositoryassociation.html
+    type: aws_codegurureviewer_repository_association
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::Comprehend::DocumentClassifier:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-comprehend-documentclassifier.html
+    type: aws_comprehend_document_classifier
+    name_from: [DocumentClassifierName]
+    attributes: {name: DocumentClassifierName}
+  AWS::Comprehend::EntityRecognizer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-comprehend-entityrecognizer.html
+    type: aws_comprehend_entity_recognizer
+    name_from: [RecognizerName]
+    attributes: {name: RecognizerName}
+  AWS::CustomerProfiles::Domain:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-customerprofiles-domain.html
+    type: aws_customerprofiles_domain
+    name_from: [DomainName]
+    attributes: {domain_name: DomainName}
+  AWS::DataExchange::DataSet:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-dataexchange-dataset.html
+    type: aws_dataexchange_data_set
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::DataPipeline::Pipeline:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-datapipeline-pipeline.html
+    type: aws_datapipeline_pipeline
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::DataZone::Domain:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-datazone-domain.html
+    type: aws_datazone_domain
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::DevOpsAgent::AgentSpace:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-devopsagent-agentspace.html
+    type: aws_devopsagent_agent_space
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::DevOpsGuru::ResourceCollection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-devopsguru-resourcecollection.html
+    type: aws_devopsguru_resource_collection
+  AWS::DRS::ReplicationConfigurationTemplate:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-drs-replicationconfigurationtemplate.html
+    type: aws_drs_replication_configuration_template
+  AWS::EC2::VPNConcentrator:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ec2-vpnconcentrator.html
+    type: aws_vpn_concentrator
+    attributes: {type: Type, transit_gateway_id: TransitGatewayId}
+  AWS::ECS::ExpressGatewayService:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ecs-expressgatewayservice.html
+    type: aws_ecs_express_gateway_service
+    name_from: [ServiceName]
+    attributes: {service_name: ServiceName, cpu: Cpu, memory: Memory, scaling_target: {object: {min_task_count: {from: ScalingTarget.MinTaskCount, as: number}, max_task_count: {from: ScalingTarget.MaxTaskCount, as: number}}}}
+  AWS::EventsV2::EventBus:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-eventsv2-eventbus.html
+    type: aws_eventbridgev2_event_bus
+    name_from: [Name]
+    attributes: {name: Name, storage_configuration: StorageConfiguration}
+  AWS::Evidently::Project:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-evidently-project.html
+    type: aws_evidently_project
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::FIS::ExperimentTemplate:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-fis-experimenttemplate.html
+    type: aws_fis_experiment_template
+    attributes: {experiment_report_configuration: ExperimentReportConfiguration}
+  AWS::Glue::TableOptimizer:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-glue-tableoptimizer.html
+    type: aws_glue_catalog_table_optimizer
+    name_from: [TableName]
+    attributes: {table_name: TableName, type: Type}
+  AWS::GuardDuty::MalwareProtectionPlan:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-guardduty-malwareprotectionplan.html
+    type: aws_guardduty_malware_protection_plan
+  AWS::Inspector::AssessmentTemplate:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-inspector-assessmenttemplate.html
+    type: aws_inspector_assessment_template
+    name_from: [AssessmentTemplateName]
+    attributes: {name: AssessmentTemplateName}
+  AWS::InternetMonitor::Monitor:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-internetmonitor-monitor.html
+    type: aws_internetmonitor_monitor
+    name_from: [MonitorName]
+    attributes: {monitor_name: MonitorName, resources: Resources, max_city_networks_to_monitor: {from: MaxCityNetworksToMonitor, as: number}}
+  AWS::KinesisAnalyticsV2::Snapshot:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-kinesisanalyticsv2-snapshot.html
+    type: aws_kinesisanalyticsv2_application_snapshot
+    name_from: [SnapshotName]
+    attributes: {snapshot_name: SnapshotName}
+  AWS::Lambda::WebFunction:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-lambda-webfunction.html
+    type: aws_lambdaweb_function
+    name_from: [FunctionName]
+    attributes: {function_name: FunctionName}
+  AWS::M2::Environment:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-m2-environment.html
+    type: aws_m2_environment
+    name_from: [Name]
+    attributes: {name: Name, engine_type: EngineType, instance_type: InstanceType, high_availability_config: {object: {desired_capacity: {from: HighAvailabilityConfig.DesiredCapacity, as: number}}}}
+  AWS::SES::MailManagerArchive:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-mailmanagerarchive.html
+    type: aws_mailmanager_archive
+    name_from: [ArchiveName]
+    attributes: {name: ArchiveName}
+  AWS::SES::MailManagerIngressPoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-mailmanageringresspoint.html
+    type: aws_mailmanager_ingress_point
+    name_from: [IngressPointName]
+    attributes: {name: IngressPointName}
+  AWS::SES::MultiRegionEndpoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-multiregionendpoint.html
+    type: aws_sesv2_multi_region_endpoint
+    name_from: [EndpointName]
+    attributes: {endpoint_name: EndpointName}
+  AWS::SES::Tenant:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-ses-tenant.html
+    type: aws_sesv2_tenant
+    name_from: [TenantName]
+    attributes: {tenant_name: TenantName}
+  AWS::MemoryDB::MultiRegionCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-memorydb-multiregioncluster.html
+    type: aws_memorydb_multi_region_cluster
+    name_from: [MultiRegionClusterNameSuffix]
+    attributes: {node_type: NodeType}
+  AWS::QBusiness::Application:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-qbusiness-application.html
+    type: aws_qbusiness_application
+    name_from: [DisplayName]
+    attributes: {display_name: DisplayName}
+  AWS::Redshift::Snapshot:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshift-snapshot.html
+    type: aws_redshift_cluster_snapshot
+    name_from: [SnapshotIdentifier]
+    attributes: {snapshot_identifier: SnapshotIdentifier, cluster_identifier: ClusterIdentifier}
+  AWS::RedshiftServerless::Snapshot:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-redshiftserverless-snapshot.html
+    type: aws_redshiftserverless_snapshot
+    name_from: [SnapshotName]
+    attributes: {snapshot_name: SnapshotName}
+  AWS::Rekognition::Collection:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rekognition-collection.html
+    type: aws_rekognition_collection
+    name_from: [CollectionId]
+    attributes: {collection_id: CollectionId}
+  AWS::Rekognition::Project:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-rekognition-project.html
+    type: aws_rekognition_project
+    name_from: [ProjectName]
+    attributes: {name: ProjectName}
+  AWS::S3::MultiRegionAccessPoint:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3-multiregionaccesspoint.html
+    type: aws_s3control_multi_region_access_point
+    name_from: [Name]
+    attributes: {name: Name}
+  AWS::S3::StorageLens:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-s3-storagelens.html
+    type: aws_s3control_storage_lens_configuration
+    name_from: [StorageLensConfiguration.Id]
+    attributes: {config_id: StorageLensConfiguration.Id, storage_lens_configuration: {object: {account_level: {object: {activity_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.ActivityMetrics.IsEnabled, as: bool}}}, advanced_cost_optimization_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.AdvancedCostOptimizationMetrics.IsEnabled, as: bool}}}, advanced_data_protection_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.AdvancedDataProtectionMetrics.IsEnabled, as: bool}}}, advanced_performance_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.AdvancedPerformanceMetrics.IsEnabled, as: bool}}}, detailed_status_code_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.DetailedStatusCodesMetrics.IsEnabled, as: bool}}}, bucket_level: {object: {activity_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.BucketLevel.ActivityMetrics.IsEnabled, as: bool}}}, advanced_cost_optimization_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.BucketLevel.AdvancedCostOptimizationMetrics.IsEnabled, as: bool}}}, advanced_data_protection_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.BucketLevel.AdvancedDataProtectionMetrics.IsEnabled, as: bool}}}, advanced_performance_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.BucketLevel.AdvancedPerformanceMetrics.IsEnabled, as: bool}}}, detailed_status_code_metrics: {object: {enabled: {from: StorageLensConfiguration.AccountLevel.BucketLevel.DetailedStatusCodesMetrics.IsEnabled, as: bool}}}}}}}}}}
+  AWS::SageMaker::DataQualityJobDefinition:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-dataqualityjobdefinition.html
+    type: aws_sagemaker_data_quality_job_definition
+    name_from: [JobDefinitionName]
+    attributes: {name: JobDefinitionName, job_resources: {object: {cluster_config: {object: {instance_type: JobResources.ClusterConfig.InstanceType, instance_count: {from: JobResources.ClusterConfig.InstanceCount, as: number}, volume_size_in_gb: {from: JobResources.ClusterConfig.VolumeSizeInGB, as: number}}}}}}
+  AWS::SageMaker::MonitoringSchedule:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-monitoringschedule.html
+    type: aws_sagemaker_monitoring_schedule
+    name_from: [MonitoringScheduleName]
+    attributes: {name: MonitoringScheduleName, monitoring_schedule_config: {object: {monitoring_job_definition: {object: {monitoring_resources: {object: {cluster_config: {object: {instance_type: MonitoringScheduleConfig.MonitoringJobDefinition.MonitoringResources.ClusterConfig.InstanceType, instance_count: {from: MonitoringScheduleConfig.MonitoringJobDefinition.MonitoringResources.ClusterConfig.InstanceCount, as: number}, volume_size_in_gb: {from: MonitoringScheduleConfig.MonitoringJobDefinition.MonitoringResources.ClusterConfig.VolumeSizeInGB, as: number}}}}}}}}}}
+  AWS::SageMaker::FeatureGroup:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-sagemaker-featuregroup.html
+    type: aws_sagemaker_feature_group
+    name_from: [FeatureGroupName]
+    attributes: {feature_group_name: FeatureGroupName, online_store_config: {object: {enable_online_store: {from: OnlineStoreConfig.EnableOnlineStore, as: bool}, storage_type: OnlineStoreConfig.StorageType}}, throughput_config: {object: {throughput_mode: ThroughputConfig.ThroughputMode, provisioned_read_capacity_units: {from: ThroughputConfig.ProvisionedReadCapacityUnits, as: number}, provisioned_write_capacity_units: {from: ThroughputConfig.ProvisionedWriteCapacityUnits, as: number}}}}
+  AWS::ServiceDiscovery::Instance:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-servicediscovery-instance.html
+    type: aws_service_discovery_instance
+    name_from: [InstanceId]
+    attributes: {instance_id: InstanceId, service_id: ServiceId}
+  AWS::Timestream::InfluxDBCluster:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-influxdbcluster.html
+    type: aws_timestreaminfluxdb_db_cluster
+    name_from: [Name]
+    attributes: {name: Name, db_instance_type: DbInstanceType, db_storage_type: DbStorageType, allocated_storage: {from: AllocatedStorage, as: number}}
+  AWS::Timestream::ScheduledQuery:
+    docs: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/aws-resource-timestream-scheduledquery.html
+    type: aws_timestreamquery_scheduled_query
+    name_from: [ScheduledQueryName]
+    attributes: {name: ScheduledQueryName}
 
 free:
   - AWS::Amplify::Branch

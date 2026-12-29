@@ -1,0 +1,17 @@
+# An image costs what the snapshots of its volumes take.
+type: aws_ami_from_instance
+provider: aws
+references:
+  - https://aws.amazon.com/ebs/pricing/
+  - https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ami_from_instance
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonEC2
+      filters:
+        usagetype_name: "EBS:SnapshotUsage"

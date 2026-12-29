@@ -14,6 +14,15 @@ components:
       service: AWSNetworkFirewall
       filters:
         usagetype_name: Endpoint-Hour
+  - id: tls_inspection_hours
+    unit: hour
+    quantity: "month_hours * size(attrs.subnet_mapping)"
+    when: "has(attrs.tls_inspection) && attrs.tls_inspection"
+    filters_checked: 2026-12-29
+    price:
+      service: AWSNetworkFirewall
+      filters:
+        usagetype_name: Advanced-Inspection-Endpoint-Hour
   - id: data_processed
     unit: GB
     unit_bytes: 1073741824

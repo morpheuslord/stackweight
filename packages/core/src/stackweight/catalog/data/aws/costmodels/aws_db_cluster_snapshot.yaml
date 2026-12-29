@@ -1,5 +1,5 @@
 # aws_db_cluster_snapshot: snapshot storage beyond the free backup allowance of the region.
-# Manual snapshots are kept until deleted.
+# Manual snapshots are kept until deleted. MySQL and PostgreSQL have the same price.
 type: aws_db_cluster_snapshot
 provider: aws
 references:
@@ -15,3 +15,4 @@ components:
       service: AmazonRDS
       filters:
         usagetype_name: "Aurora:BackupUsage"
+        databaseEngine: Aurora MySQL

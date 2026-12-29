@@ -1,0 +1,23 @@
+type: aws_lambdamicrovms_microvm
+provider: aws
+references:
+  - https://aws.amazon.com/lambda/pricing/
+components:
+  - id: vcpu_time
+    unit: vCPU-second
+    quantity: "usage.vcpu_hours_per_month * 3600.0"
+    usage_keys: [vcpu_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: "${has(attrs.architecture) && attrs.architecture == 'x86_64' ? 'Lambda-MicroVM-vCPU-Second' : 'Lambda-MicroVM-vCPU-Second-ARM'}"
+  - id: memory_time
+    unit: GB-second
+    quantity: "usage.memory_gb_hours_per_month * 3600.0"
+    usage_keys: [memory_gb_hours_per_month]
+    filters_checked: 2026-12-29
+    price:
+      service: AWSLambda
+      filters:
+        usagetype_name: "${has(attrs.architecture) && attrs.architecture == 'x86_64' ? 'Lambda-MicroVM-Memory-GB-Second' : 'Lambda-MicroVM-Memory-GB-Second-ARM'}"

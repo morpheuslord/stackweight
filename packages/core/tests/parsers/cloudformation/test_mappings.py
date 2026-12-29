@@ -209,6 +209,18 @@ NO_CLOUDFORMATION_TYPE: Final = {
     *("aws_bedrock_custom_model", "aws_bedrock_evaluation_job"),
     *("aws_bedrock_model_invocation_job", "aws_bedrock_provisioned_model_throughput"),
     "aws_macie2_classification_job",
+    *("aws_ami_copy", "aws_ami_from_instance", "aws_ebs_snapshot_import", "aws_ebs_volume_copy"),
+    *("aws_dynamodb_table_export", "aws_rds_cluster_snapshot_copy", "aws_redshift_snapshot_copy"),
+    *("aws_sagemaker_hyper_parameter_tuning_job", "aws_sagemaker_labeling_job"),
+    *("aws_sagemaker_training_job", "aws_lambdamicrovms_microvm", "aws_s3tables_table_replication"),
+    *("aws_ec2_capacity_block_reservation", "aws_elasticache_reserved_cache_node"),
+    *("aws_rds_reserved_instance", "aws_workmail_user", "aws_quicksight_user"),
+    *("aws_cloudsearch_domain", "aws_cloudwatch_contributor_managed_insight_rule"),
+    *("aws_devicefarm_project", "aws_devicefarm_test_grid_project", "aws_swf_domain"),
+    *("aws_directory_service_region", "aws_directory_service_shared_directory"),
+    "aws_elastictranscoder_pipeline",
+    # Written inside AWS::DynamoDB::Table.
+    "aws_dynamodb_global_secondary_index",
     # Older forms that AWS has ended.
     *("aws_bedrockagentcore_registry", "aws_lex_bot"),
 }
@@ -237,6 +249,8 @@ NEVER_SET: Final = {
     ("aws_elasticsearch_domain", "ebs_options.throughput"): "only OpenSearch domains take gp3",
     ("aws_elasticache_cluster", "replication_group_id"): "members come with the group itself",
     ("aws_bedrockagentcore_agent_runtime", "x86"): "worked out from the processors it is given",
+    ("aws_ecs_express_gateway_service", "cpu_architecture"): "only Terraform has it",
+    ("aws_rekognition_project", "feature"): "a template can only make custom labels",
     ("aws_appstream_fleet", "operating_system"): "worked out from the name of the image",
     ("aws_appstream_image_builder", "operating_system"): "worked out from the name of the image",
 }

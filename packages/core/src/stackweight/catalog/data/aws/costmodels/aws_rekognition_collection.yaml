@@ -1,0 +1,15 @@
+# Searches are billed by the image.
+type: aws_rekognition_collection
+provider: aws
+references:
+  - https://aws.amazon.com/rekognition/pricing/
+components:
+  - id: stored_faces
+    unit: face-month
+    quantity: "usage.stored_faces"
+    usage_keys: [stored_faces]
+    filters_checked: 2026-12-29
+    price:
+      service: AmazonRekognition
+      filters:
+        usagetype_name: FaceVectorsStored
