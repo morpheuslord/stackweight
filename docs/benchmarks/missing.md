@@ -565,6 +565,9 @@ Stackweight reads code and never asks the cloud. Whatever only the running cloud
   with the job's log helps.
 - **Real invoices.** Prices were compared with pages, lists and [published bills](index.md#published-bills), never with a
   whole invoice of an account.
+- **Two assumptions about Azure.** A node of a Batch pool counts one system disk: 30 GB for Linux, 127 GB for Windows,
+  Premium SSD where the size takes one. A vCore of an SQL Database on DC hardware counts one licence. Neither was compared with
+  a page of Azure's. An own price replaces them where your bill says something else.
 
 ## The security map
 
