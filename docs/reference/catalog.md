@@ -738,7 +738,7 @@ and each price:
 | `sku` | Its id, unique on the page |
 | `section`, `row`, `column` | For a price in a table: the headings above it, the start of the row's first cell and the start of the column's header |
 | `each_row`, `skip_rows` | In place of `row`: one price for each row, with the first cell kept under this attribute, and rows to leave out |
-| `phrase` | For a price in a sentence: the sentence, with `{amount}` where the price stands |
+| `phrase` | For a price in a sentence: the sentence, with `{amount}` where the price stands. `…` stands for up to 250 characters without an amount: `Teams … {amount} per user` finds a plan's price by its name |
 | `expect` | Text the cell must hold. When the page changes, the price is left out with a warning in place of a wrong one |
 | `after` | In a cell with several amounts, take the first after this text |
 | `unit`, `per` | The unit, and how many units the amount is for (1000000 for a price per million) |

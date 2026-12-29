@@ -72,3 +72,8 @@ def test_a_file_that_holds_no_cases_is_named(price_file: Path, tmp_path: Path) -
     run = CliRunner().invoke(app, ["prices", "check", str(wrong), "--prices", str(price_file)])
     assert run.exit_code == 1
     assert "wrong.yaml is not a file of price checks" in run.output
+
+
+def test_the_azure_figures_can_be_read() -> None:
+    """They are compared with the whole price list every week, which is too large to keep here."""
+    assert len(read_cases(REALISM / "cases" / "azure_pages.yaml")) >= 10

@@ -1,0 +1,161 @@
+# Azure: single prices as its pricing pages print them for East US, read in a browser on the day given.
+# They are compared with Azure's whole price list every week (.github/workflows/price-pages.yml); no
+# extract of that list is kept for them. The page gives Defender for SQL and for Storage at a round $15
+# and $10, which is the list's hourly rate over 744 hours; an estimate's month has 730, so those cases
+# may differ by 2%.
+
+- id: defender-servers-plan-1
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Servers Plan 1: $4.906 a server a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: VirtualMachines, subplan: P1}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_machines: 10}
+  expect: {total: '49.06', within_percent: 0.3}
+
+- id: defender-servers-plan-2
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Servers Plan 2: $14.60 a server a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: VirtualMachines, subplan: P2}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_machines: 10}
+  expect: {total: '146.00', within_percent: 0.2}
+
+- id: defender-sql-servers
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for SQL on Azure-connected databases: $15 an instance a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: SqlServers}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_sql_servers: 10}
+  expect: {total: '150.00', within_percent: 2}
+
+- id: defender-sql-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for SQL Servers on machines in Azure: $15 an instance a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: SqlServerVirtualMachines}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_sql_machines: 10}
+  expect: {total: '150.00', within_percent: 2}
+
+- id: defender-cosmos
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Azure Cosmos DB: $0.8760 for 100 RUs a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: CosmosDbs}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {provisioned_ru_per_s: 10000}
+  expect: {total: '87.60', within_percent: 0.2}
+
+- id: defender-open-source-databases
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for MySQL and for PostgreSQL: $15 an instance a month each'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: OpenSourceRelationalDatabases}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_mysql_servers: 10, protected_postgresql_servers: 10}
+  expect: {total: '300.00', within_percent: 0.2}
+
+- id: defender-storage
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Storage: $10 an account a month, and $0.1492 for each million transactions beyond 73 million'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: StorageAccounts}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_storage_accounts: 10, transactions_over_limit_per_month: 100000000}
+  expect: {total: '114.92', within_percent: 2}
+
+- id: defender-malware-scanning
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Malware scanning: $0.15 a GB scanned, beside $10 for the account'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: StorageAccounts, extension: [{name: OnUploadMalwareScanning}]}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_storage_accounts: 1, malware_scanned_bytes_per_month: 107374182400}
+  expect: {total: '25.00', within_percent: 2}
+
+- id: defender-containers
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Containers: $6.8693 a vCore a month, and $0.29 for an image beyond the 20 of each vCore'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: Containers}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_kubernetes_vcpus: 10, image_scans_over_limit_per_month: 100}
+  expect: {total: '97.69', within_percent: 0.2}
+
+- id: defender-app-service
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for App Service: $14.60 an instance a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: AppServices}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_app_service_instances: 10}
+  expect: {total: '146.00', within_percent: 0.2}
+
+- id: defender-key-vault
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Key Vault: $0.25 a vault a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: KeyVaults}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {protected_key_vaults: 100}
+  expect: {total: '25.00', within_percent: 1}
+
+- id: defender-resource-manager
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender for Resource Manager: $5.04 a subscription a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: Arm}
+  expect: {total: '5.04', within_percent: 0.2}
+
+- id: defender-cspm
+  source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  read: '2026-12-29'
+  says: 'Defender CSPM: $5.11 a billable resource a month'
+  stack:
+    azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: CloudPosture}
+  usage:
+    azurerm_security_center_subscription_pricing.p: {posture_resources: 10}
+  expect: {total: '51.10', within_percent: 0.2}
+
+- id: entra-domain-services
+  source: https://azure.microsoft.com/en-us/pricing/details/microsoft-entra-ds/
+  read: '2026-12-29'
+  says: 'A managed domain: $109.50 Standard, $292 Enterprise and $1,168 Premium a month'
+  stack:
+    azurerm_active_directory_domain_service.standard: {sku: Standard}
+    azurerm_active_directory_domain_service.enterprise: {sku: Enterprise}
+    azurerm_active_directory_domain_service.premium: {sku: Premium}
+  expect: {total: '1569.50'}
+
+- id: sentinel-pay-as-you-go
+  source: https://www.microsoft.com/en-us/security/pricing/microsoft-sentinel/
+  read: '2026-12-29'
+  says: 'Pay-as-you-go analysis: $4.30 a GB'
+  stack:
+    azurerm_log_analytics_workspace.w: {sku: PerGB2018, retention_in_days: 30, has_sentinel: true}
+  usage:
+    azurerm_log_analytics_workspace.w: {log_bytes_ingested_per_month: 107374182400}
+  expect: {total: '430.00'}
+
+- id: sentinel-commitment-tier
+  source: https://www.microsoft.com/en-us/security/pricing/microsoft-sentinel/
+  read: '2026-12-29'
+  says: 'The 100 GB commitment tier: $296 a day'
+  stack:
+    azurerm_log_analytics_workspace.w: {sku: CapacityReservation, reservation_capacity_in_gb_per_day: 100, retention_in_days: 30, has_sentinel: true}
+  expect: {total: '9003.33'}

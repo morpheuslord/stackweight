@@ -4889,32 +4889,6 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 
 | Where | Component | Service | Filters |
 |---|---|---|---|
-| `azurerm_active_directory_domain_service` | `domain_hours` | Azure Active Directory Domain Services | `meterName: ${attrs.sku} User Forest`; `skuName: ${attrs.sku}` |
-| `azurerm_active_directory_domain_service_replica_set` | `domain_hours` | Azure Active Directory Domain Services | `meterName: ${attrs.domain_sku} User Forest`; `skuName: ${attrs.domain_sku}` |
-| `azurerm_application_insights` | `sentinel_ingestion` | Sentinel | `meterName: Pay-as-you-go Analysis`; `productName: Sentinel`; `skuName: Pay-as-you-go` |
-| `azurerm_log_analytics_workspace` | `sentinel_ingestion` | Sentinel | `meterName: Pay-as-you-go Analysis`; `productName: Sentinel`; `skuName: Pay-as-you-go` |
-| `azurerm_log_analytics_workspace` | `sentinel_commitment_tier` | Sentinel | `meterName: ${string(int(has(attrs.reservation_capacity_in_gb_per_day) ? attrs.reservation_capacity_in_gb_per_day : 100.0))} GB Commitment Tier Capacity Reservation`; `productName: Sentinel` |
-| `azurerm_mssql_managed_instance_security_alert_policy` | `defender` | Microsoft Defender for Cloud | `meterName: Standard Instance`; `productName: Microsoft Defender for SQL`; `skuName: Standard` |
-| `azurerm_mssql_server_security_alert_policy` | `defender` | Microsoft Defender for Cloud | `meterName: Standard Instance`; `productName: Microsoft Defender for SQL`; `skuName: Standard` |
-| `azurerm_security_center_storage_defender` | `storage_account` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender for Storage`; `skuName: Standard` |
-| `azurerm_security_center_storage_defender` | `storage_transactions` | Microsoft Defender for Cloud | `meterName: Standard Transactions`; `productName: Microsoft Defender for Storage`; `skuName: Standard` |
-| `azurerm_security_center_storage_defender` | `malware_scanning` | Microsoft Defender for Cloud | `meterName: Malware Scanning Data Ingested`; `productName: Microsoft Defender for Storage`; `skuName: Malware Scanning` |
-| `azurerm_security_center_subscription_pricing` | `servers` | Microsoft Defender for Cloud | `meterName: ${has(attrs.subplan) && attrs.subplan == 'P1' ? 'Standard P1' : 'Standard P2'} Node`; `productName: Microsoft Defender for Servers`; `skuName: ${has(attrs.subplan) && attrs.subplan == 'P1' ? 'Standard P1' : 'Standard P2'}` |
-| `azurerm_security_center_subscription_pricing` | `sql_servers` | Microsoft Defender for Cloud | `meterName: Standard Instance`; `productName: Microsoft Defender for SQL`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `sql_machines` | Microsoft Defender for Cloud | `meterName: Standard Instance`; `productName: Microsoft Defender for SQL`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `mysql_servers` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender for MySQL`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `postgresql_servers` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender for PostgreSQL`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `cosmos_request_units` | Microsoft Defender for Cloud | `meterName: Standard 100 RU/s`; `productName: Microsoft Defender for Azure Cosmos DB`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `storage_accounts` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender for Storage`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `storage_transactions` | Microsoft Defender for Cloud | `meterName: Standard Transactions`; `productName: Microsoft Defender for Storage`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `malware_scanning` | Microsoft Defender for Cloud | `meterName: Malware Scanning Data Ingested`; `productName: Microsoft Defender for Storage`; `skuName: Malware Scanning` |
-| `azurerm_security_center_subscription_pricing` | `container_vcpus` | Microsoft Defender for Cloud | `meterName: Standard vCore vCore Pack`; `productName: Microsoft Defender for Containers`; `skuName: Standard vCore` |
-| `azurerm_security_center_subscription_pricing` | `image_scans` | Microsoft Defender for Cloud | `meterName: Standard Images`; `productName: Microsoft Defender for Containers`; `skuName: Standard Images` |
-| `azurerm_security_center_subscription_pricing` | `app_service_instances` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender for App Service`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `key_vaults` | Microsoft Defender for Cloud | `meterName: Per node Std Node`; `productName: Microsoft Defender for Key Vault`; `skuName: Per node Std` |
-| `azurerm_security_center_subscription_pricing` | `subscription` | Microsoft Defender for Cloud | `meterName: Per node Std Node`; `productName: Microsoft Defender for Resource Manager`; `skuName: Per node Std` |
-| `azurerm_security_center_subscription_pricing` | `posture` | Microsoft Defender for Cloud | `meterName: Standard Node`; `productName: Microsoft Defender CSPM`; `skuName: Standard` |
-| `azurerm_security_center_subscription_pricing` | `dns_queries` | Microsoft Defender for Cloud | `meterName: Standard Queries`; `productName: Microsoft Defender for DNS`; `skuName: Standard` |
 | `cloudflare_argo` | `smart_routing` | Zone plans | `price: argo` |
 | `cloudflare_argo` | `smart_routing_traffic` | Zone plans | `price: not_published` |
 | `cloudflare_argo_smart_routing` | `smart_routing` | Zone plans | `price: argo` |
