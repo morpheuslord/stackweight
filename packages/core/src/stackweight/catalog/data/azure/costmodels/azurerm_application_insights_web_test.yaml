@@ -1,0 +1,15 @@
+# azurerm_application_insights_web_test: ping tests are free. A multi-step test has a monthly price for
+# each test, whatever its places and frequency; Microsoft no longer recommends them.
+type: azurerm_application_insights_web_test
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://learn.microsoft.com/en-us/azure/azure-monitor/cost-meters
+components: []
+gaps:
+  - id: multistep
+    when: "attrs.kind == 'multistep' && !(has(attrs.enabled) && !attrs.enabled)"
+    reason: >-
+      a multi-step web test has a fixed monthly price that is on the Azure Monitor page; add it as
+      an outside service, or use an azurerm_application_insights_standard_web_test, which is
+      priced by the run

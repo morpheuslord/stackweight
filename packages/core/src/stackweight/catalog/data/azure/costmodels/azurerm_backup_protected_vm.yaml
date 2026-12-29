@@ -11,8 +11,9 @@ components:
     unit: instance-month
     quantity: "usage.protected_instances"
     usage_keys: [protected_instances]
+    filters_checked: 2026-12-29
     price:
       service: Backup
       filters:
         productName: Backup
-        meterName: Azure VM Protected Instances
+        meterName: Azure VM Protected Instance

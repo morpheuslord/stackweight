@@ -939,7 +939,7 @@ aws_instance.api      bandwidth     0.2%   0.6%         469x
 ...
 ```
 
-`stackweight evaluate` with the same file says that it costs 563.53 USD a month instead of 315.53.
+`stackweight evaluate` with the same file says that it costs 579.84 USD a month instead of 323.68.
 
 A scenario can have these fields. All are optional:
 

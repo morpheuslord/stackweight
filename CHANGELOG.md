@@ -41,9 +41,15 @@ came before it are summed up in its entry.
 
 - The Coverage page lists each thing once and only what a price or a limit depends on: usage figures first, by what they add to
   the bill, then values the code leaves open, then what has no price. Names, tags, policies and secrets are not asked for.
+- Nearly every Azure type of Terraform has a price, is free, or says what to add: Defender for Cloud plans counted from the stack,
+  Microsoft Sentinel, ExpressRoute by billing zone, backups, DocumentDB, Service Fabric, OpenShift machines, DevTest labs and
+  more.
 
 ### Fixed
 
+- Azure prices that were not found or were taken from the wrong row: API Management v2, protected machines and vault storage
+  of Backup, HDInsight nodes, most series of MySQL flexible servers, Traffic Manager, ExpressRoute gateways, and Linux
+  machines of sizes that Cloud Services sells too. The free amounts of Container Apps are taken off.
 - A resource with a price for some of its charges, such as the hours of an interface endpoint, was counted as not priced. It
   is counted as priced, and as one of those priced only in part, which take their share off the coverage.
 - A load balancer under a load had no price for its capacity units until someone gave its open connections.

@@ -10,6 +10,7 @@ components:
     quantity: "usage.emails_per_month"
     usage_keys: [emails_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Monitor
       filters:

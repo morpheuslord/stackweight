@@ -1,0 +1,16 @@
+# azurerm_mssql_job_agent: the agent by its size and the hour. The database it keeps its jobs in is a
+# resource of its own.
+type: azurerm_mssql_job_agent
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-sql-database/single/
+components:
+  - id: agent_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: SQL Database
+      filters:
+        productName: SQL Database - Elastic Jobs Agent
+        skuName: "${has(attrs.sku) ? attrs.sku : 'JA100'}"

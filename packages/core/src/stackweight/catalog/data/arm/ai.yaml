@@ -66,6 +66,16 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.botservice/botservices
     type: azurerm_bot_service_azure_bot
     attributes: {sku: sku.name, endpoint: properties.endpoint}
+  Microsoft.MachineLearningServices/registries:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.machinelearningservices/registries
+    type: azurerm_machine_learning_registry
+  Microsoft.VideoIndexer/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.videoindexer/accounts
+    type: azurerm_video_indexer_account
+  Microsoft.GraphServices/accounts:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.graphservices/accounts
+    type: azurerm_graph_services_account
+    attributes: {application_id: properties.appId}
 free:
   - Microsoft.CognitiveServices/accounts/raiPolicies
   - Microsoft.CognitiveServices/accounts/connections

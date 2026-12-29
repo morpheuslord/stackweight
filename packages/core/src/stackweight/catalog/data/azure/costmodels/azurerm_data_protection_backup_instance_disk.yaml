@@ -1,0 +1,20 @@
+# azurerm_data_protection_backup_instance_disk: incremental snapshots in your resource group, billed
+# for the changed data they hold at the rate of standard storage. There is no fee for the instance and
+# nothing goes to the vault.
+type: azurerm_data_protection_backup_instance_disk
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+  - https://learn.microsoft.com/en-us/azure/backup/disk-backup-overview
+components:
+  - id: snapshots
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.snapshot_stored_bytes / unit_bytes"
+    usage_keys: [snapshot_stored_bytes]
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: Standard HDD Managed Disks
+        meterName: LRS Snapshots

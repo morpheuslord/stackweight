@@ -1,0 +1,162 @@
+# Tables that several cost models of this provider read.
+references:
+  - https://learn.microsoft.com/en-us/azure/expressroute/expressroute-locations-providers
+  - https://learn.microsoft.com/en-us/azure/expressroute/metro
+tables:
+  # The billing zone of each ExpressRoute peering location, read on 2026-12-28.
+  expressroute_zones:
+    Abu Dhabi: Zone 3
+    Amsterdam: Zone 1
+    Amsterdam Metro: Zone 1
+    Amsterdam2: Zone 1
+    Atlanta: Zone 1
+    Atlanta Metro: Zone 1
+    Atlanta2: Zone 1
+    Auckland: Zone 2
+    Auckland Metro: Zone 2
+    Auckland2: Zone 2
+    Bangkok: Zone 2
+    Berlin: Zone 1
+    Brussels: Zone 1
+    Brussels Metro: Zone 1
+    Brussels2: Zone 1
+    Busan: Zone 2
+    Campinas: Zone 3
+    Canberra: Zone 1
+    Canberra Metro: Zone 1
+    Canberra2: Zone 1
+    Cape Town: Zone 3
+    Chennai: Zone 2
+    Chennai2: Zone 2
+    Chicago: Zone 1
+    Chicago Metro: Zone 1
+    Chicago2: Zone 1
+    Copenhagen: Zone 1
+    Copenhagen Metro: Zone 1
+    Copenhagen2: Zone 1
+    Dallas: Zone 1
+    Dallas Metro: Zone 1
+    Dallas2: Zone 1
+    Dammam: Zone 3
+    Dammam Metro: Zone 3
+    Dammam2: Zone 3
+    Denver: Zone 1
+    Doha: Zone 3
+    Doha Metro: Zone 3
+    Doha2: Zone 3
+    Dubai: Zone 3
+    Dubai2: Zone 3
+    Dublin: Zone 1
+    Dublin Metro: Zone 1
+    Dublin2: Zone 1
+    Frankfurt: Zone 1
+    Frankfurt Metro: Zone 1
+    Frankfurt2: Zone 1
+    Geneva: Zone 1
+    Hong Kong Metro: Zone 2
+    Hong Kong SAR: Zone 2
+    Hong Kong SAR2: Zone 2
+    Hyderabad: Zone 3
+    Hyderabad Metro: Zone 3
+    Hyderabad2: Zone 3
+    Jakarta: Zone 2
+    Jakarta Metro: Zone 2
+    Jakarta2: Zone 2
+    Johannesburg: Zone 3
+    Johannesburg Metro: Zone 3
+    Johannesburg2: Zone 3
+    Kuala Lumpur: Zone 2
+    Kuala Lumpur Metro: Zone 2
+    Kuala Lumpur2: Zone 2
+    Lagos: Zone 3
+    Las Vegas: Zone 1
+    London: Zone 1
+    London Metro: Zone 1
+    London2: Zone 1
+    Los Angeles: Zone 1
+    Los Angeles Metro: Zone 1
+    Los Angeles2: Zone 1
+    Luxembourg: Zone 1
+    Madrid: Zone 1
+    Madrid Metro: Zone 1
+    Madrid2: Zone 1
+    Marseille: Zone 1
+    Melbourne: Zone 2
+    Melbourne Metro: Zone 2
+    Melbourne2: Zone 2
+    Miami: Zone 1
+    Milan: Zone 1
+    Milan Metro: Zone 1
+    Milan2: Zone 1
+    Minneapolis: Zone 1
+    Montreal: Zone 1
+    Mumbai: Zone 2
+    Mumbai Metro: Zone 2
+    Mumbai2: Zone 2
+    Munich: Zone 1
+    New York: Zone 1
+    New York Metro: Zone 1
+    Newport(Wales): Zone 1
+    Omaha: Zone 1
+    Osaka: Zone 2
+    Oslo: Zone 1
+    Oslo Metro: Zone 2
+    Paris: Zone 1
+    Paris Metro: Zone 1
+    Paris2: Zone 1
+    Perth: Zone 2
+    Phoenix: Zone 1
+    Phoenix Metro: Zone 1
+    Phoenix2: Zone 1
+    Portland: Zone 1
+    Pune: Zone 2
+    Quebec City: Zone 1
+    Queretaro: Zone 4
+    Quincy: Zone 1
+    Rio de Janeiro: Zone 3
+    San Antonio: Zone 1
+    Santiago: Zone 3
+    Santiago2: Zone 3
+    Sao Paulo: Zone 3
+    Sao Paulo Metro: Zone 3
+    Sao Paulo2: Zone 3
+    Seattle: Zone 1
+    Seoul: Zone 2
+    Seoul Metro: Zone 2
+    Seoul2: Zone 2
+    Silicon Valley: Zone 1
+    Silicon Valley Metro: Zone 1
+    Silicon Valley2: Zone 1
+    Singapore: Zone 2
+    Singapore Metro: Zone 2
+    Singapore2: Zone 2
+    Stavanger: Zone 1
+    Stockholm: Zone 1
+    Stockholm Metro: Zone 1
+    Stockholm2: Zone 1
+    Sydney: Zone 2
+    Sydney Metro: Zone 2
+    Sydney2: Zone 2
+    Taipei: Zone 2
+    Taipei Metro: Zone 2
+    Taipei2: Zone 2
+    Tel Aviv: Zone 2
+    Tel Aviv2: Zone 2
+    Tokyo: Zone 2
+    Tokyo Metro: Zone 2
+    Tokyo2: Zone 2
+    Tokyo3: Zone 2
+    Toronto: Zone 1
+    Toronto Metro: Zone 1
+    Toronto2: Zone 1
+    Vancouver: Zone 1
+    Vienna: Zone 1
+    Vienna Metro: Zone 1
+    Vienna2: Zone 1
+    Warsaw: Zone 1
+    Washington DC: Zone 1
+    Washington DC Metro: Zone 1
+    Washington DC2: Zone 1
+    Zurich: Zone 1
+    Zurich Metro: Zone 1
+    Zurich2: Zone 1

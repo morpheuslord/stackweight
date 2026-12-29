@@ -1,0 +1,12 @@
+# azurerm_stack_hci_cluster: each physical core of the machines by the month.
+type: azurerm_stack_hci_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-stack/hci/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      Azure Local bills every physical core of its machines by the month after 60 days; add your
+      cores with the rate of its page as an outside service

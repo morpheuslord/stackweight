@@ -47,14 +47,14 @@ STACKS = FIXTURES / "stacks"
 CATALOG_DATA = Path(__file__).parents[3] / "src" / "stackweight" / "catalog" / "data"
 
 BASELINES = {
-    "azure_aks_platform": Decimal("2247.26"),
+    "azure_aks_platform": Decimal("2247.75"),
     "azure_events": Decimal("53.66"),
     "azure_hub_spoke": Decimal("2056.01"),
-    "azure_scale_set": Decimal("1208.92"),  # with 3 data disks of 256 GB at 36.75
-    "azure_web": Decimal("264.83"),
+    "azure_scale_set": Decimal("1209.37"),  # with 3 data disks of 256 GB at 36.75
+    "azure_web": Decimal("265.25"),
     "azure_web_sql": Decimal("2670.55"),
 }
-"""What every version of a stack costs a month with the fixture prices and no usage."""
+"""What every version of a stack costs a month with the fixture prices and no figures given."""
 
 VERSIONS = sorted(
     f"{kind}/{name}"
@@ -78,8 +78,11 @@ LINK_TYPES = re.compile(r"_association$|_attachment$|^azurerm_role_assignment$")
 IMPLIED = {"azurerm_resource_group"}
 """A template deployed into a group does not declare the group."""
 
-ONLY_WRITTEN_IN_ARM = {("azurerm_private_dns_zone", "location")}
-"""Attributes that a template has to write and Terraform has no argument for."""
+ONLY_WRITTEN_IN_ARM = {
+    ("azurerm_private_dns_zone", "location"),
+    ("azurerm_monitor_autoscale_setting", "enabled"),
+}
+"""Attributes that a template has to write and Terraform has no argument for or leaves out."""
 
 NOT_READ_FROM_TERRAFORM = {"azurerm_kubernetes_cluster", "azurerm_kubernetes_cluster_node_pool"}
 """Types whose subnet only the templates give the graph."""
@@ -299,11 +302,11 @@ def test_same_estimate(
 
 @pytest.mark.parametrize("name", sorted(BASELINES))
 def test_baseline_totals(name: str, tmp_path: Path) -> None:
-    """The figure every version must reach, and only usage may be missing from it."""
+    """The figure every version must reach. The fixture has no prices for some usage."""
     estimate = _estimate(version(f"terraform/{name}"), azure_snapshot(tmp_path), {})
     assert estimate.totals.total_usd.quantize(Decimal("0.01")) == BASELINES[name]
-    missing = {li.reason for li in estimate.line_items if not li.priced}
-    assert all("usage figure" in (r or "") or "known after apply" in (r or "") for r in missing)
+    missing = [li for li in estimate.line_items if not li.priced]
+    assert all(li.category != "fixed" or "known after apply" in (li.reason or "") for li in missing)
 
 
 def test_usage_prices_every_component(tmp_path: Path) -> None:

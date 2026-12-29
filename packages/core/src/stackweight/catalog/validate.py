@@ -44,7 +44,10 @@ LINK_ROOTS: Final = frozenset({"attrs"})
 USAGE_ASSUMPTION_ROOTS: Final = frozenset({"attrs", "region", "usage", "month_hours", "stack"})
 """Names a rule that works out a usage figure may read."""
 STACK_FACTS: Final = frozenset(
-    {"resources", "types", "vcpus", "requests_per_month", "bytes_out_per_month"}
+    {
+        *("resources", "types", "vcpus", "machines", "node_vcpus"),
+        *("requests_per_month", "bytes_out_per_month"),
+    }
 )
 """What such a rule may read of ``stack``."""
 LINKED_KEYS: Final = frozenset(
@@ -205,6 +208,7 @@ def _component(
             yield CatalogIssue(path, f"{where}: filter {key}: {problem}")
             continue
         sources.extend((f"filter {key}", s) for s in template_sources(value))
+    sources.extend(("price region", s) for s in template_sources(component.price.region or ""))
     for label, source in sources:
         yield from _cel(path, f"{where} {label}", source, roots)
         yield from _usage_refs(path, f"{where} {label}", source, component)
@@ -223,7 +227,7 @@ def _table_refs(
 ) -> Iterator[CatalogIssue]:
     """Every table a component names must be in ``tables``."""
     sources = [component.quantity, *component.conditions.values()]
-    for value in component.price.filters.values():
+    for value in (*component.price.filters.values(), component.price.region or ""):
         sources.extend(template_sources(value))
     for source in sources:
         try:

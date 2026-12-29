@@ -1,0 +1,20 @@
+# azurerm_data_protection_backup_instance_kubernetes_cluster: a fee for each namespace that is backed up.
+# Without a list of included namespaces give their number. Snapshots of volumes and backup data in
+# your storage account are billed where they are stored; what the vault stores, on the vault.
+type: azurerm_data_protection_backup_instance_kubernetes_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/backup/
+  - https://learn.microsoft.com/en-us/azure/backup/azure-kubernetes-service-backup-overview
+components:
+  - id: namespaces
+    unit: namespace-month
+    quantity: "has(attrs.backup_datasource_parameters) && has(attrs.backup_datasource_parameters[0].included_namespaces) ? double(size(attrs.backup_datasource_parameters[0].included_namespaces)) : usage.protected_namespaces"
+    optional_usage_keys: [protected_namespaces]
+    filters_checked: 2026-12-28
+    price:
+      service: Backup
+      filters:
+        productName: Backup
+        skuName: AKS
+        meterName: AKS Namespace

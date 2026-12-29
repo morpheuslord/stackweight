@@ -9,6 +9,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2026-12-29
     price:
       service: Storage
       filters:

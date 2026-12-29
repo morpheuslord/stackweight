@@ -16,6 +16,7 @@ from stackweight.estimate.adjustments import PricingAdjustments
 from stackweight.estimate.derived import LOG_COMPRESSION_RATIO, UsageContext
 from stackweight.estimate.engine import EstimateEngine
 from stackweight.estimate.model import Estimate, ResourceState, UsageFigure
+from stackweight.estimate.usage_keys import unknown_keys
 from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.registry import parse_stack
@@ -142,3 +143,14 @@ def test_protection_plans_are_counted_at_the_detector() -> None:
     keys = {key for address, key in figures if address == detector}
     assert {"data_events_per_month", "malware_scanned_bytes_per_month"} <= keys
     assert "audit_events_per_month" not in keys  # EKS protection is not switched on
+
+
+def test_what_a_resource_writes_elsewhere_can_be_given() -> None:
+    trail = f"{CFN}.aws_cloudtrail.Trail"
+    usage = {trail: {"delivered_log_bytes_per_month": 8e9}}
+    graph = build_graph(_stack(), Catalog.load_builtin())
+    assert not list(
+        unknown_keys(trail, usage[trail], graph.resources[trail], Catalog.load_builtin())
+    )
+    held = _figures(_estimate(usage))["aws_s3_bucket.logs", "stored_bytes"].value
+    assert held > 8e9 / 2

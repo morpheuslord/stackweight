@@ -63,6 +63,7 @@ def filters_match(attributes: Mapping[str, str], filters: Mapping[str, str]) -> 
     key ending in ``_isuffix`` matches the end ignoring letter case (``-kafka.m5.large``
     matches ``APS3-Kafka.m5.large``), and a key ending in ``_not_contains`` matches when that
     attribute does not hold the text, so a catalog can leave out variants such as spot prices.
+    A ``|`` between texts leaves out each of them (``Windows|Cloud``).
     A key ending in ``_name`` matches an AWS usage type by its whole name whatever region code
     stands before it: ``Endpoint-Hour`` matches ``EU-Endpoint-Hour``, not
     ``EU-Secondary-Endpoint-Hour``.
@@ -120,7 +121,7 @@ def _operator_match(attributes: Mapping[str, str], key: str, wanted: str) -> boo
             if op == "_prefix":
                 return actual.startswith(wanted)
             if op == "_not_contains":
-                return wanted not in actual
+                return not any(part in actual for part in wanted.split("|"))
             if op == "_name":
                 return _usage_name(actual, wanted)
             return wanted in actual

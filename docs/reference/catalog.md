@@ -252,7 +252,7 @@ A catalog file never holds a price. `price` is a selector into a price snapshot:
 | `unit` | The provider's unit the price must be in; any when unset |
 | `term` | `on_demand` (default), `reserved` or `savings_plan` |
 | `tie_break` | Attribute names used in order when several prices match; the lowest value wins |
-| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure) |
+| `region` | Where the provider files the price when it belongs to no region: `global`, `aws-other` (AWS prices outside its regions, such as hosted zones), `Global` or `Zone 1` (Azure). It may hold a template, as a filter does: `"${tables.zones[attrs.peering_location]}"` |
 
 Without `region`, the region comes from the resource. A price from another region is never used.
 
@@ -269,7 +269,7 @@ rest of the key:
 | `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
 | `_name` | is the value once the region code is taken off: `Endpoint-Hour` matches `EU-Endpoint-Hour`, not `EU-Secondary-Endpoint-Hour`. The safest choice for an AWS usage type |
 | `_contains` | holds the value |
-| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices |
+| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices; `Windows\|Cloud` leaves out both |
 
 A `*` at the start or the end of a value stands for any text there: `*-NatGateway-Hours`. Anywhere
 else it is an error.
@@ -374,6 +374,8 @@ so far) and `stack`:
 | `stack.resources` | Resources in the code of the same provider, instances counted |
 | `stack.types['aws_s3_bucket']` | How many of them have that type, 0 when none |
 | `stack.vcpus` | vCPUs of its virtual machines and node groups; two for a size with no published figure |
+| `stack.machines` | Its virtual machines, instances of scale sets and groups counted; nodes of Kubernetes clusters are not |
+| `stack.node_vcpus` | vCPUs of the nodes of its Kubernetes clusters |
 | `stack.requests_per_month` | Requests the load brings; not there without a load, so test it with `has()` |
 | `stack.bytes_out_per_month` | Bytes the load sends out of the stack; not there without a load |
 

@@ -1,0 +1,18 @@
+# azurerm_mssql_server_security_alert_policy: Defender for SQL switched on for a SQL server alone. The plan
+# of the subscription leaves out the ones that have it.
+type: azurerm_mssql_server_security_alert_policy
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+  - https://learn.microsoft.com/en-us/azure/azure-sql/database/azure-defender-for-sql
+components:
+  - id: defender
+    unit: server-hour
+    quantity: "month_hours"
+    when: "attrs.state == 'Enabled'"
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for SQL
+        skuName: Standard
+        meterName: Standard Instance

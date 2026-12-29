@@ -10,6 +10,7 @@ components:
     unit: vCPU-second
     quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * attrs.template[0].container[0].cpu"
     optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
       filters:
@@ -19,6 +20,7 @@ components:
     unit: GiB-second
     quantity: "3600.0 * (has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours * (has(attrs.template[0].min_replicas) ? attrs.template[0].min_replicas : 0.0)) * double(attrs.template[0].container[0].memory.replace('Gi', ''))"
     optional_usage_keys: [running_hours_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
       filters:
@@ -28,6 +30,7 @@ components:
     unit: million requests
     quantity: "usage.requests_per_month / 1000000.0"
     usage_keys: [requests_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Azure Container Apps
       filters:

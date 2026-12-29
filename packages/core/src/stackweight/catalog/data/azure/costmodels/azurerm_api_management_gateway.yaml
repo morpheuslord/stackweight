@@ -1,0 +1,18 @@
+# azurerm_api_management_gateway: a self-hosted gateway, by the hour for each deployment. It is free on
+# the Developer tier. Without a number of deployments one is counted.
+type: azurerm_api_management_gateway
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/api-management/
+components:
+  - id: gateway_hours
+    unit: hour
+    quantity: "month_hours * (has(usage.gateway_deployments) ? usage.gateway_deployments : 1.0)"
+    optional_usage_keys: [gateway_deployments]
+    when: "!(has(attrs.service_sku) && attrs.service_sku.startsWith('Developer'))"
+    filters_checked: 2026-12-28
+    price:
+      service: API Management
+      filters:
+        productName: API Management
+        meterName: Gateway Unit

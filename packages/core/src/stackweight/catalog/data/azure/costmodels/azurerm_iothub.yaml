@@ -10,6 +10,7 @@ components:
     unit: unit-month
     quantity: "attrs.sku[0].capacity"
     when: "attrs.sku[0].name != 'F1'"
+    filters_checked: 2026-12-29
     price:
       service: IoT Hub
       filters:

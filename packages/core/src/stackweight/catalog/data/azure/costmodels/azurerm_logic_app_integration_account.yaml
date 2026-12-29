@@ -1,0 +1,16 @@
+# azurerm_logic_app_integration_account: a monthly price by its tier. The Free tier costs nothing.
+type: azurerm_logic_app_integration_account
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/logic-apps/
+components:
+  - id: account
+    unit: month
+    quantity: "1"
+    when: "attrs.sku_name != 'Free' && !has(attrs.integration_service_environment_id)"
+    filters_checked: 2026-12-28
+    price:
+      service: Logic Apps
+      filters:
+        productName: Logic Apps Integration Account
+        meterName: "${attrs.sku_name} Unit"

@@ -76,6 +76,10 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.aad/domainservices
     type: azurerm_active_directory_domain_service
     attributes: {sku: properties.sku, domain_name: properties.domainName}
+  Microsoft.Automation/automationAccounts/watchers:
+    docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.automation/automationaccounts/watchers
+    type: azurerm_automation_watcher
+    attributes: {automation_account_id: _.parent, execution_frequency_in_seconds: properties.executionFrequencyInSeconds}
 free:
   - Microsoft.Logic/workflows/triggers
   - Microsoft.Logic/integrationAccounts/partners

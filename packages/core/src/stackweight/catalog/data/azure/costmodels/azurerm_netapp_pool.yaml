@@ -8,6 +8,7 @@ components:
   - id: capacity
     unit: GiB-hour
     quantity: "month_hours * attrs.size_in_tb * 1024.0"
+    filters_checked: 2026-12-29
     price:
       service: Azure NetApp Files
       filters:

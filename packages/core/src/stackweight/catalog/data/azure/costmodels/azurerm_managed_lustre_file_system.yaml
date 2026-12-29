@@ -1,0 +1,17 @@
+# azurerm_managed_lustre_file_system: provisioned capacity by the hour, at a rate that rises with
+# the throughput of the SKU.
+type: azurerm_managed_lustre_file_system
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/managed-lustre/
+components:
+  - id: capacity
+    unit: GiB-hour
+    quantity: "attrs.storage_capacity_in_tb * 1024.0 * month_hours"
+    filters_checked: 2026-12-28
+    price:
+      service: Storage
+      filters:
+        productName: Azure Managed Lustre
+        skuName: "${attrs.sku_name}"
+        meterName: Provisioned Capacity

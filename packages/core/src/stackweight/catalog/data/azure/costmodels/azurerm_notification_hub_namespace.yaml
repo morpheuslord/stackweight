@@ -10,6 +10,7 @@ components:
     unit: month
     quantity: "1"
     when: "attrs.sku_name != 'Free'"
+    filters_checked: 2026-12-29
     price:
       service: Notification Hubs
       filters:

@@ -1,0 +1,12 @@
+# azurerm_communication_service: each message, minute and phone number. Email is billed here too.
+type: azurerm_communication_service
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/communication-services/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      the service bills what it sends and has no price of its own; add your messages, minutes and
+      e-mails with the rates of the Communication Services pages as an outside service

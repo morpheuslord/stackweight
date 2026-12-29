@@ -1,0 +1,16 @@
+# azurerm_network_connection_monitor: one test for each pair of source and destination and each
+# configuration of a test group. The first ten tests a month are free.
+type: azurerm_network_connection_monitor
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/network-watcher/
+components:
+  - id: tests
+    unit: test-month
+    quantity: "attrs.test_group.map(g, has(g.enabled) && !g.enabled ? 0.0 : double(size(g.source_endpoints)) * double(size(g.destination_endpoints)) * double(size(g.test_configuration_names))).total()"
+    filters_checked: 2026-12-28
+    price:
+      service: Network Watcher
+      filters:
+        productName: Network Watcher
+        meterName: Standard Connection Monitor Test

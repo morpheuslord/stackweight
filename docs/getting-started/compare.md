@@ -55,7 +55,7 @@ follows  infra:aws_instance.api[0]            $702    $493
 follows  infra:aws_instance.api[1]            $702    $493
 changed  photos:aws_lambda_function.resize  $2,224  $2,360
 
-With a part that has no price: photos, shop-primary, api-1, api-2, api-3, resize
+With a part that has no price: shop-primary, api-1, api-2, api-3, resize
 ```
 
 ## How to read it
@@ -138,9 +138,8 @@ The largest rise is api-3 (+$493). The system now holds up to 595,862 users, up 
 </details>
 
 <details>
-<summary>6 resources have a part with no known price</summary>
+<summary>5 resources have a part with no known price</summary>
 
-- photos
 - shop-primary
 - api-1
 - api-2
@@ -205,7 +204,7 @@ $ uv run stackweight compare $SHOP after --prices aws.jsonl.gz --prices azure.js
     --load $SHOP/load.yaml --copy staging --format markdown --out change.md --quiet \
     --fail-if "cost>+3%" --fail-if "users<1000"
 wrote change.md: $211 a month more ($4,633 to $4,844, 5%)
-note: the cost leaves out what has no price: photos, shop-primary, api-1, api-2, api-3 ...
+note: the cost leaves out what has no price: shop-primary, api-1, api-2, api-3, resize
 limit passed: cost>+3%: $4,633 to $4,844, +4.6%
 ```
 
@@ -229,7 +228,7 @@ the pull request with the newest scan. `--ci` never asks anything and prints JSO
 
 ```console
 $ stackweight scan --ci --markdown change.md --fail-if "cost>+1%" > scan.json
-note: the cost leaves out what has no price: photos, api-1, api-2, api-3, resize ...
+note: the cost leaves out what has no price: api-1, api-2, api-3, resize, shop-primary
 limit passed: cost>+1%: $4,633 to $4,709, +1.6%
 $ echo $?
 5

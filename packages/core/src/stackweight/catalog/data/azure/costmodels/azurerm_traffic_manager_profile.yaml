@@ -10,9 +10,10 @@ components:
     unit: million queries
     quantity: "usage.queries_per_month / 1000000.0"
     usage_keys: [queries_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Traffic Manager
-      region: Zone 1
+      region: Global
       filters:
         skuName: Azure Endpoint
         meterName: DNS Queries

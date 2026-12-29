@@ -1,0 +1,12 @@
+# azurerm_cdn_frontdoor_edge_action: in preview.
+type: azurerm_cdn_frontdoor_edge_action
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/frontdoor/
+components: []
+gaps:
+  - id: price
+    when: "true"
+    reason: >-
+      edge actions are in preview and Microsoft lists no price for them yet; add it when it is on
+      the Front Door page as an outside service

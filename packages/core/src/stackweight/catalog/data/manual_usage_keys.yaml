@@ -190,7 +190,7 @@
 - key: function_log_bytes_analysed_per_month
   description: Bytes of the network logs of functions analysed each month.
 - key: malware_scanned_bytes_per_month
-  description: Bytes of disks scanned for malware each month, after a finding.
+  description: Bytes that malware scanning reads each month, of disks after a finding or of uploaded files.
 - key: security_checks_per_month
   description: "Security checks run each month: controls times the resources each one looks at, about daily."
 - key: findings_per_month
@@ -327,3 +327,49 @@
   description: People with an account at the private access service (Twingate, Tailscale), each a paid seat past the free plan.
 - key: tagged_devices
   description: Devices that belong to a tag and not to a person, such as servers and subnet routers.
+- key: gateway_deployments
+  description: Average number of places in which this self-hosted gateway runs. Without it one is counted.
+- key: protected_bytes
+  description: Size of the data that is backed up, as the backup service measures it.
+- key: protected_namespaces
+  description: Number of Kubernetes namespaces that are backed up.
+- key: mqtt_operations_per_month
+  description: MQTT messages sent and received each month, one for each started 64 KB.
+- key: bytes_out_per_month
+  description: Bytes sent out through this connection each month.
+- key: bytes_in_per_month
+  description: Bytes received through this connection each month.
+- key: registered_devices
+  description: Average number of devices registered with the service.
+- key: managed_networks
+  description: Average number of virtual networks that a deployed configuration of this manager reaches.
+- key: registered_servers
+  description: Average number of servers registered with this service.
+- key: write_operations_per_month
+  description: Write operations each month.
+- key: protected_machines
+  description: Average number of running machines that Defender for Servers protects.
+- key: protected_sql_servers
+  description: SQL servers, managed instances and dedicated SQL pools that Defender protects.
+- key: protected_sql_machines
+  description: Machines with SQL Server on them that Defender protects.
+- key: protected_mysql_servers
+  description: MySQL servers that Defender protects.
+- key: protected_postgresql_servers
+  description: PostgreSQL servers that Defender protects.
+- key: protected_storage_accounts
+  description: Storage accounts that Defender protects.
+- key: protected_app_service_instances
+  description: Instances of App Service plans that Defender protects.
+- key: protected_key_vaults
+  description: Key vaults that Defender protects.
+- key: protected_kubernetes_vcpus
+  description: Average number of vCPUs of the Kubernetes nodes that Defender protects.
+- key: posture_resources
+  description: "Resources that Defender CSPM bills: machines, storage accounts and database servers, and one for eight functions or web apps."
+- key: transactions_over_limit_per_month
+  description: Storage transactions each month above the 73 million of each account that the Defender plan includes.
+- key: image_scans_over_limit_per_month
+  description: Container images scanned each month above the 20 for each vCPU that the Defender plan includes.
+- key: workspace_packs
+  description: Packs of five API Management workspaces beyond the five that a gateway includes.

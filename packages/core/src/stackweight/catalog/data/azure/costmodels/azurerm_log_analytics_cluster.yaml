@@ -1,0 +1,17 @@
+# azurerm_log_analytics_cluster: a commitment to a number of GB a day, billed for every day the
+# cluster exists, used or not. Logs above the commitment pay the same rate for each GB.
+type: azurerm_log_analytics_cluster
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/monitor/
+  - https://learn.microsoft.com/en-us/azure/azure-monitor/logs/logs-dedicated-clusters
+components:
+  - id: commitment
+    unit: day
+    quantity: "month_hours / 24.0"
+    filters_checked: 2026-12-28
+    price:
+      service: Azure Monitor
+      filters:
+        productName: Azure Monitor
+        meterName: "${string(int(attrs.size_gb))} GB Commitment Tier Capacity Reservation"

@@ -1,0 +1,23 @@
+# azurerm_dedicated_hardware_security_module: the module by the hour from its allocation, used or
+# not. A payment HSM has two prices of its own.
+type: azurerm_dedicated_hardware_security_module
+provider: azure
+references:
+  - https://azure.microsoft.com/en-us/pricing/details/azure-dedicated-hsm/
+components:
+  - id: module_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!attrs.sku_name.startsWith('payShield')"
+    filters_checked: 2026-12-29
+    price:
+      service: Key Vault
+      filters:
+        productName: Azure Dedicated HSM
+        meterName: Standard Instance
+gaps:
+  - id: payment_hsm
+    when: "attrs.sku_name.startsWith('payShield')"
+    reason: >-
+      a payment HSM has an hourly price by its throughput that is on the Azure Payment HSM page; add
+      it as an outside service
