@@ -1,4 +1,12 @@
+import webbrowser
+
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_real_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every test from opening a page in the browser of whoever runs the tests."""
+    monkeypatch.setattr(webbrowser, "open", lambda *_, **__: False)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

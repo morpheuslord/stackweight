@@ -1137,6 +1137,9 @@ providers bill storage on its average over the month. Two stores are worked out 
 
 - **CloudWatch log groups** keep what they ingest each month for `retention_in_days` (for
   ever when 0), on average over the priced month, compressed to an assumed 15% of the ingested size.
+  A Lambda function or a flow log and the group it writes to need `log_bytes_ingested_per_month`
+  once, on either of them. It is charged there. When only what writes there has it, that nothing
+  else writes to the group is an assumption.
 - **RDS and Aurora backups** keep a full copy plus each day's written data for
   `backup_retention_period` days. AWS gives free backup storage up to the database storage
   provisioned in the region, a disk that grew by itself with its new size; only what the region's backups

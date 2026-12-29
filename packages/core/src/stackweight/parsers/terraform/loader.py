@@ -159,11 +159,14 @@ def load_tfvars(path: Path) -> dict[str, Any]:
 
     Raises:
         LarkError: when an HCL tfvars file has a syntax error.
-        ValueError: when a JSON tfvars file is not valid JSON.
+        ValueError: when a JSON tfvars file is not valid JSON, or holds no object.
     """
     text = path.read_text(encoding="utf-8-sig")
     if path.name.endswith(".json"):
         data = load_json(text)
+        if not isinstance(data, dict):
+            msg = "a variable file holds an object with a value for each variable"
+            raise ValueError(msg)
         return {k: _json_literal(v) for k, v in data.items() if k != "//"}
     raw = _read_hcl(text)
     return {k: _normalise(v) for k, v in raw.items() if k not in _META_KEYS}

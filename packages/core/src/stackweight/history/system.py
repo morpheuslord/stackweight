@@ -18,7 +18,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -471,7 +471,7 @@ def with_roots(
     found: list[tuple[Framework, str, str]] = []
     for framework, paths in roots.items():
         for path in paths:
-            text = path.as_posix() if isinstance(path, PurePosixPath) else str(path)
+            text = path.as_posix() if isinstance(path, PurePath) else str(path)
             head = "" if framework == "terraform" else f"{framework}."
             found.append((framework, text, head if len(paths) == 1 else f"{head}{text}:"))
     # The longest prefix wins, so Terraform's empty one takes what is left.
