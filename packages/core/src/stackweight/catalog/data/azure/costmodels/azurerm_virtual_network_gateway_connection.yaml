@@ -12,6 +12,7 @@ components:
     quantity: "usage.connections_beyond_included * month_hours"
     usage_keys: [connections_beyond_included]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: VPN Gateway
       filters:

@@ -12,9 +12,10 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
+    filters_checked: 2026-12-29
     price:
       service: Backup
       filters:
         productName: Backup
-        skuName: Azure VM
-        meterName: "${has(attrs.storage_mode_type) && attrs.storage_mode_type == 'LocallyRedundant' ? 'LRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'ZoneRedundant' ? 'ZRS' : 'GRS'} Data Stored"
+        skuName: Standard
+        meterName: "Standard ${has(attrs.cross_region_restore_enabled) && attrs.cross_region_restore_enabled ? 'RA-GRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'LocallyRedundant' ? 'LRS' : has(attrs.storage_mode_type) && attrs.storage_mode_type == 'ZoneRedundant' ? 'ZRS' : 'GRS'} Data Stored"

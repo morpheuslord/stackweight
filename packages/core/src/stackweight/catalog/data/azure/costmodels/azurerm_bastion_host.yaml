@@ -10,6 +10,7 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "attrs.sku != 'Developer'"
+    filters_checked: 2026-12-29
     price:
       service: Azure Bastion
       filters:
@@ -22,6 +23,7 @@ components:
     usage_keys: [sent_bytes_per_month]
     skip_without_usage: true
     when: "attrs.sku != 'Developer'"
+    filters_checked: 2026-12-29
     price:
       service: Azure Bastion
       filters:

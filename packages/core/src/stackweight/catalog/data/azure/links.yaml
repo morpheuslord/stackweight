@@ -372,3 +372,23 @@
   via: [managed_instance_id]
   target: azurerm_mssql_managed_instance
   value: "attrs.storage_account_type"
+- type: azurerm_traffic_manager_azure_endpoint
+  attribute: check_interval
+  via: [profile_id]
+  target: azurerm_traffic_manager_profile
+  value: "attrs.monitor_config[0].interval_in_seconds"
+- type: azurerm_traffic_manager_azure_endpoint
+  attribute: check_protocol
+  via: [profile_id]
+  target: azurerm_traffic_manager_profile
+  value: "attrs.monitor_config[0].protocol"
+- type: azurerm_traffic_manager_external_endpoint
+  attribute: check_interval
+  via: [profile_id]
+  target: azurerm_traffic_manager_profile
+  value: "attrs.monitor_config[0].interval_in_seconds"
+- type: azurerm_traffic_manager_external_endpoint
+  attribute: check_protocol
+  via: [profile_id]
+  target: azurerm_traffic_manager_profile
+  value: "attrs.monitor_config[0].protocol"

@@ -17,7 +17,7 @@ components:
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: os_disk_months

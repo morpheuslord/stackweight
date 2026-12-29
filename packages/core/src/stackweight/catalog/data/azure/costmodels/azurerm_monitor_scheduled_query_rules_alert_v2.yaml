@@ -9,6 +9,7 @@ components:
   - id: rule
     unit: rule-month
     quantity: "1"
+    filters_checked: 2026-12-29
     price:
       service: Azure Monitor
       filters:

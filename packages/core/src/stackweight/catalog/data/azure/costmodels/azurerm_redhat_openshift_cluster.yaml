@@ -14,7 +14,7 @@ components:
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.main_profile[0].vm_size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: worker_vm_hours
@@ -26,7 +26,7 @@ components:
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.worker_profile[0].vm_size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: main_disks

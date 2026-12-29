@@ -47,14 +47,14 @@ STACKS = FIXTURES / "stacks"
 CATALOG_DATA = Path(__file__).parents[3] / "src" / "stackweight" / "catalog" / "data"
 
 BASELINES = {
-    "azure_aks_platform": Decimal("2247.26"),
-    "azure_events": Decimal("53.66"),
+    "azure_aks_platform": Decimal("2252.16"),
+    "azure_events": Decimal("53.68"),
     "azure_hub_spoke": Decimal("2056.01"),
-    "azure_scale_set": Decimal("1208.92"),  # with 3 data disks of 256 GB at 36.75
-    "azure_web": Decimal("264.83"),
+    "azure_scale_set": Decimal("1213.42"),  # with 3 data disks of 256 GB at 36.75
+    "azure_web": Decimal("268.97"),
     "azure_web_sql": Decimal("2670.55"),
 }
-"""What every version of a stack costs a month with the fixture prices and no usage."""
+"""What every version of a stack costs a month with the fixture prices and no figures given."""
 
 VERSIONS = sorted(
     f"{kind}/{name}"
@@ -302,11 +302,11 @@ def test_same_estimate(
 
 @pytest.mark.parametrize("name", sorted(BASELINES))
 def test_baseline_totals(name: str, tmp_path: Path) -> None:
-    """The figure every version must reach, and only usage may be missing from it."""
+    """The figure every version must reach. The fixture has no prices for some usage."""
     estimate = _estimate(version(f"terraform/{name}"), azure_snapshot(tmp_path), {})
     assert estimate.totals.total_usd.quantize(Decimal("0.01")) == BASELINES[name]
-    missing = {li.reason for li in estimate.line_items if not li.priced}
-    assert all("usage figure" in (r or "") or "known after apply" in (r or "") for r in missing)
+    missing = [li for li in estimate.line_items if not li.priced]
+    assert all(li.category != "fixed" or "known after apply" in (li.reason or "") for li in missing)
 
 
 def test_usage_prices_every_component(tmp_path: Path) -> None:

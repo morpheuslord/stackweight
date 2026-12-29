@@ -917,3 +917,70 @@
   expect:
     total: 1885.95
     only: [main_vm_hours, worker_vm_hours, main_disks, worker_disks]
+- id: api-management-standard-v2
+  source: https://azure.microsoft.com/en-us/pricing/details/api-management/
+  read: '2026-12-29'
+  says: "Three Standard v2 units: the first 0.9589 dollars an hour, two more 0.68493 each. 60 million calls, 50 million of them included and the rest at 0.025 for 10,000. By hand from the price list."
+  stack:
+    azurerm_api_management.a: {sku_name: StandardV2_3}
+  usage:
+    azurerm_api_management.a: {requests_per_month: 60000000}
+  expect: {total: '1724.99'}
+- id: hdinsight-kafka-with-disks
+  source: https://azure.microsoft.com/en-us/pricing/details/hdinsight/
+  read: '2026-12-29'
+  says: "Two head nodes D3 v2 (0.295), three workers D13 v2 (0.7476) with two S30 disks each (40.96) and three ZooKeeper nodes A4 v2 (0.259). By hand from the price list."
+  stack:
+    azurerm_hdinsight_kafka_cluster.k: {roles: [{head_node: [{vm_size: Standard_D3_V2}], worker_node: [{vm_size: Standard_D13_V2, target_instance_count: 3, number_of_disks_per_node: 2}], zookeeper_node: [{vm_size: Standard_A4_V2}]}]}
+  expect: {total: '2880.91'}
+- id: mysql-flexible-newer-series
+  source: https://azure.microsoft.com/en-us/pricing/details/mysql/flexible-server/
+  read: '2026-12-29'
+  says: "Four vCores of Dadsv5 at 0.0855 dollars with a standby, and an E4ds v5 that has a price of its own, 0.472; 100 GB each at 0.115, the standby pays for its own. By hand from the price list."
+  stack:
+    azurerm_mysql_flexible_server.g: {sku_name: GP_Standard_D4ads_v5, high_availability: [{mode: ZoneRedundant}], storage: [{size_gb: 100}]}
+    azurerm_mysql_flexible_server.m: {sku_name: MO_Standard_E4ds_v5, storage: [{size_gb: 100}]}
+  expect: {total: '878.38'}
+- id: traffic-manager-fast-https-checks
+  source: https://azure.microsoft.com/en-us/pricing/details/traffic-manager/
+  read: '2026-12-29'
+  says: "An Azure endpoint checked every ten seconds over HTTPS pays 0.36, 1.00 and 1.00 dollars; an external one checked the usual way 0.54, and a nested profile 10. Ten million queries at 0.54. By hand from the price list."
+  stack:
+    azurerm_traffic_manager_azure_endpoint.a: {check_interval: 10, check_protocol: HTTPS}
+    azurerm_traffic_manager_external_endpoint.e: {check_interval: 30, check_protocol: HTTP}
+    azurerm_traffic_manager_nested_endpoint.n: {}
+    azurerm_traffic_manager_profile.p: {}
+  usage:
+    azurerm_traffic_manager_profile.p: {queries_per_month: 10000000}
+  expect: {total: '18.30'}
+- id: expressroute-gateways
+  source: https://azure.microsoft.com/en-us/pricing/details/expressroute/
+  read: '2026-12-29'
+  says: "A Standard gateway at 0.19 dollars an hour, a High Performance one at 0.49 and an Ultra Performance one at 1.87. By hand from the price list."
+  stack:
+    azurerm_virtual_network_gateway.g0: {type: ExpressRoute, sku: Standard}
+    azurerm_virtual_network_gateway.g1: {type: ExpressRoute, sku: HighPerformance}
+    azurerm_virtual_network_gateway.g2: {type: ExpressRoute, sku: UltraPerformance}
+  expect: {total: '1861.50'}
+- id: backup-of-two-machines
+  source: https://azure.microsoft.com/en-us/pricing/details/backup/
+  read: '2026-12-29'
+  says: "A machine of 40 GB is half an instance and one of 900 GB two, at 10 dollars; 500 GB in a geo-redundant vault at 0.0448 and 100 GB in one that restores across regions at 0.0569. By hand from the price list."
+  stack:
+    azurerm_backup_protected_vm.s: {}
+    azurerm_backup_protected_vm.l: {}
+    azurerm_recovery_services_vault.v: {storage_mode_type: GeoRedundant}
+    azurerm_recovery_services_vault.r: {storage_mode_type: GeoRedundant, cross_region_restore_enabled: true}
+  usage:
+    azurerm_backup_protected_vm.s: {protected_instances: 0.5}
+    azurerm_backup_protected_vm.l: {protected_instances: 2}
+    azurerm_recovery_services_vault.v: {backup_stored_bytes: 536870912000}
+    azurerm_recovery_services_vault.r: {backup_stored_bytes: 107374182400}
+  expect: {total: '53.09'}
+- id: linux-machine-that-cloud-services-sells-too
+  source: https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/
+  read: '2026-12-29'
+  says: "A D4as v5 costs 0.172 dollars an hour as a Linux machine. The list has the size for Cloud Services too, at 0.356. By hand from the price list."
+  stack:
+    azurerm_orchestrated_virtual_machine_scale_set.v: {sku_name: Standard_D4as_v5, instances: 1}
+  expect: {total: '125.56'}

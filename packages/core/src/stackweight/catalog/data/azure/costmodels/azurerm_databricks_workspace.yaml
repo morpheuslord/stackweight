@@ -12,6 +12,7 @@ components:
     quantity: "usage.all_purpose_dbu_per_month"
     usage_keys: [all_purpose_dbu_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Databricks
       filters:
@@ -21,6 +22,7 @@ components:
     quantity: "usage.jobs_dbu_per_month"
     usage_keys: [jobs_dbu_per_month]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: Azure Databricks
       filters:

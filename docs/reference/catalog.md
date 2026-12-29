@@ -269,7 +269,7 @@ rest of the key:
 | `_isuffix` | ends with the value, ignoring letter case (`-kafka.m5.large` matches `APS3-Kafka.m5.large`) |
 | `_name` | is the value once the region code is taken off: `Endpoint-Hour` matches `EU-Endpoint-Hour`, not `EU-Secondary-Endpoint-Hour`. The safest choice for an AWS usage type |
 | `_contains` | holds the value |
-| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices |
+| `_not_contains` | is there and does not hold the value, used to leave out variants such as spot prices; `Windows\|Cloud` leaves out both |
 
 A `*` at the start or the end of a value stands for any text there: `*-NatGateway-Hours`. Anywhere
 else it is an error.

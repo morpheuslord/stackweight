@@ -13,6 +13,7 @@ components:
     unit_bytes: 1099511627776
     quantity: "usage.scanned_bytes_per_month / unit_bytes"
     usage_keys: [scanned_bytes_per_month]
+    filters_checked: 2026-12-29
     price:
       service: Azure Synapse Analytics
       filters:

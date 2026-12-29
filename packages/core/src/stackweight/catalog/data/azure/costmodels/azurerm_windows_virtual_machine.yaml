@@ -11,6 +11,7 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "!(has(attrs.priority) && attrs.priority == 'Spot') && !(has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client'])"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"
@@ -23,18 +24,20 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "!(has(attrs.priority) && attrs.priority == 'Spot') && has(attrs.license_type) && attrs.license_type in ['Windows_Server', 'Windows_Client']"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"
       filters:
         armSkuName: "${attrs.size}"
-        productName_not_contains: Windows
+        productName_not_contains: Windows|Cloud
         skuName_not_contains: Spot
         meterName_not_contains: Low Priority
   - id: spot_vm_hours
     unit: hour
     quantity: "month_hours"
     when: "has(attrs.priority) && attrs.priority == 'Spot'"
+    filters_checked: 2026-12-29
     price:
       service: Virtual Machines
       unit: "1 Hour"

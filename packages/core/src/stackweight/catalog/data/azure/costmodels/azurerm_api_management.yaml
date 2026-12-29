@@ -9,19 +9,43 @@ references:
 components:
   - id: unit_hours
     unit: hour
-    quantity: "month_hours * double(attrs.sku_name.part('_', 1)) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
+    quantity: "month_hours * (attrs.sku_name.matches('^[A-Za-z]+V2_') ? 1.0 : double(attrs.sku_name.part('_', 1))) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
     when: "!attrs.sku_name.startsWith('Consumption')"
+    filters_checked: 2026-12-29
     price:
       service: API Management
       filters:
-        skuName: "${attrs.sku_name.part('_', 0)}"
-        meterName: "${attrs.sku_name.part('_', 0)} Unit"
+        productName: API Management
+        skuName: "${attrs.sku_name.part('_', 0).replace('V2', ' v2')}"
+        meterName: "${attrs.sku_name.part('_', 0).replace('V2', ' v2')} Unit"
+  - id: more_units
+    unit: hour
+    quantity: "month_hours * (double(attrs.sku_name.part('_', 1)) - 1.0) * (1.0 + (has(attrs.additional_location) ? size(attrs.additional_location) : 0.0))"
+    when: "attrs.sku_name.matches('^[A-Za-z]+V2_') && double(attrs.sku_name.part('_', 1)) > 1.0"
+    filters_checked: 2026-12-29
+    price:
+      service: API Management
+      filters:
+        productName: API Management
+        meterName: "${attrs.sku_name.part('_', 0).replace('V2', ' v2')} Secondary Unit"
   - id: calls
     unit: 10K calls
     quantity: "usage.requests_per_month / 10000.0"
     usage_keys: [requests_per_month]
     when: "attrs.sku_name.startsWith('Consumption')"
+    filters_checked: 2026-12-29
     price:
       service: API Management
       filters:
         skuName: Consumption
+  - id: calls_beyond_included
+    unit: 10K calls
+    quantity: "usage.requests_per_month / 10000.0"
+    usage_keys: [requests_per_month]
+    when: "attrs.sku_name.startsWith('BasicV2') || attrs.sku_name.startsWith('StandardV2')"
+    filters_checked: 2026-12-29
+    price:
+      service: API Management
+      filters:
+        productName: API Management
+        meterName: "${attrs.sku_name.part('_', 0).replace('V2', ' v2')} Calls"

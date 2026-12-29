@@ -10,6 +10,7 @@
       unit: hour
       quantity: "month_hours"
       when: "resource.type == 'azurerm_kubernetes_cluster' && !(has(resource.attrs.network_profile) && size(resource.attrs.network_profile) > 0 && has(resource.attrs.network_profile[0].outbound_type) && resource.attrs.network_profile[0].outbound_type != 'loadBalancer')"
+      filters_checked: 2026-12-29
       price:
         service: Virtual Network
         region: Global
@@ -30,6 +31,7 @@
       unit: hour
       quantity: "month_hours * resource.attrs.instances"
       when: "resource.type.endsWith('_scale_set') && has(resource.attrs.network_interface) && resource.attrs.network_interface.exists(n, has(n.ip_configuration) && n.ip_configuration.exists(i, has(i.public_ip_address)))"
+      filters_checked: 2026-12-29
       price:
         service: Virtual Network
         region: Global
@@ -54,6 +56,7 @@
       unit: GB
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
+      filters_checked: 2026-12-29
       price:
         service: Bandwidth
         filters:
@@ -76,6 +79,7 @@
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
       when: "!((flow.source_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$') && !flow.target_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$')) || (flow.source_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$') && !flow.target_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$')))"
+      filters_checked: 2026-12-29
       price:
         service: Bandwidth
         filters:
@@ -88,6 +92,7 @@
       unit_bytes: 1073741824
       quantity: "flow.bytes_per_month / unit_bytes"
       when: "((flow.source_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$') && !flow.target_region.matches('^(east(us|us2|us3)|(north|south|west)?centralus|westus[23]?|canada(central|east)|mexicocentral)$')) || (flow.source_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$') && !flow.target_region.matches('^((north|west)europe|austriaeast|belgiumcentral|denmarkeast|france(central|south)|germany(north|westcentral)|italynorth|norway(east|west)|polandcentral|spaincentral|sweden(central|south)|switzerland(north|west)|uk(south|west))$')))"
+      filters_checked: 2026-12-29
       price:
         service: Bandwidth
         region: Intercontinental
@@ -111,6 +116,7 @@
       unit_bytes: 1073741824
       quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
       usage_keys: [log_bytes_ingested_per_month]
+      filters_checked: 2026-12-29
       price:
         service: Log Analytics
         filters:

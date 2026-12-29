@@ -10,6 +10,7 @@ components:
   - id: vcore_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2026-12-29
     price:
       service: SQL Managed Instance
       filters:
@@ -19,6 +20,7 @@ components:
     unit: hour
     quantity: "month_hours * attrs.vcores"
     when: "!(has(attrs.license_type) && attrs.license_type == 'BasePrice')"
+    filters_checked: 2026-12-29
     price:
       service: SQL Managed Instance
       region: Global
@@ -29,6 +31,7 @@ components:
     unit: GB-month
     quantity: "attrs.storage_size_in_gb - 32.0"
     when: "attrs.storage_size_in_gb > 32"
+    filters_checked: 2026-12-29
     price:
       service: SQL Managed Instance
       filters:
@@ -41,6 +44,7 @@ components:
     quantity: "usage.backup_stored_bytes / unit_bytes"
     usage_keys: [backup_stored_bytes]
     skip_without_usage: true
+    filters_checked: 2026-12-29
     price:
       service: SQL Managed Instance
       filters:
