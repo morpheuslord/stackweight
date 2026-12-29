@@ -36,7 +36,7 @@ it out. The one exception is named below: charges that are left out until you gi
 | Billed by use, figure worked out | 412 | 123 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
 | Left out until you give a figure | 106 | 16 | 30 |
-| Price filters never compared with a real price row | 0 | 26 | 37 |
+| Price filters never compared with a real price row | 0 | 0 | 37 |
 
 ### AWS
 
@@ -352,17 +352,6 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_storage_queue` | `capacity` | `stored_bytes` |
     | `azurerm_virtual_network_gateway` | `extra_point_to_site` | `connections_beyond_included` |
 
-??? note "Price filters never compared with a real price row: 26"
-
-    - `azurerm_active_directory_domain_service`: `domain_hours`
-    - `azurerm_active_directory_domain_service_replica_set`: `domain_hours`
-    - `azurerm_application_insights`: `sentinel_ingestion`
-    - `azurerm_log_analytics_workspace`: `sentinel_ingestion`, `sentinel_commitment_tier`
-    - `azurerm_mssql_managed_instance_security_alert_policy`: `defender`
-    - `azurerm_mssql_server_security_alert_policy`: `defender`
-    - `azurerm_security_center_storage_defender`: `storage_account`, `storage_transactions`, `malware_scanning`
-    - `azurerm_security_center_subscription_pricing`: `servers`, `sql_servers`, `sql_machines`, `mysql_servers`, `postgresql_servers`, `cosmos_request_units`, `storage_accounts`, `storage_transactions`, `malware_scanning`, `container_vcpus`, `image_scans`, `app_service_instances`, `key_vaults`, `subscription`, `posture`, `dns_queries`
-
 The figures of 123 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
 ### Google Cloud
@@ -513,8 +502,6 @@ A type that is missing here but should be in one of the lists, or a price that i
 | What | What you see | What you can do |
 | --- | --- | --- |
 | Google Cloud's price list needs a key for its Billing API | Without the key, nothing on Google Cloud has a price | [Make a key](../deploy/komodo.md#google-cloud-prices), it is free |
-| Defender for Cloud and Microsoft Sentinel were not in the copy of Azure's list that the names were checked with. Their names come from notes that others published | The price is found, or the line says that there is no such price | Compare the first estimate with your bill, and give the cost under `services` if the line has no price |
-| Entra Domain Services: the name of the service in Azure's list is a guess. Both the old and the new name are asked for | The same | The same |
 | Spot prices of AWS are not in its price list and change all day | The line is not priced | Price the on-demand machine in a scenario, or give your average |
 | AWS and Azure in China publish no price list | Every line says so | Give your prices under `services` |
 | Charges that a region's list lacks. In December 2026 the list of `sa-west-1` lacked 8 of 50 charges that were looked up, and `ap-southeast-6` one cache size | One or two lines without a price | Add them under `services` |
@@ -530,7 +517,7 @@ The code seldom says how much is written to a store of logs, so these figures ar
 
 - A Log Analytics workspace gets 1 GB a month from each machine, whether or not the code installs the agent that sends it.
   The 500 MB a day that Defender for Servers Plan 2 includes for each server are not taken off.
-- Microsoft Sentinel is priced by what its workspace takes in. The names of its prices were never compared with a real row.
+- Microsoft Sentinel is priced by what its workspace takes in.
 - VPC flow logs, firewall logs, Cloud NAT logs, and the logs of load balancers and Cloud DNS are priced once they are switched
   on. A log sink is followed to a bucket or a topic, not to BigQuery or another log bucket. Exclusions are not read, and with a
   filter the low end is nothing.

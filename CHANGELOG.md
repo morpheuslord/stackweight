@@ -26,7 +26,8 @@ A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the 
 Homebrew starts with 1.1.0.
 
 Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
-it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs nothing but the new version. See
+it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs the new version and a backup, because
+1.0.2 can't open the database afterwards. See
 [From 1.0.2 to 1.1.0](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-110).
 
 ### Added

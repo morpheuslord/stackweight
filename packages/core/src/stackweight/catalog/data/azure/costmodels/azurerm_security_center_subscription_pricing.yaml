@@ -13,6 +13,7 @@ components:
     quantity: "month_hours * usage.protected_machines"
     usage_keys: [protected_machines]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'VirtualMachines'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -24,6 +25,7 @@ components:
     quantity: "month_hours * usage.protected_sql_servers"
     usage_keys: [protected_sql_servers]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'SqlServers'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -35,6 +37,7 @@ components:
     quantity: "month_hours * usage.protected_sql_machines"
     usage_keys: [protected_sql_machines]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'SqlServerVirtualMachines'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -46,6 +49,7 @@ components:
     quantity: "usage.protected_mysql_servers"
     usage_keys: [protected_mysql_servers]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'OpenSourceRelationalDatabases'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -57,6 +61,7 @@ components:
     quantity: "usage.protected_postgresql_servers"
     usage_keys: [protected_postgresql_servers]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'OpenSourceRelationalDatabases'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -68,6 +73,7 @@ components:
     quantity: "month_hours * usage.provisioned_ru_per_s / 100.0"
     usage_keys: [provisioned_ru_per_s]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'CosmosDbs'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -79,6 +85,7 @@ components:
     quantity: "month_hours * usage.protected_storage_accounts"
     usage_keys: [protected_storage_accounts]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -91,6 +98,7 @@ components:
     usage_keys: [transactions_over_limit_per_month]
     skip_without_usage: true
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -102,6 +110,7 @@ components:
     quantity: "usage.malware_scanned_bytes_per_month / 1073741824.0"
     usage_keys: [malware_scanned_bytes_per_month]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'StorageAccounts' && has(attrs.extension) && attrs.extension.exists(e, e.name == 'OnUploadMalwareScanning' && !(has(e.enabled) && string(e.enabled) == 'False'))"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -113,6 +122,7 @@ components:
     quantity: "month_hours * usage.protected_kubernetes_vcpus"
     usage_keys: [protected_kubernetes_vcpus]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'Containers'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -125,6 +135,7 @@ components:
     usage_keys: [image_scans_over_limit_per_month]
     skip_without_usage: true
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'Containers'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -136,6 +147,7 @@ components:
     quantity: "month_hours * usage.protected_app_service_instances"
     usage_keys: [protected_app_service_instances]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'AppServices'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -147,6 +159,7 @@ components:
     quantity: "month_hours * usage.protected_key_vaults"
     usage_keys: [protected_key_vaults]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'KeyVaults' && !(has(attrs.subplan) && attrs.subplan == 'PerTransaction')"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -157,6 +170,7 @@ components:
     unit: subscription-hour
     quantity: "month_hours"
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'Arm' && !(has(attrs.subplan) && attrs.subplan == 'PerApiCall')"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
@@ -168,6 +182,7 @@ components:
     quantity: "month_hours * usage.posture_resources"
     usage_keys: [posture_resources]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'CloudPosture'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       region: Global
@@ -180,6 +195,7 @@ components:
     quantity: "usage.dns_queries_per_month / 1000000.0"
     usage_keys: [dns_queries_per_month]
     when: "attrs.tier == 'Standard' && attrs.resource_type == 'Dns'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:

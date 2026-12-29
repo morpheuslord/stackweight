@@ -483,7 +483,7 @@ class EstimateEngine:
         assumed: frozenset[str],
         month_hours: int,
     ) -> PricedResource:
-        key = memo.key_of(resource.address, usage.get(resource.address, {}), assumed)
+        key = usage_key(resource.address, usage.get(resource.address, {}), assumed)
         found = memo.resources.get(key)
         if found is None:
             found = self._resource(resource, graph, usage, excluded, memo, assumed, month_hours)

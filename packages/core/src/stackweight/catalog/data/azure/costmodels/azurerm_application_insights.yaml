@@ -24,6 +24,7 @@ components:
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
     when: "has(attrs.has_sentinel) && attrs.has_sentinel"
+    filters_checked: 2026-12-29
     price:
       service: Sentinel
       filters:

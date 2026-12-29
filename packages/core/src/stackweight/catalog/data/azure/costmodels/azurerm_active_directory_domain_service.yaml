@@ -10,6 +10,7 @@ components:
   - id: domain_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2026-12-29
     price:
       service: Azure Active Directory Domain Services
       filters:

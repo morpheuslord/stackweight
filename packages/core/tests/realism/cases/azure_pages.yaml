@@ -1,6 +1,8 @@
 # Azure: single prices as its pricing pages print them for East US, read in a browser on the day given.
 # They are compared with Azure's whole price list every week (.github/workflows/price-pages.yml); no
-# extract of that list is kept for them.
+# extract of that list is kept for them. The page gives Defender for SQL and for Storage at a round $15
+# and $10, which is the list's hourly rate over 744 hours; an estimate's month has 730, so those cases
+# may differ by 2%.
 
 - id: defender-servers-plan-1
   source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
@@ -30,7 +32,7 @@
     azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: SqlServers}
   usage:
     azurerm_security_center_subscription_pricing.p: {protected_sql_servers: 10}
-  expect: {total: '150.00', within_percent: 0.2}
+  expect: {total: '150.00', within_percent: 2}
 
 - id: defender-sql-machines
   source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
@@ -40,7 +42,7 @@
     azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: SqlServerVirtualMachines}
   usage:
     azurerm_security_center_subscription_pricing.p: {protected_sql_machines: 10}
-  expect: {total: '150.00', within_percent: 0.2}
+  expect: {total: '150.00', within_percent: 2}
 
 - id: defender-cosmos
   source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
@@ -70,7 +72,7 @@
     azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: StorageAccounts}
   usage:
     azurerm_security_center_subscription_pricing.p: {protected_storage_accounts: 10, transactions_over_limit_per_month: 100000000}
-  expect: {total: '114.92', within_percent: 0.2}
+  expect: {total: '114.92', within_percent: 2}
 
 - id: defender-malware-scanning
   source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
@@ -80,7 +82,7 @@
     azurerm_security_center_subscription_pricing.p: {tier: Standard, resource_type: StorageAccounts, extension: [{name: OnUploadMalwareScanning}]}
   usage:
     azurerm_security_center_subscription_pricing.p: {protected_storage_accounts: 1, malware_scanned_bytes_per_month: 107374182400}
-  expect: {total: '25.00', within_percent: 0.2}
+  expect: {total: '25.00', within_percent: 2}
 
 - id: defender-containers
   source: https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/

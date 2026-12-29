@@ -184,9 +184,10 @@ cosign verify ghcr.io/morpheuslord/stackweight-server:1.0.2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same command with `stackweight-web` checks the web image. Before an image is pushed,
-the release workflow scans it with Trivy and stops on any HIGH or CRITICAL finding that has
-a fix. The SBOM and the build
+The same command with `stackweight-web` checks the web image, and from 1.1.0 on with `stackweight-scanner` the cloud
+scanner. Before an image is pushed, the release workflow scans it with Trivy. For the server and the web app it stops on any
+HIGH or CRITICAL finding that has a fix. For the scanner it lists the findings only, because most of that image is cloudg,
+Prowler, Checkov and Trivy. The SBOM and the build
 provenance are attached to each image; `docker buildx imagetools inspect` with
 `--format '{{ json .SBOM }}'` or `'{{ json .Provenance }}'` prints them.
 

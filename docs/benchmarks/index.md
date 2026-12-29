@@ -137,6 +137,9 @@ three regions of each cloud:
 
 What was not found is not sold in that region: each of these filters found its price in another one. For Azure, 43 lookups of
 Defender for Cloud and Microsoft Sentinel are not in the table, because that copy of the list doesn't hold these services.
+Their names, and those of Entra Domain Services, were looked up in a list of East US pulled later that day: all 26 filters
+find their price, and 16 figures of Azure's pages agree with it. Defender for SQL and for Storage are 2% lower in an estimate,
+because the page rounds a month up to 744 hours.
 [What is missing](missing.md#where-prices-come-from) says what that means for an estimate.
 
 What this doesn't show: the pages of AWS and Azure could not be read again on 29 December, so their figures are the ones

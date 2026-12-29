@@ -10,6 +10,7 @@ components:
     unit: server-hour
     quantity: "month_hours"
     when: "!has(attrs.state) || attrs.state == 'Enabled'"
+    filters_checked: 2026-12-29
     price:
       service: Microsoft Defender for Cloud
       filters:
