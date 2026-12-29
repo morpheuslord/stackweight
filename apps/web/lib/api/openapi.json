@@ -29622,6 +29622,25 @@
             ],
             "title": "Fix"
           },
+          "breaks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Breaks",
+            "default": []
+          },
+          "keeps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps"
+          },
           "origin": {
             "anyOf": [
               {
@@ -29681,7 +29700,7 @@
           "title"
         ],
         "title": "SecurityProblem",
-        "description": "Everything that comes from one cause, as one thing to look at.\n\nAttributes:\n    key: The same in every reading while the cause is there.\n    action: What to do about it: ``now``, ``soon``, ``look`` (at it, and decide) or ``fine``\n        (nothing gets through as it is).\n    title: What is wrong, in a sentence.\n    sure: Whether everything that decides was read.\n    missing: What was not read, when it is not sure.\n    why: Why it matters, or why it does not.\n    fix: What puts it right.\n    origin: Where it comes from, as for a difference.\n    resources: The resources of the code it is about.\n    names: What it is about that is not in the code.\n    differences: Its lines in the map's ``differences``, counted from 0.\n    findings: Its lines in ``findings``.\n    paths: Its lines in ``paths``."
+        "description": "Everything that comes from one cause, as one thing to look at.\n\nAttributes:\n    key: The same in every reading while the cause is there.\n    action: What to do about it: ``now``, ``soon``, ``look`` (at it, and decide) or ``fine``\n        (nothing gets through as it is).\n    title: What is wrong, in a sentence.\n    sure: Whether everything that decides was read.\n    missing: What was not read, when it is not sure.\n    why: Why it matters, or why it does not.\n    fix: What puts it right.\n    breaks: What of this stack stops working when that is done, unless it gets a rule of its own\n        first.\n    keeps: Who of this stack still gets in afterwards, when somebody uses it.\n    origin: Where it comes from, as for a difference.\n    resources: The resources of the code it is about.\n    names: What it is about that is not in the code.\n    differences: Its lines in the map's ``differences``, counted from 0.\n    findings: Its lines in ``findings``.\n    paths: Its lines in ``paths``."
       },
       "SecurityStateOut": {
         "properties": {

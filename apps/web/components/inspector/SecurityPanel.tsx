@@ -55,9 +55,10 @@ export function SecurityPanel({ map, address }: { map: SecurityMap; address: str
                 {p.fix ? (
                   <p className="mt-1 text-ink">
                     <span className="font-medium">Fix: </span>
-                    {p.fix}
+                    {p.fix} {p.keeps}
                   </p>
                 ) : null}
+                {p.breaks.length ? <p className="mt-1 text-warn">{p.breaks.join(" ")}</p> : null}
               </li>
             ))}
           </ul>

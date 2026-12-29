@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
+from stackweight.security.after import After, User
 from stackweight.security.drift import ANYONE, HOLDS_DATA, Sides
 from stackweight.security.model import (
     ACTIONS,
@@ -227,6 +228,7 @@ class _Words:
     def __init__(self, read: _Read) -> None:
         self.read = read
         self.live = {r.id: r for r in read.sides.live.resources}
+        self.after = After(read.sides)
 
     def problem(self, cause: _Cause) -> SecurityProblem:
         """Return a cause in words."""
@@ -273,7 +275,7 @@ class _Words:
         address = opened[0].address or ""
         lost = [d for d in lines if d.kind == "closed" and d.origin != "not_applied"]
         less = f"It no longer lets in {_all_of([d.in_code or '' for d in lost])}." if lost else None
-        made = self._opened(cause, address, opened)
+        made = _with_users(self._opened(cause, address, opened), self.after.without(opened))
         if less is None:
             return made
         action: Action = "look" if made.action == "fine" else made.action
@@ -469,6 +471,40 @@ def _made(
         why=list(why),
         fix=fix,
     )
+
+
+def _with_users(made: SecurityProblem, users: Sequence[User]) -> SecurityProblem:
+    """Return a problem that says who of the stack the fix takes the way in from."""
+    losing: dict[tuple[str, str, bool], list[User]] = {}
+    for user in users:
+        if user.lost:
+            losing.setdefault((user.target, user.lost.text(), user.sure), []).append(user)
+    if not losing:
+        names = _all_of([u.address for u in users]) if users else None
+        keeps = f"{names} still {_verb(users, 'gets', 'get')} in." if names else None
+        return made.model_copy(update={"keeps": keeps})
+    out = []
+    for (target, ports, sure), held in losing.items():
+        names = _all_of([u.address for u in held])
+        on = f"on {'ports' if any(c in ports for c in ',-') else 'port'} {ports}"
+        if ports == "all":
+            on = "on every port"
+        if sure:
+            gets = _verb(held, "gets", "get")
+            out.append(f"{names} {gets} to {target} {on} only because of this rule.")
+        else:
+            out.append(f"{names} may need this rule to get to {target} {on}.")
+    first = [u for u in users if u.lost and u.sure]
+    fix = made.fix
+    if first and fix is not None:
+        names = _all_of([u.address for u in first])
+        back = "Put back the code's rule" if all(u.ruled for u in first) else "Add a rule"
+        fix = f"{back} for {names} first. Then {fix[0].lower()}{fix[1:]}"
+    return made.model_copy(update={"breaks": out, "fix": fix})
+
+
+def _verb(users: Sequence[User], one: str, several: str) -> str:
+    return one if len({u.address for u in users}) == 1 else several
 
 
 def _name(spot: Spot) -> str:

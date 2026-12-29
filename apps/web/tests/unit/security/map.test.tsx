@@ -210,6 +210,7 @@ describe("the Security part of the inspector", () => {
     const panel = screen.getByTestId("security-panel");
     expect(panel).toHaveTextContent("Anyone on the internet can reach it now, on port 5432.");
     expect(within(panel).getByText("Firewall")).toBeInTheDocument();
+    expect(panel).toHaveTextContent("aws_instance.api (2 of them) still get in.");
     rerender(<SecurityPanel map={map} address="aws_sqs_queue.orders" />);
     expect(screen.getByTestId("security-panel")).toHaveTextContent(
       "It is in the code and does not run.",

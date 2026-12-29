@@ -185,7 +185,9 @@
       "names": [],
       "differences": [0, 7],
       "findings": [0, 6],
-      "paths": [2]
+      "paths": [2],
+      "breaks": [],
+      "keeps": "aws_instance.api (2 of them) still get in."
     },
     {
       "key": "rights:aws_iam_role.api",
@@ -203,7 +205,9 @@
       "names": [],
       "differences": [2],
       "findings": [5],
-      "paths": [0, 1]
+      "paths": [0, 1],
+      "breaks": [],
+      "keeps": null
     },
     {
       "key": "firewall:aws_security_group.api",
@@ -221,7 +225,9 @@
       "names": ["debug-box"],
       "differences": [3, 4, 6],
       "findings": [1, 2, 3],
-      "paths": [0, 1]
+      "paths": [0, 1],
+      "breaks": [],
+      "keeps": "aws_lb.public still gets in."
     },
     {
       "key": "open:aws_s3_bucket.media",
@@ -236,7 +242,9 @@
       "names": [],
       "differences": [1],
       "findings": [],
-      "paths": []
+      "paths": [],
+      "breaks": [],
+      "keeps": null
     },
     {
       "key": "not_in_code:arn:aws:ec2:eu-west-1:123456789012:instance/i-1d84db1d8a32b894d",
@@ -254,7 +262,9 @@
       "names": ["debug-box"],
       "differences": [8],
       "findings": [],
-      "paths": []
+      "paths": [],
+      "breaks": [],
+      "keeps": null
     },
     {
       "key": "setting:aws_instance.api:instance_type:m5.4xlarge",
@@ -269,7 +279,9 @@
       "names": [],
       "differences": [10],
       "findings": [],
-      "paths": []
+      "paths": [],
+      "breaks": [],
+      "keeps": null
     },
     {
       "key": "firewall:aws_security_group.alb",
@@ -287,7 +299,9 @@
       "names": [],
       "differences": [5, 11],
       "findings": [],
-      "paths": []
+      "paths": [],
+      "breaks": [],
+      "keeps": null
     },
     {
       "key": "missing:aws_sqs_queue.orders",
@@ -302,7 +316,9 @@
       "names": [],
       "differences": [9],
       "findings": [],
-      "paths": []
+      "paths": [],
+      "breaks": [],
+      "keeps": null
     }
   ],
   "resources": [

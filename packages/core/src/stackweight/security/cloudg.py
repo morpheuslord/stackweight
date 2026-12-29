@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,10 +24,13 @@ from stackweight.errors import StackweightError
 from stackweight.hiding.values import hide_message
 from stackweight.security import assets as facts
 from stackweight.security.assets import Asset, text
+from stackweight.security.azure import Azure
+from stackweight.security.google import Google
 from stackweight.security.kinds import kinds
 from stackweight.security.model import (
     LiveAccount,
     LiveCloud,
+    LiveDoor,
     LiveFinding,
     LivePath,
     LiveResource,
@@ -207,13 +210,18 @@ def read_cloudg(where: Path) -> LiveCloud:
     inventory = read.files.get("inventory-map.json")
     accounts = _accounts(inventory if isinstance(inventory, Mapping) else {}, own.values())
     whole = not any("route_tables" in a.failed for a in accounts)
+    managed = not any("network_manager" in a.failed for a in accounts)
     networks = Networks.of(own.values(), links, whole=whole)
+    ways = {
+        "azure": Azure.of(own.values(), managed=managed).doors,
+        "gcp": Google.of(own.values(), links).doors,
+    }
     kept, others = [], 0
     for asset in own.values():
         if asset.kind not in kinds() and asset.id not in named:
             others += 1
             continue
-        kept.append(_resource(asset, around, networks))
+        kept.append(_resource(asset, around, networks, ways.get(asset.provider, _no_doors)))
     return LiveCloud(
         read_at=max((a.read_at for a in own.values() if a.read_at), default=datetime.now(UTC)),
         accounts=accounts,
@@ -226,7 +234,16 @@ def read_cloudg(where: Path) -> LiveCloud:
     )
 
 
-def _resource(asset: Asset, around: facts.Around, networks: Networks) -> LiveResource:
+def _no_doors(_: Asset) -> None:
+    """On AWS the gates are worked out from the networks; a cluster is not looked at."""
+
+
+def _resource(
+    asset: Asset,
+    around: facts.Around,
+    networks: Networks,
+    doors: Callable[[Asset], list[LiveDoor] | None],
+) -> LiveResource:
     kind = kinds().get(asset.kind)
     return LiveResource(
         id=asset.id,
@@ -243,6 +260,7 @@ def _resource(asset: Asset, around: facts.Around, networks: Networks) -> LiveRes
         sends_to=networks.sends_to(asset),
         groups=around.groups(asset),
         rules=facts.rules(asset, around),
+        doors=doors(asset),
         policies=facts.policies(asset),
         admin=asset.metadata.get("is_admin") is True,
         links=around.links(asset),

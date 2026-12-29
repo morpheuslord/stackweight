@@ -166,8 +166,11 @@ function Problems({
             {p.fix ? (
               <p className="mt-2 max-w-[75ch] text-control">
                 <span className="font-medium">Fix: </span>
-                {p.fix}
+                {p.fix} {p.keeps}
               </p>
+            ) : null}
+            {p.breaks.length ? (
+              <p className="mt-1 max-w-[75ch] text-control text-warn">{p.breaks.join(" ")}</p>
             ) : null}
             {p.resources.length ? (
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-caption">

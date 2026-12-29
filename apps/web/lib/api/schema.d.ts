@@ -10218,6 +10218,9 @@ export interface components {
          *         missing: What was not read, when it is not sure.
          *         why: Why it matters, or why it does not.
          *         fix: What puts it right.
+         *         breaks: What of this stack stops working when that is done, unless it gets a rule of its own
+         *             first.
+         *         keeps: Who of this stack still gets in afterwards, when somebody uses it.
          *         origin: Where it comes from, as for a difference.
          *         resources: The resources of the code it is about.
          *         names: What it is about that is not in the code.
@@ -10248,6 +10251,13 @@ export interface components {
             why: string[];
             /** Fix */
             fix?: string | null;
+            /**
+             * Breaks
+             * @default []
+             */
+            breaks: string[];
+            /** Keeps */
+            keeps?: string | null;
             origin?: components["schemas"]["DriftOrigin"] | null;
             /**
              * Resources
