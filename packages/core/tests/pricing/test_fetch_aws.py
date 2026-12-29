@@ -37,7 +37,9 @@ class CountingStream(httpx.SyncByteStream):
 
 
 def fetcher(client: httpx.Client) -> AwsBulkFetcher:
-    return AwsBulkFetcher(client, http=PoliteHttp(client, sleep=lambda _: None))
+    return AwsBulkFetcher(
+        client, http=PoliteHttp(client, sleep=lambda _: None), sleep=lambda _: None
+    )
 
 
 @respx.mock
@@ -149,6 +151,41 @@ def test_aws_offer_file_cut_off(recorded):
     respx.get(USE1_CSV).mock(return_value=httpx.Response(200, stream=Broken()))
     with httpx.Client() as client, pytest.raises(FetchError, match="cut off"):
         list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+
+
+@respx.mock
+@pytest.mark.parametrize("ranges", [True, False])
+def test_aws_goes_on_where_a_file_broke_off(recorded, ranges):
+    respx.get(INDEX).mock(
+        return_value=httpx.Response(200, content=(recorded / "aws/region_index.json").read_bytes())
+    )
+    whole = (recorded / "aws/AmazonEC2-us-east-1.csv").read_bytes()
+
+    class Broken(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield whole[:2000]
+            raise httpx.ReadError("connection reset")
+
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        if len(asked) == 1:
+            return httpx.Response(200, stream=Broken(), headers={"ETag": '"abc"'})
+        if len(asked) == 2:
+            return httpx.Response(503)
+        if ranges:
+            return httpx.Response(206, content=whole[2000:])
+        return httpx.Response(200, content=whole)
+
+    respx.get(USE1_CSV).mock(side_effect=answer)
+    with httpx.Client() as client:
+        rows = list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    respx.get(USE1_CSV).mock(return_value=httpx.Response(200, content=whole))
+    with httpx.Client() as client:
+        assert rows == list(fetcher(client).fetch({"AmazonEC2"}, {"us-east-1"}))
+    assert asked[2].headers["Range"] == "bytes=2000-"
+    assert asked[2].headers["If-Match"] == '"abc"'
 
 
 @respx.mock

@@ -47,9 +47,12 @@ snapshots built by this fetcher.
 
 from __future__ import annotations
 
+import codecs
 import csv
+import hashlib
 import re
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Final
@@ -58,7 +61,13 @@ import httpx
 
 from stackweight.pricing.edge import VIEWER_GEOGRAPHIES, edge_geography
 from stackweight.pricing.errors import FetchError
-from stackweight.pricing.fetchers.base import RETRY_STATUSES, PoliteHttp, PriceRow, require_https
+from stackweight.pricing.fetchers.base import (
+    RETRY_STATUSES,
+    PoliteHttp,
+    PricePart,
+    PriceRow,
+    require_https,
+)
 from stackweight.pricing.fetchers.textlines import iter_lines
 from stackweight.pricing.source import Term
 
@@ -133,6 +142,8 @@ class AwsBulkFetcher:
         http: Optional pre-built :class:`PoliteHttp` (rate limit and retries) for the index
             requests; built from ``client`` when omitted.
         max_offer_bytes: The largest offer file read before giving up.
+        max_resumes: How often in a row a file is asked for again without a byte arriving.
+        sleep: Called to wait between those; injected so tests do not sleep.
 
     Raises:
         FetchError: When ``base_url`` is not HTTPS.
@@ -147,11 +158,15 @@ class AwsBulkFetcher:
         base_url: str = DEFAULT_BASE_URL,
         http: PoliteHttp | None = None,
         max_offer_bytes: int = MAX_OFFER_BYTES,
+        max_resumes: int = 5,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Keep the client; nothing is fetched until :meth:`fetch`."""
         self._client = client
         self._base = require_https(base_url).rstrip("/")
         self._max_offer_bytes = max_offer_bytes
+        self._max_resumes = max_resumes
+        self._sleep = sleep
         self._http = http or PoliteHttp(client)
 
     def fetch(self, services: set[str], regions: set[str] | None) -> Iterator[PriceRow]:
@@ -167,9 +182,33 @@ class AwsBulkFetcher:
             if service == _CLOUDFRONT:
                 yield from self._cloudfront(regions)
                 continue
-            wanted = None if regions is None else regions | {_EDGE_FILE}
-            for region, path in self._region_files(service, wanted):
-                yield from self._read_region(service, region, path)
+            for part in self.parts(service, regions):
+                yield from part.read(None)
+
+    def parts(self, service: str, regions: set[str] | None) -> list[PricePart]:
+        """Return one piece for each region file of ``service``.
+
+        A file's address names the edition of the price list, so it serves as the version.
+        CloudFront is one piece, since its edge prices are copied into every region.
+
+        Raises:
+            FetchError: When the service's region index cannot be read.
+        """
+        if not _SERVICE.match(service):
+            msg = f"not an AWS service code: {service!r}"
+            raise FetchError(msg)
+        if service == _CLOUDFRONT:
+            files = self._region_files(service, None)
+            edition = hashlib.sha256("\n".join(path for _, path in files).encode()).hexdigest()
+            return [PricePart(service, None, lambda _: self._cloudfront(regions), edition[:32])]
+
+        def part(region: str, path: str) -> PricePart:
+            return PricePart(
+                service, region, lambda _: self._read_region(service, region, path), path
+            )
+
+        wanted = None if regions is None else regions | {_EDGE_FILE}
+        return [part(region, path) for region, path in self._region_files(service, wanted)]
 
     def _cloudfront(self, regions: set[str] | None) -> Iterator[PriceRow]:
         files = self._region_files(_CLOUDFRONT, None)
@@ -219,19 +258,55 @@ class AwsBulkFetcher:
         return out
 
     def _read_region(self, service: str, region: str, path: str) -> Iterator[PriceRow]:
-        url = f"{self._base}{path}"
-        with self._client.stream("GET", url) as response:
-            if response.status_code != 200:
-                retry = " (try again later)" if response.status_code in RETRY_STATUSES else ""
-                status = response.status_code
-                msg = f"offer file for {service} in {region} answered HTTP {status}{retry}"
-                raise FetchError(msg, resume_from=f"{service}/{region}")
+        chunks = _decoded(self._download(service, region, f"{self._base}{path}"))
+        text = _capped(chunks, self._max_offer_bytes, service, region)
+        yield from parse_offer_csv(iter_lines(text), service, region)
+
+    def _download(self, service: str, region: str, url: str) -> Iterator[bytes]:
+        """Yield the file's bytes, going on where a connection that breaks off left it.
+
+        The files are up to several hundred megabytes. They never change once published, and
+        the entity tag sent with each continued request makes sure of it.
+        """
+        where = f"{service}/{region}"
+        got = tries = 0
+        tag: str | None = None
+        while True:
+            headers = {"Accept-Encoding": "identity"}
+            if got:
+                headers |= {"Range": f"bytes={got}-"} | ({"If-Match": tag} if tag else {})
             try:
-                text = _capped(response.iter_text(), self._max_offer_bytes, service, region)
-                yield from parse_offer_csv(iter_lines(text), service, region)
-            except httpx.TransportError as exc:
-                msg = f"offer file for {service} in {region} was cut off"
-                raise FetchError(msg, resume_from=f"{service}/{region}") from exc
+                with self._client.stream("GET", url, headers=headers) as response:
+                    status = response.status_code
+                    if status == 200 or (got and status == 206):
+                        tag = response.headers.get("ETag") or tag
+                        # An answer in full to a continued request starts over: skip what is read.
+                        skip = got if status == 200 else 0
+                        for chunk in response.iter_bytes():
+                            fresh = chunk[skip:]
+                            skip -= len(chunk) - len(fresh)
+                            if fresh:
+                                got += len(fresh)
+                                tries = 0
+                                yield fresh
+                        return
+                    problem = f"answered HTTP {status}"
+                    again = status in RETRY_STATUSES
+            except httpx.TransportError:
+                problem, again = "was cut off", True
+            tries += 1
+            if not again or tries > self._max_resumes:
+                retry = " (try again later)" if again and "HTTP" in problem else ""
+                msg = f"offer file for {service} in {region} {problem}{retry}"
+                raise FetchError(msg, resume_from=where)
+            self._sleep(min(2.0**tries, 60.0))
+
+
+def _decoded(chunks: Iterator[bytes]) -> Iterator[str]:
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    for chunk in chunks:
+        yield decoder.decode(chunk)
+    yield decoder.decode(b"", final=True)
 
 
 def _capped(chunks: Iterator[str], limit: int, service: str, region: str) -> Iterator[str]:
