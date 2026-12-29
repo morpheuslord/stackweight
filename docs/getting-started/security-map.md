@@ -89,7 +89,8 @@ With a Terraform state, each problem also says where it comes from:
 | Different | Different | Both changed. When code and cloud are the same, the state is old, and the map says so |
 
 Machines that a scaling group or a cluster starts by itself, and minor versions that the provider installs, are no
-differences.
+differences. Neither is what the code tells Terraform to leave alone (`ignore_changes`): the map only says how many there are. A
+firewall rule that lets in anyone is shown all the same.
 
 ### Is it really open?
 
@@ -180,8 +181,7 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
   and so is a machine that only IPv6 could reach.
 - A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
-- Settings that the code tells Terraform to ignore (`ignore_changes`) are still compared, and there is no way yet to accept a
-  difference for good.
+- There is no way yet to accept a difference for good, other than `ignore_changes` in Terraform.
 - On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
   joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
 - It sends nothing to your machines to try a port. It says what the settings let through.

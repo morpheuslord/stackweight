@@ -17,7 +17,7 @@ from stackweight.models.resource import Resource
 from stackweight.security import problems as grouped
 from stackweight.security.claims import CARDS, Claims
 from stackweight.security.code_rules import rules_in
-from stackweight.security.drift import Sides, differences, older_state
+from stackweight.security.drift import Sides, differences, left_alone, older_state
 from stackweight.security.gates import Doors, Verdict
 from stackweight.security.kinds import kinds, kinds_of_type
 from stackweight.security.match import Matches, match
@@ -118,7 +118,7 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
         paths=ways,
         paths_read=live.paths_read,
         not_in_code=beside,
-        gaps=[*_gaps(graph, live), *_older(sides)],
+        gaps=[*_gaps(graph, live), *_older(sides), *_ignored(sides)],
     )
 
 
@@ -389,6 +389,14 @@ def _older(sides: Sides) -> list[str]:
         f"The Terraform state is old: {behind} {many} the same in the code and the running cloud, "
         "and something else in the state. Give a newer one."
     ]
+
+
+def _ignored(sides: Sides) -> list[str]:
+    count = left_alone(sides)
+    if not count:
+        return []
+    said = "1 difference is" if count == 1 else f"{count} differences are"
+    return [f"{said} not shown, because the code tells Terraform to ignore them (ignore_changes)."]
 
 
 def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:

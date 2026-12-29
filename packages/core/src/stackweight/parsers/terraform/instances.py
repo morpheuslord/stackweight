@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from typing import Final
 
 from stackweight.catalog.schema import DataSourceAssumption
 from stackweight.hiding.values import Hider
 from stackweight.models.graph import Edge, EdgeKind
 from stackweight.models.parsed_stack import UnknownRecord
 from stackweight.models.resource import Resource
-from stackweight.models.values import AttrValue, Origin, Unknown
+from stackweight.models.values import AttrValue, Origin, Source, Unknown
 from stackweight.parsers.terraform.evaluator import Evaluation, TerraformEvaluator
 from stackweight.parsers.terraform.expand import ExpandedInstance
 from stackweight.parsers.terraform.grammar import ExpressionSyntaxError, parse_expression
@@ -41,6 +43,11 @@ from stackweight.providers import canonical_type
 META_ARGUMENTS = frozenset(
     {"count", "for_each", "provider", "depends_on", "lifecycle", "provisioner", "connection"}
 )
+
+IGNORED: Final = "ignore_changes"
+"""The attribute with what ``lifecycle.ignore_changes`` names. It is an argument of no resource."""
+
+_ARGUMENT: Final = re.compile(r"[A-Za-z_][\w-]*")
 
 
 @dataclass(slots=True)
@@ -109,6 +116,7 @@ class InstanceBuilder:
         if cloud is None or region is None:
             return out
         if block.kind is not BlockKind.DATA:
+            attrs |= _ignored(inst.body, block.origin)
             attrs |= providers.all_tags(type_, inst.body, attrs, inst.scope)
         out.resource = Resource(
             address=inst.address,
@@ -126,6 +134,18 @@ class InstanceBuilder:
     def edges(self, inst: ExpandedInstance) -> list[Edge]:
         """Return the reference edges of an instance built earlier."""
         return _edges(inst.address, self.links.targets(inst, {}))
+
+
+def _ignored(body: Mapping[str, object], origin: Origin) -> dict[str, AttrValue]:
+    """Return the arguments that Terraform leaves as they run, by the first part of their name."""
+    blocks = body.get("lifecycle")
+    lifecycle = blocks[0] if isinstance(blocks, list) and blocks else None
+    listed = lifecycle.get("ignore_changes") if isinstance(lifecycle, dict) else None
+    names = listed if isinstance(listed, list) else [listed]
+    found = sorted({m[0] for n in names if isinstance(n, str) and (m := _ARGUMENT.search(n))})
+    if not found:
+        return {}
+    return {IGNORED: AttrValue(value=[*found], source=Source.CODE, origin=origin)}
 
 
 def _edges(address: str, targets: Mapping[str, list[str]]) -> list[Edge]:

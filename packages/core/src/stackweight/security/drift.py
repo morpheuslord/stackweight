@@ -25,7 +25,7 @@ from stackweight.security.model import (
     Running,
 )
 
-__all__ = ["ANYONE", "HOLDS_DATA", "Sides", "differences", "older_state", "spoken"]
+__all__ = ["ANYONE", "HOLDS_DATA", "Sides", "differences", "left_alone", "older_state", "spoken"]
 
 ANYONE: Final = frozenset({"0.0.0.0/0", "::/0"})
 _INSIDE: Final = frozenset({"network", "closed", "addresses", "cloudflare", "cloudfront"})
@@ -85,7 +85,7 @@ def differences(
         *_settings(sides),
         *_policies(sides),
     ]
-    found = [_told(d) for d in found]
+    found = [_told(d) for d in found if not _left_alone(sides.reader, d)]
     order = {s: i for i, s in enumerate(("critical", "high", "medium", "low", "info"))}
     kinds_ = ("exposed", "opened", "not_in_code", "missing", "changed", "closed")
     return sorted(
@@ -98,6 +98,31 @@ def differences(
         ),
     )
 
+
+def _left_alone(reader: GraphReader, found: Difference) -> bool:
+    """Whether the code says that Terraform is to leave this as it runs (``ignore_changes``).
+
+    A rule that lets in anyone is told all the same: it is no less open for that.
+    """
+    if found.address is None or found.kind not in ("opened", "closed", "changed"):
+        return False
+    if found.source in ANYONE and found.kind == "opened":
+        return False
+    names = reader.known(reader.graph.resources[found.address], "ignore_changes")
+    if not isinstance(names, list):
+        return False
+    if found.kind == "changed":
+        return found.setting != "policy" and not {"all", found.setting}.isdisjoint(names)
+    return not _RULES.isdisjoint(names)
+
+
+def left_alone(sides: Sides) -> int:
+    """Return how many differences are not told because the code says so."""
+    return sum(_left_alone(sides.reader, d) for d in (*_rules(sides), *_settings(sides)))
+
+
+_RULES: Final = frozenset({"all", "ingress", "security_rule", "allow", "source_ranges"})
+"""The arguments that hold the rules of a firewall."""
 
 _BY_HAND: Final = {
     "opened": "It was added by hand.",
