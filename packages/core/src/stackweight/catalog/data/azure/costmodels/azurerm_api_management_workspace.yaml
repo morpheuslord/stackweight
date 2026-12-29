@@ -16,3 +16,5 @@ components:
       filters:
         productName: API Management
         meterName: "${attrs.service_sku.startsWith('PremiumV2') ? 'Premium v2' : attrs.service_sku.startsWith('StandardV2') ? 'Standard v2' : attrs.service_sku.part('_', 0)} Workspace Pack"
+no_charge: >-
+  the first five workspaces of a service are included

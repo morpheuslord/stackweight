@@ -17,8 +17,10 @@ it out. The one exception is named below: charges that are left out until you gi
 - **Figure worked out** is a charge by use for which nobody gave the use. It is
   [worked out](../getting-started/estimate.md#figures-nobody-gave) from the stack, with a range and a reason. Where the code
   leaves open what the rule needs, the figure is asked for after all.
-- **Left out until you give a figure** is a charge that only some stacks have, such as data copied to another region. Nothing in the
-  estimate mentions it, so look at the list for the types that you use.
+- **Left out until you give a figure** is a charge that no setting in the code causes, such as reads by a second kind of reader or
+  storage beyond what is included. Where the resource has other lines, nothing in the estimate mentions it, so look at the
+  list for the types that you use. A test checks that a resource with nothing else to show asks for the figure or says why
+  it is free, and that a charge which a setting switches on is worked out, apart from eight that the test names.
 - **Never compared** is a price filter that nobody has held against a row of the provider's list. If its names are
   wrong, the charge shows as not priced, because no such price is found. It is never $0 for that reason.
 
@@ -31,9 +33,9 @@ it out. The one exception is named below: charges that are left out until you gi
 | Known, but without a price | 20 | 86 | 37 |
 | No price for some settings | 29 | 20 | 22 |
 | Charges in the catalog | 874 | 427 | 486 |
-| Billed by use, figure worked out | 412 | 121 | 189 |
+| Billed by use, figure worked out | 412 | 123 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
-| Left out until you give a figure | 116 | 36 | 38 |
+| Left out until you give a figure | 106 | 16 | 30 |
 | Price filters never compared with a real price row | 0 | 26 | 37 |
 
 ### AWS
@@ -105,7 +107,7 @@ Compared with the documentation of `hashicorp/aws` of 2026-12-23, after version 
     | `aws_sagemaker_training_job` | A job without one type of machine, on instance groups or serverless, is billed by the group or by the tokens it learns from; add its cost as an outside service |
     | `aws_timestreaminfluxdb_db_cluster` | A cluster of InfluxDB 3 has as many nodes as its parameter group says, which the code does not show; add its nodes and what it stores as an outside service |
 
-??? note "Charges left out until you give a figure: 116"
+??? note "Charges left out until you give a figure: 106"
 
     | Type | Charge | Figure to give |
     | --- | --- | --- |
@@ -177,7 +179,6 @@ Compared with the documentation of `hashicorp/aws` of 2026-12-23, after version 
     | `aws_cloudfront_multitenant_distribution` | `data_out_south_america` | `bytes_out_per_month`, `viewer_share_south_america` |
     | `aws_cloudfront_multitenant_distribution` | `https_requests_south_america` | `requests_per_month`, `viewer_share_south_america` |
     | `aws_cloudfront_multitenant_distribution` | `data_to_origin_south_america` | `bytes_to_origin_per_month`, `viewer_share_south_america` |
-    | `aws_cloudtrail` | `extra_management_events` | `extra_management_events_per_month` |
     | `aws_cloudtrail_event_data_store` | `queries` | `scanned_bytes_per_month` |
     | `aws_cloudwatch_contributor_insight_rule` | `matched_events` | `messages_per_month` |
     | `aws_cognito_user_pool` | `federated_users` | `federated_active_users` |
@@ -189,16 +190,12 @@ Compared with the documentation of `hashicorp/aws` of 2026-12-23, after version 
     | `aws_fsx_ontap_file_system` | `capacity_pool` | `archive_stored_bytes` |
     | `aws_inspector2_enabler` | `container_rescans` | `image_rescans_per_month` |
     | `aws_iot_topic_rule` | `connection_minutes` | `connection_minutes_per_month` |
-    | `aws_kinesis_stream` | `data_out` | `sent_bytes_per_month` |
     | `aws_kinesis_video_stream` | `data_out` | `sent_bytes_per_month` |
     | `aws_launch_configuration` | `instance_hours` | `instance_count` |
     | `aws_launch_template` | `instance_hours` | `instance_count` |
     | `aws_macie2_account` | `data_inspected` | `scanned_bytes_per_month` |
-    | `aws_memorydb_cluster` | `snapshot_storage` | `snapshot_stored_bytes` |
-    | `aws_mwaa_environment` | `database_storage` | `stored_bytes` |
     | `aws_nat_gateway` | `other_data_processed` | `other_bytes_processed_per_month` |
     | `aws_prometheus_workspace` | `query_samples` | `query_samples_per_month` |
-    | `aws_rds_global_cluster` | `replicated_writes` | `replicated_writes_per_month` |
     | `aws_s3_bucket` | `infrequent_access_storage` | `infrequent_access_stored_bytes` |
     | `aws_s3_bucket` | `one_zone_storage` | `one_zone_stored_bytes` |
     | `aws_s3_bucket` | `glacier_instant_storage` | `glacier_instant_stored_bytes` |
@@ -216,15 +213,10 @@ Compared with the documentation of `hashicorp/aws` of 2026-12-23, after version 
     | `aws_s3_directory_bucket` | `data_retrieved` | `sent_bytes_per_month` |
     | `aws_s3tables_table_bucket` | `monitored_objects` | `monitored_objects` |
     | `aws_sagemaker_mlflow_tracking_server` | `storage` | `stored_bytes` |
-    | `aws_scheduler_schedule` | `runs` | `invocations_per_month` |
     | `aws_securityhub_account` | `findings` | `findings_per_month` |
-    | `aws_service_discovery_service` | `registered_instances` | `registered_instances` |
-    | `aws_service_discovery_service` | `lookups` | `requests_per_month` |
     | `aws_ses_domain_identity` | `attachments` | `sent_bytes_per_month` |
     | `aws_sesv2_email_identity` | `attachments` | `sent_bytes_per_month` |
-    | `aws_shield_protection` | `protected_transfer` | `sent_bytes_per_month` |
     | `aws_xray_group` | `traces` | `traces_per_month` |
-    | `aws_xray_sampling_rule` | `traces` | `traces_per_month` |
 
 The figures of 412 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
@@ -339,30 +331,16 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_storage_account` | Premium page blobs are billed by the size of each blob; give each disk as azurerm_managed_disk |
     | `azurerm_virtual_machine` | Unmanaged disks are page blobs of a storage account; give their size as stored data there |
 
-??? note "Charges left out until you give a figure: 36"
+??? note "Charges left out until you give a figure: 16"
 
     | Type | Charge | Figure to give |
     | --- | --- | --- |
-    | `azurerm_api_management_workspace` | `workspace_packs` | `workspace_packs` |
-    | `azurerm_application_gateway` | `v1_data_processed` | `bytes_processed_per_month` |
-    | `azurerm_automation_account` | `job_minutes` | `build_minutes_per_month` |
-    | `azurerm_bastion_host` | `data_out` | `sent_bytes_per_month` |
     | `azurerm_cdn_frontdoor_profile` | `data_to_origin` | `bytes_to_origin_per_month` |
     | `azurerm_container_registry` | `extra_storage` | `stored_bytes` |
     | `azurerm_cosmosdb_account` | `provisioned_throughput` | `provisioned_ru_per_s` |
     | `azurerm_data_factory` | `data_movement` | `diu_hours_per_month` |
     | `azurerm_data_factory` | `pipeline_activities` | `running_hours_per_month` |
-    | `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` | `running_hours_per_month` |
-    | `azurerm_data_protection_backup_instance_blob_storage` | `writes` | `write_operations_per_month` |
-    | `azurerm_data_protection_backup_instance_data_lake_storage` | `writes` | `write_operations_per_month` |
-    | `azurerm_databricks_workspace` | `all_purpose_units` | `all_purpose_dbu_per_month` |
-    | `azurerm_databricks_workspace` | `jobs_units` | `jobs_dbu_per_month` |
     | `azurerm_frontdoor` | `data_in` | `bytes_to_origin_per_month` |
-    | `azurerm_key_vault_certificate` | `renewals` | `renewals_per_month` |
-    | `azurerm_log_analytics_workspace` | `ingestion` | `log_bytes_ingested_per_month` |
-    | `azurerm_log_analytics_workspace` | `sentinel_ingestion` | `log_bytes_ingested_per_month` |
-    | `azurerm_managed_disk` | `operations` | `disk_operations_per_month` |
-    | `azurerm_monitor_action_group` | `emails` | `emails_per_month` |
     | `azurerm_monitor_workspace` | `query_samples` | `query_samples_per_month` |
     | `azurerm_network_ddos_protection_plan` | `extra_addresses` | `connections_beyond_included` |
     | `azurerm_point_to_site_vpn_gateway` | `user_hours` | `connection_minutes_per_month` |
@@ -370,15 +348,9 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_security_center_subscription_pricing` | `storage_transactions` | `transactions_over_limit_per_month` |
     | `azurerm_security_center_subscription_pricing` | `image_scans` | `image_scans_over_limit_per_month` |
     | `azurerm_signalr_service` | `messages` | `messages_per_month` |
-    | `azurerm_storage_account` | `data_retrieval` | `retrieved_bytes_per_month` |
     | `azurerm_storage_account` | `early_deletion` | `early_deleted_bytes` |
-    | `azurerm_storage_account` | `geo_replication` | `write_bytes_per_month` |
     | `azurerm_storage_queue` | `capacity` | `stored_bytes` |
-    | `azurerm_synapse_integration_runtime_azure` | `data_flow_vcores` | `running_hours_per_month` |
-    | `azurerm_synapse_sql_pool` | `storage` | `stored_bytes` |
-    | `azurerm_virtual_hub` | `data_processed` | `bytes_processed_per_month` |
     | `azurerm_virtual_network_gateway` | `extra_point_to_site` | `connections_beyond_included` |
-    | `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` | `connections_beyond_included` |
 
 ??? note "Price filters never compared with a real price row: 26"
 
@@ -391,7 +363,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     - `azurerm_security_center_storage_defender`: `storage_account`, `storage_transactions`, `malware_scanning`
     - `azurerm_security_center_subscription_pricing`: `servers`, `sql_servers`, `sql_machines`, `mysql_servers`, `postgresql_servers`, `cosmos_request_units`, `storage_accounts`, `storage_transactions`, `malware_scanning`, `container_vcpus`, `image_scans`, `app_service_instances`, `key_vaults`, `subscription`, `posture`, `dns_queries`
 
-The figures of 121 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
+The figures of 123 charges are [worked out](../getting-started/estimate.md#figures-nobody-gave).
 
 ### Google Cloud
 
@@ -458,20 +430,15 @@ Compared with the documentation of `hashicorp/google` of 2026-12-16, after versi
     | `google_vmwareengine_cluster`, `google_vmwareengine_private_cloud` | The price of this node type is on the VMware Engine pricing page; add it under services in the load definitions |
     | `google_workbench_instance` | The GPUs of the notebook are billed by the hour; describe the same machine as google_compute_instance with guest_accelerator to price them |
 
-??? note "Charges left out until you give a figure: 38"
+??? note "Charges left out until you give a figure: 30"
 
     | Type | Charge | Figure to give |
     | --- | --- | --- |
-    | `google_alloydb_cluster` | `backups` | `backup_bytes` |
-    | `google_cloudbuild_trigger` | `build_minutes` | `build_minutes_per_month` |
     | `google_container_cluster` | `pod_storage` | `pod_storage_gib` |
-    | `google_datastream_stream` | `backfill` | `backfill_bytes_per_month` |
     | `google_dialogflow_cx_agent` | `voice` | `audio_seconds_per_month` |
     | `google_healthcare_dicom_store` | `converted_data` | `transcoded_bytes_per_month` |
     | `google_healthcare_fhir_store` | `complex_requests` | `complex_requests_per_month` |
     | `google_healthcare_fhir_store` | `multi_operation_requests` | `multi_operation_requests_per_month` |
-    | `google_pubsub_subscription` | `retained_messages` | `stored_bytes` |
-    | `google_pubsub_topic` | `retained_messages` | `stored_bytes` |
     | `google_scc_event_threat_detection_custom_module` | `storage_writes` | `class_a_operations_per_month` |
     | `google_scc_event_threat_detection_custom_module` | `storage_reads` | `class_b_operations_per_month` |
     | `google_scc_event_threat_detection_custom_module` | `bigquery_analysis` | `scanned_bytes_per_month` |
@@ -496,9 +463,6 @@ Compared with the documentation of `hashicorp/google` of 2026-12-16, after versi
     | `google_scc_project_custom_module` | `storage_writes` | `class_a_operations_per_month` |
     | `google_scc_project_custom_module` | `storage_reads` | `class_b_operations_per_month` |
     | `google_scc_project_custom_module` | `bigquery_analysis` | `scanned_bytes_per_month` |
-    | `google_sourcerepo_repository` | `users` | `active_users` |
-    | `google_sql_database_instance` | `backups` | `backup_bytes` |
-    | `google_storage_bucket` | `retrieval` | `retrieved_bytes_per_month` |
     | `google_workflows_workflow` | `external_steps` | `external_steps_per_month` |
 
 ??? note "Price filters never compared with a real price row: 37"
@@ -559,6 +523,19 @@ A type that is missing here but should be in one of the lists, or a price that i
 
 What a bill holds beside prices, such as tax, support plans and discounts, is on the page
 [Pricing gaps](../reference/pricing-gaps.md).
+
+## Who sends logs
+
+The code seldom says how much is written to a store of logs, so these figures are assumed, with a wide range:
+
+- A Log Analytics workspace gets 1 GB a month from each machine, whether or not the code installs the agent that sends it.
+  The 500 MB a day that Defender for Servers Plan 2 includes for each server are not taken off.
+- Microsoft Sentinel is priced by what its workspace takes in. The names of its prices were never compared with a real row.
+- VPC flow logs, firewall logs, Cloud NAT logs, and the logs of load balancers and Cloud DNS are priced once they are switched
+  on. A log sink is followed to a bucket or a topic, not to BigQuery or another log bucket. Exclusions are not read, and with a
+  filter the low end is nothing.
+- A machine on Google Cloud or AWS sends no logs unless you give the figure, because the code doesn't show its agent.
+- The files that Azure's flow logs and diagnostic settings write to a storage account are part of its assumed 10 GB.
 
 ## Costs of a load
 

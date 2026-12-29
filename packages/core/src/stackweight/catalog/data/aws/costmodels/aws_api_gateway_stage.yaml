@@ -23,3 +23,5 @@ components:
       service: AmazonApiGateway
       filters:
         usagetype_name: "ApiGatewayCacheUsage:${tables.cache[has(attrs.cache_cluster_size) ? string(attrs.cache_cluster_size) : '0.5']}"
+no_charge: >-
+  a stage without a cache costs nothing; the requests are priced on its API

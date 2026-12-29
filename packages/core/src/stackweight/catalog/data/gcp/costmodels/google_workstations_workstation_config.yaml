@@ -24,3 +24,5 @@ components:
       service: Compute Engine
       filters:
         description_prefix: "${tables.machine_family[attrs.host[0].gce_instance[0].machine_type.capture('^(custom|[a-z0-9]+-custom|f1-micro|g1-small|m4-ultramem-224|a3-mega|a3-ultra|[a-z0-9]+)')]} Ram running in"
+no_charge: >-
+  no machine is kept started; the workstations made from it are priced on their own

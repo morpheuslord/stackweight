@@ -13,3 +13,5 @@ gaps:
       a multi-step web test has a fixed monthly price that is on the Azure Monitor page; add it as
       an outside service, or use an azurerm_application_insights_standard_web_test, which is
       priced by the run
+no_charge: >-
+  ping tests are free, and so is a test that is switched off

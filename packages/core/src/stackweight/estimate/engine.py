@@ -102,6 +102,7 @@ __all__ = ["EstimateEngine"]
 _PROGRESS_REPORTS = 50
 """Most pricing progress reports in one estimate."""
 _NONE_ASSUMED: frozenset[str] = frozenset()
+_NOTHING_APPLIES: Final = "none of its charges applies to what the code sets"
 
 
 @dataclass(slots=True)
@@ -524,6 +525,8 @@ class EstimateEngine:
             usage_key(resource.address, figures, assumed)[1],
             lambda: self._price_model(model, facts, figures, memo.outcomes, assumed, month_hours),
         )
+        if not priced:
+            return ResourceState.FREE, f"free: {model.no_charge or _NOTHING_APPLIES}", []
         unpriced = [pc.item.reason for pc in priced if not pc.item.priced]
         if unpriced and not any(pc.item.monthly_usd for pc in priced):
             return ResourceState.UNPRICED, unpriced[0], priced
@@ -559,9 +562,8 @@ class EstimateEngine:
         if plan.reads_spec:
             base["spec"] = machine_spec(self._prices, resource, attrs, region)
         out: list[PricedComponent] = []
-        for component, refs in zip(model.components, plan.references, strict=True):
-            if component.missing_usage(figures):
-                continue
+
+        def price(component: CostComponent, refs: frozenset[str]) -> None:
             activation = dict(base)
             absent = {k for k in component.optional_usage_keys if k not in figures}
             if absent:  # another component may need the key; this one asks for it with has()
@@ -581,8 +583,19 @@ class EstimateEngine:
             priced = outcomes.price(component, request, self._prices)
             if priced is not None:
                 out.append(priced)
+
+        left_out: list[tuple[CostComponent, frozenset[str]]] = []
+        for component, refs in zip(model.components, plan.references, strict=True):
+            if component.missing_usage(figures):
+                left_out.append((component, refs))
+            else:
+                price(component, refs)
         if model.gaps:
             out.extend(_gaps(model, resource, {k: base[k] for k in _READ_BY_GAPS}))
+        if not out and model.no_charge is None:
+            # Nothing would show that this resource costs anything: ask for the figures instead.
+            for component, refs in left_out:
+                price(component, refs)
         return out
 
 

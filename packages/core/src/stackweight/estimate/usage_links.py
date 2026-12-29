@@ -10,6 +10,8 @@ or worked out (:mod:`stackweight.estimate.worked_out`), the figures at this end 
   streams and the access logs of other buckets, until their lifecycle rule deletes them.
 - **Keys** are asked for once for each file written with them, and once for each object of a
   bucket that uses them, or a hundredth of that with an S3 Bucket Key.
+- **Log sinks** of Google Cloud write the logs of the stack to a bucket, until its lifecycle rule
+  deletes them, or to a topic.
 """
 
 from __future__ import annotations
@@ -71,13 +73,52 @@ _BUCKET: Final = "aws_s3_bucket"
 _GROUP: Final = "aws_cloudwatch_log_group"
 _REFERENCE: Final = re.compile(r"\$\{([^{}]+?)\.(?:arn|id|name|bucket|key_id)\}")
 
+_GCS_PAGE: Final = "https://cloud.google.com/logging/docs/export/storage"
+_SINKS: Final = (
+    "google_logging_project_sink",
+    "google_logging_folder_sink",
+    "google_logging_organization_sink",
+    "google_logging_billing_account_sink",
+)
+_SINK_TARGETS: Final = {
+    "storage.googleapis.com/": "google_storage_bucket",
+    "pubsub.googleapis.com/": "google_pubsub_topic",
+}
+"""How the destination of a sink starts, and the type it then names."""
+_ALWAYS_LOG: Final = frozenset(
+    {
+        "google_cloud_run_service",
+        "google_cloud_run_v2_job",
+        "google_cloud_run_v2_service",
+        "google_cloudfunctions2_function",
+        "google_cloudfunctions_function",
+        "google_container_cluster",
+    }
+)
+"""What sends its logs to Cloud Logging without being told to."""
+_LOG_WHEN_TOLD: Final = {
+    "google_compute_subnetwork": None,
+    "google_compute_firewall": None,
+    "google_compute_router_nat": "log_config.enable",
+    "google_compute_backend_service": "log_config.enable",
+    "google_compute_region_backend_service": "log_config.enable",
+    "google_dns_policy": "enable_logging",
+    "google_dns_managed_zone": "cloud_logging_config.enable_logging",
+}
+"""What sends logs once a setting says so: the setting, or none where ``log_config`` is enough."""
+
 type Ends = dict[str, float]
 """A figure at each end that is worked out."""
 
 
 def usage_links(graph: EstimateGraph, targets: UsageTargets, month: int) -> list[Link]:
     """Return what follows the links of ``graph``, for the month of its life that is priced."""
-    return [_LogGroups(graph, targets, month), _Buckets(graph, month), _Keys(graph)]
+    return [
+        _LogGroups(graph, targets, month),
+        _Buckets(graph, month),
+        _Keys(graph),
+        _Sinks(graph, month),
+    ]
 
 
 class _Names:
@@ -287,6 +328,97 @@ class _Keys:
             reason = f"Requests for {', '.join(named)}"
             out.append(_finding(key, REQUESTS_KEY, total, reason, _KMS_PAGE))
         return out
+
+
+class _Sinks:
+    """Sinks of Cloud Logging, and the buckets and topics they write to."""
+
+    def __init__(self, graph: EstimateGraph, month: int) -> None:
+        self._month = month
+        self._sinks: dict[str, list[str]] = {}
+        self._filtered: set[str] = set()
+        self._days: dict[str, float] = {}
+        self._writers: list[str] = []
+        sinks = _managed(graph, _SINKS)
+        if not sinks:
+            return
+        names = {type_: _Names(graph, type_, "name") for type_ in _SINK_TARGETS.values()}
+        for sink in sinks:
+            where = _at(sink, "destination")
+            for start, type_ in _SINK_TARGETS.items():
+                if not isinstance(where, str) or not where.startswith(start):
+                    continue
+                last = where if "${" in where else where.rsplit("/", 1)[-1]
+                if (target := names[type_].find(last, sink)) is not None:
+                    self._sinks.setdefault(target, []).append(sink.address)
+                    if attribute(sink, "filter"):
+                        self._filtered.add(target)
+        for target in self._sinks:
+            days = _deleted_after(attribute(graph.resources[target], "lifecycle_rule"))
+            if days is not None:
+                self._days[target] = days
+        self._writers = sorted(
+            r.address for r in _managed(graph, _ALWAYS_LOG | _LOG_WHEN_TOLD.keys()) if _logs(r)
+        )
+
+    def __call__(self, at: Mapping[str, UsageMap], _: set[tuple[str, str]]) -> list[Finding]:
+        out: list[Finding] = []
+        written = _sum(at, self._writers, LOG_INGESTED_KEY) if self._sinks else None
+        if written is None:
+            return out
+        for target, sinks in sorted(self._sinks.items()):
+            audit, files = _sum(at, sinks, DELIVERED_BYTES), _sum(at, sinks, DELIVERED_OBJECTS)
+            if audit is None or files is None:
+                continue
+            taken = {end: written[end] + audit[end] for end in written}
+            if target in self._filtered and "low" in taken:
+                taken["low"] = 0.0
+            named = f"the logs of {_list(self._writers)} and " if self._writers else ""
+            what = f"{named}the audit logs of the stack, sent by {_list(sinks)}"
+            if target in self._filtered:
+                what += ", as if its filter let all of them through"
+            if ".google_pubsub_topic." in f".{target}":
+                key = "bytes_published_per_month"
+                out.append(_finding(target, key, taken, f"Carries {what}", _GCS_PAGE))
+                continue
+            days = self._days.get(target)
+            months = months_kept(self._month, days / DAYS_PER_MONTH if days else math.inf)
+            held = {end: value * months for end, value in taken.items()}
+            time = f"for {days:g} days" if days else "for ever"
+            out.append(_finding(target, STORED_KEY, held, f"Holds {what}, kept {time}", _GCS_PAGE))
+            reason = "Assumed: five kinds of logs, each with a file every hour"
+            out.append(_finding(target, "class_a_operations_per_month", files, reason, _GCS_PAGE))
+            reason = "Assumed: each file is read once"
+            out.append(_finding(target, "class_b_operations_per_month", files, reason, _GCS_PAGE))
+        return out
+
+
+def _logs(resource: Resource) -> bool:
+    """Whether a resource of Google Cloud sends logs, by its type or its settings."""
+    if resource.type in _ALWAYS_LOG:
+        return True
+    setting = _LOG_WHEN_TOLD[resource.type]
+    return bool(_at(resource, "log_config")) if setting is None else _at(resource, setting) is True
+
+
+def _deleted_after(rules: object) -> float | None:
+    """Return the age in days at which a rule of a Cloud Storage bucket deletes its objects."""
+    days: list[float] = []
+    for rule in rules if isinstance(rules, list) else ():
+        if not isinstance(rule, Mapping):
+            continue
+        action, condition = (_first(rule.get(name)) for name in ("action", "condition"))
+        # A rule for some of the objects says nothing about the others.
+        others = {k for k, v in condition.items() if v} - {"age"}
+        age = as_number(condition.get("age"))
+        if action.get("type") == "Delete" and age and not others:
+            days.append(age)
+    return min(days, default=None)
+
+
+def _first(block: object) -> Mapping[str, Any]:
+    found = block[0] if isinstance(block, list) and block else block
+    return found if isinstance(found, Mapping) else {}
 
 
 def _keys_named(resource: Resource, keys: _Names) -> list[str]:

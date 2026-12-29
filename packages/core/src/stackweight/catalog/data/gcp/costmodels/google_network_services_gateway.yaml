@@ -24,3 +24,5 @@ components:
       service: Networking
       filters:
         description: "Networking Cloud SWP Standard Data Processing"
+no_charge: >-
+  an open mesh gateway is free; its proxies are your own

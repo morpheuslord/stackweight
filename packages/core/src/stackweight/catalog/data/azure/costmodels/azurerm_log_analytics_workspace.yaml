@@ -16,7 +16,6 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
-    skip_without_usage: true
     when: "!(has(attrs.sku) && attrs.sku in ['CapacityReservation', 'Free']) && !(has(attrs.has_sentinel) && attrs.has_sentinel)"
     filters_checked: 2026-12-25
     price:
@@ -30,7 +29,6 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
-    skip_without_usage: true
     when: "!(has(attrs.sku) && attrs.sku in ['CapacityReservation', 'Free']) && has(attrs.has_sentinel) && attrs.has_sentinel"
     price:
       service: Sentinel

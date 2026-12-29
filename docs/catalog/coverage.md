@@ -9,7 +9,7 @@ Do not edit it by hand.
 |---|---|---|---|---|
 | AWS | 396 | 1263 | 20 | 3 |
 | Azure | 273 | 876 | 7 | 6 |
-| Google Cloud | 226 | 1266 | 5 | 2 |
+| Google Cloud | 226 | 1266 | 7 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
 | Netlify | 1 | 10 | 0 | 0 |
@@ -4825,7 +4825,7 @@ Free types (no charge of their own):
 
 | Rule | Scope | Applies to | What it catches |
 |---|---|---|---|
-| `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs all send logs there by default. |
+| `aws.cloudwatch_logs` | resource | `aws_lambda_function`, `aws_ecs_task_definition`, `aws_api_gateway_stage`, `aws_flow_log`, `aws_eks_cluster`, `aws_db_instance`, `aws_rds_cluster`, `aws_docdb_cluster`, `aws_neptune_cluster` | CloudWatch Logs charges per GB ingested. Lambda functions, ECS tasks using the awslogs driver, API Gateway access logs and VPC flow logs send logs there by default, and so do the control plane of an EKS cluster and a database once the code switches their logs on. |
 | `aws.cross_az_transfer` | flow | `*` | Data between availability zones in the same region is charged per GB in each direction: once leaving the source zone and once entering the target zone. Traffic to and from regional services and application load balancers is not charged this way, and a network load balancer only with cross-zone load balancing. When AWS picks the zone (a database or cache in a multi-zone subnet group), the estimate charges the expected share that crosses zones. |
 | `aws.documentdb_extended_support` | resource | `aws_docdb_cluster_instance` | DocumentDB 3.6 left standard support on 30 March 2026. Every vCPU hour of its instances is charged on top, twice as much from the third year. |
 | `aws.ebs_data_volumes` | resource | `aws_instance` | Volumes written inside an instance (ebs_block_device) are charged like volumes of their own: their size, and the IOPS and throughput above what gp3 includes. Without a type AWS makes gp2. |
@@ -4856,6 +4856,8 @@ Free types (no charge of their own):
 | `gcp.cloud_logging_ingestion` | resource | `google_container_cluster`, `google_cloud_run_v2_service`, `google_cloud_run_service`, `google_cloud_run_v2_job`, `google_cloudfunctions2_function`, `google_cloudfunctions_function` | Cloud Logging charges per GiB of logs stored above the free allotment each project gets per month. GKE clusters, Cloud Run services and functions write logs by default. The free allotment is shared by the whole project. |
 | `gcp.egress` | flow | `*` | Google Cloud charges per GiB for data sent to the internet, between regions and between zones in the same region. A hosted service in the same region is reached at the inter-zone rate. The rate to another region depends on the pair of regions; the estimate uses the lowest one listed from the sending region and names the others as alternatives. |
 | `gcp.external_ip` | resource | `google_compute_instance` | An access_config block without nat_ip gives the instance an ephemeral external IPv4 address, which is charged by the hour like a static one. Static addresses (google_compute_address) are priced by their own cost model. Forwarding rule addresses are covered by the forwarding rule's charge. |
+| `gcp.network_logs` | resource | `google_compute_subnetwork`, `google_compute_firewall`, `google_compute_router_nat` | VPC Flow Logs, firewall rule logs and Cloud NAT logs go to Cloud Logging, which has a price of its own for each GiB of them and no free allotment. |
+| `gcp.request_logs` | resource | `google_compute_backend_service`, `google_compute_region_backend_service`, `google_dns_policy`, `google_dns_managed_zone` | With logging switched on, each request to a backend service and each DNS query writes a line to Cloud Logging, which charges per GiB above the free allotment of the project. |
 | `gcp.vm_logging` | resource | `google_compute_instance`, `google_compute_instance_group_manager`, `google_compute_region_instance_group_manager` | A virtual machine sends logs to Cloud Logging once the Ops Agent is installed on it, which no template does by itself. Give log_bytes_ingested_per_month for machines that have it. |
 | `mongodbatlas.data_transfer` | flow | `mongodbatlas_advanced_cluster`, `mongodbatlas_cluster` | Atlas passes on the cloud's transfer charge for data its clusters send: least inside the region, more to another region and most to the internet. The page gives a range; the estimate uses the top of the range inside a region and the lowest rate elsewhere, which is the rate for United States regions. |
 
@@ -5071,6 +5073,8 @@ component unpriced with reason `price_not_found`; it never produces a wrong pric
 | rule `aws.cloudwatch_logs` | `ecs_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
 | rule `aws.cloudwatch_logs` | `access_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
 | rule `aws.cloudwatch_logs` | `flow_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cloudwatch_logs` | `control_plane_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
+| rule `aws.cloudwatch_logs` | `database_log_ingestion` | AmazonCloudWatch | `productFamily: Data Payload`; `usagetype_suffix: DataProcessing-Bytes` |
 | rule `aws.cross_az_transfer` | `inter_zone_transfer` | AWSDataTransfer | `productFamily: Data Transfer`; `transferType: IntraRegion`; `usagetype_not_contains: Global`; `usagetype_suffix: DataTransfer-Regional-Bytes` |
 | rule `aws.documentdb_extended_support` | `extended_support_vcpu_hours` | AmazonDocDB | `usagetype_name: ExtendedSupport:${'2028-03-31' <= priced_on ? 'Yr3' : 'Yr1-Yr2'}:DocumentDB3.6:${resource.attrs.instance_class.part('.', 1)}` |
 | rule `aws.ebs_snapshots` | `snapshot_storage` | AmazonEC2 | `productFamily: Storage Snapshot`; `usagetype_suffix: EBS:SnapshotUsage` |

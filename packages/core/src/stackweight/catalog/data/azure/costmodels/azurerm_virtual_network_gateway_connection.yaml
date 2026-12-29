@@ -18,3 +18,5 @@ components:
       filters:
         skuName: "${attrs.gateway_sku}"
         meterName_contains: S2S Connection
+no_charge: >-
+  the first ten tunnels are included in the price of the gateway

@@ -459,10 +459,17 @@
   reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
 
 - types: [azurerm_log_analytics_workspace]
+  usage_key: log_bytes_ingested_per_month
+  value: "(stack.machines + stack.node_vcpus / 4.0 + 0.1 * (double(stack.types['azurerm_linux_function_app']) + double(stack.types['azurerm_windows_function_app']) + double(stack.types['azurerm_function_app']) + double(stack.types['azurerm_function_app_flex_consumption'])) + 1.0) * 1073741824.0 / double(stack.types['azurerm_log_analytics_workspace'])"
+  range: [0.1, 20]
+  reason: "Assumed: 1 GB of logs a month from each machine or Kubernetes node of four vCPUs, 0.1 GB from each function app and 1 GB for the rest, shared by the workspaces of the stack; diagnostic settings and Application Insights pay for their own"
+  reference: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/cost-logs
+
+- types: [azurerm_log_analytics_workspace]
   usage_key: retained_bytes
-  value: "(double(stack.types['azurerm_application_insights']) + double(stack.types['azurerm_monitor_diagnostic_setting']) + 1.0) * 1073741824.0 / double(stack.types['azurerm_log_analytics_workspace']) * (attrs.retention_in_days - (has(attrs.has_sentinel) && attrs.has_sentinel ? 90.0 : 31.0)) / 30.0"
-  range: [0.1, 10]
-  reason: "Assumed: 1 GB a month from each source of logs in the stack, for the months past the days that are included"
+  value: "(usage.log_bytes_ingested_per_month + (double(stack.types['azurerm_application_insights']) + double(stack.types['azurerm_monitor_diagnostic_setting'])) * 1073741824.0 / double(stack.types['azurerm_log_analytics_workspace'])) * (attrs.retention_in_days - (has(attrs.has_sentinel) && attrs.has_sentinel ? 90.0 : 31.0)) / 30.0"
+  range: [0.5, 2]
+  reason: "What the workspace takes in, and an assumed 1 GB a month from each diagnostic setting and Application Insights, for the months past the days that are included"
   reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
 
 - types: [azurerm_monitor_workspace]
@@ -506,3 +513,130 @@
   range: [0, 20]
   reason: "Assumed: 100 devices"
   reference: https://azure.microsoft.com/en-us/pricing/details/iot-hub/
+
+- types: [azurerm_storage_account]
+  usage_key: write_bytes_per_month
+  when: "attrs.account_replication_type.contains('G')"
+  value: "usage.stored_bytes * 0.1"
+  range: [0, 10]
+  reason: "Assumed: a tenth of what is stored is written anew each month and copied to the second region"
+  reference: https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+
+- types: [azurerm_storage_account]
+  usage_key: retrieved_bytes_per_month
+  when: "attrs.access_tier in ['Cool', 'Cold']"
+  value: "usage.stored_bytes * 0.05"
+  range: [0, 20]
+  reason: "Assumed: a twentieth of what is stored in a cool tier is read each month"
+  reference: https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+
+- types: [azurerm_cosmosdb_account]
+  usage_key: backup_stored_bytes
+  when: "attrs.backup[0].type == 'Continuous' && !(has(attrs.backup[0].tier) && attrs.backup[0].tier == 'Continuous7Days')"
+  value: "usage.stored_bytes"
+  range: [1, 1]
+  reason: "Continuous backup of 30 days is billed for the size of the data"
+  reference: https://azure.microsoft.com/en-us/pricing/details/cosmos-db/autoscale-provisioned/
+
+- types: [azurerm_application_gateway]
+  usage_key: bytes_processed_per_month
+  when: "!(attrs.sku[0].tier in ['Standard_v2', 'WAF_v2', 'Basic'])"
+  value: "10.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10 GB a month; a load gives a figure of its own"
+  reference: https://azure.microsoft.com/en-us/pricing/details/application-gateway/
+
+- types: [azurerm_bastion_host]
+  usage_key: sent_bytes_per_month
+  value: "1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 1 GB a month sent by sessions"
+  reference: https://azure.microsoft.com/en-us/pricing/details/azure-bastion/
+
+- types: [azurerm_virtual_hub]
+  usage_key: bytes_processed_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10 GB a month between networks"
+  reference: https://azure.microsoft.com/en-us/pricing/details/virtual-wan/
+
+- types: [azurerm_synapse_sql_pool]
+  usage_key: stored_bytes
+  value: "100.0 * 1073741824.0"
+  range: [0.1, 100]
+  reason: "Assumed: 100 GB of data; give your own size"
+  reference: https://azure.microsoft.com/en-us/pricing/details/synapse-analytics/
+
+- types: [azurerm_data_protection_backup_instance_blob_storage, azurerm_data_protection_backup_instance_data_lake_storage]
+  usage_key: write_operations_per_month
+  value: "10000"
+  range: [0, 100]
+  reason: "Assumed, light use: 10,000 writes to the vault a month"
+  reference: https://azure.microsoft.com/en-us/pricing/details/backup/
+
+- types: [azurerm_automation_account]
+  usage_key: build_minutes_per_month
+  value: "300"
+  range: [0, 10]
+  reason: "Assumed, light use: 300 minutes of jobs a month, ten a day"
+  reference: https://azure.microsoft.com/en-us/pricing/details/automation/
+
+- types: [azurerm_data_factory_integration_runtime_azure, azurerm_synapse_integration_runtime_azure]
+  usage_key: running_hours_per_month
+  value: "10"
+  range: [0, 30]
+  reason: "Assumed, light use: ten hours of data flows a month; nothing is billed while the runtime is idle"
+  reference: https://azure.microsoft.com/en-us/pricing/details/data-factory/data-pipeline/
+
+- types: [azurerm_databricks_workspace]
+  usage_key: all_purpose_dbu_per_month
+  value: "20"
+  range: [0, 100]
+  reason: "Assumed, light use: 20 units of notebook work a month; give your own, because it is most of the price"
+  reference: https://azure.microsoft.com/en-us/pricing/details/databricks/
+
+- types: [azurerm_databricks_workspace]
+  usage_key: jobs_dbu_per_month
+  value: "20"
+  range: [0, 100]
+  reason: "Assumed, light use: 20 units of jobs a month; give your own, because it is most of the price"
+  reference: https://azure.microsoft.com/en-us/pricing/details/databricks/
+
+- types: [azurerm_key_vault_certificate]
+  usage_key: renewals_per_month
+  when: "!(attrs.certificate_policy[0].issuer_parameters[0].name in ['Self', 'Unknown'])"
+  value: "1.0 / 12.0"
+  range: [0.5, 4]
+  reason: "Assumed: a certificate of a public authority renews once a year"
+  reference: https://azure.microsoft.com/en-us/pricing/details/key-vault/
+
+- types: [azurerm_monitor_action_group]
+  usage_key: emails_per_month
+  when: "has(attrs.email_receiver) && size(attrs.email_receiver) > 0"
+  value: "100"
+  range: [0, 20]
+  reason: "Assumed, light use: a hundred alert emails a month"
+  reference: https://azure.microsoft.com/en-us/pricing/details/monitor/
+
+- types: [azurerm_virtual_network_gateway_connection]
+  usage_key: connections_beyond_included
+  when: "stack.types['azurerm_virtual_network_gateway_connection'] > 10"
+  value: "double(stack.types['azurerm_virtual_network_gateway_connection'] - 10) / double(stack.types['azurerm_virtual_network_gateway_connection'])"
+  range: [1, 1]
+  reason: "Ten tunnels are included; the rest are shared by the connections of the stack, taken to be on one gateway"
+  reference: https://azure.microsoft.com/en-us/pricing/details/vpn-gateway/
+
+- types: [azurerm_api_management_workspace]
+  usage_key: workspace_packs
+  when: "stack.types['azurerm_api_management_workspace'] > 5"
+  value: "double((stack.types['azurerm_api_management_workspace'] - 1) / 5) / double(stack.types['azurerm_api_management_workspace'])"
+  range: [1, 1]
+  reason: "Five workspaces are included; the packs of five after them are shared by the workspaces of the stack, taken to be on one service"
+  reference: https://azure.microsoft.com/en-us/pricing/details/api-management/
+
+- types: [azurerm_managed_disk]
+  usage_key: disk_operations_per_month
+  value: "1000000"
+  range: [0, 50]
+  reason: "Assumed, light use: a million reads and writes a month"
+  reference: https://azure.microsoft.com/en-us/pricing/details/managed-disks/

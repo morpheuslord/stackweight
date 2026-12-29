@@ -42,3 +42,5 @@ gaps:
     reason: >-
       the price of spot instances changes from hour to hour and is not in the price
       list; add what you expect to pay as an outside service
+no_charge: >-
+  no machines are asked for

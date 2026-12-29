@@ -15,3 +15,5 @@ components:
       region: aws-other
       filters:
         usagetype: ActionEnabledBudgetsUsage
+no_charge: >-
+  a budget without actions is free

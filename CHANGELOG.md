@@ -34,6 +34,10 @@ came before it are summed up in its entry.
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which
   lowest and highest cost, and why, and its range includes that. Azure and Google Cloud have the same. Your own figure or a
   load definition always wins; `worked_out_usage: false` switches it off.
+- Logs are priced where the code does not say who sends them: what a Log Analytics workspace takes in, with Microsoft Sentinel or
+  without, the network, load balancer and DNS logs of Google Cloud and the bucket or topic its log sinks write to, and the logs
+  an EKS cluster or a database sends to CloudWatch. A type with nothing to bill says why it is free, and a test finds any that
+  shows nothing at all.
 - The protection plans of GuardDuty are priced at the detector: S3, EKS, Lambda, RDS, malware and runtime.
 - Few types are left without a price. Of those that the Terraform providers document, the catalog does not know 112 on AWS
   (266 before), 1 on Azure (162) and 81 on Google Cloud (707). Every other one has a price, is free, or says what to add. New

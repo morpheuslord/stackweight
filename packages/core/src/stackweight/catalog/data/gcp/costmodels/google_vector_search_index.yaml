@@ -15,3 +15,5 @@ components:
       service: Vector Search
       filters:
         description: "Vector Search V2 ${(has(attrs.dedicated_infrastructure) && size(attrs.dedicated_infrastructure) > 0 && has(attrs.dedicated_infrastructure[0].mode) && attrs.dedicated_infrastructure[0].mode == 'STORAGE_OPTIMIZED') ? 'Storage' : 'Performance'} Optimized Capacity Unit"
+no_charge: >-
+  nothing serves the index yet

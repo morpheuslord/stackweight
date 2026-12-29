@@ -66,3 +66,5 @@ components:
       service: AmazonBedrock
       filters:
         usagetype_name: Guardrail-AutomatedReasoningPolicyUnitsConsumed
+no_charge: >-
+  no policy of the guardrail that is billed is switched on

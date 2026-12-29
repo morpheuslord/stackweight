@@ -11,3 +11,5 @@ gaps:
     reason: >-
       a Premium control package adds a percentage to every charge in its folder; which resources
       are in the folder is not in the code
+no_charge: >-
+  the control packages of the Free tier add nothing

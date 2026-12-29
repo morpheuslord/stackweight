@@ -12,3 +12,5 @@ gaps:
     reason: >-
       the workspace is not in this stack, so its logs are not known; add the GB it takes in each month
       with the price from the Microsoft Sentinel page as an outside service
+no_charge: >-
+  its price for each GB is on the workspace, in place of the price of the logs

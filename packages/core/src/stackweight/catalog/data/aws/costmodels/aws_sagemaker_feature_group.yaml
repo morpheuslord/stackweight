@@ -64,3 +64,5 @@ components:
       service: AmazonSageMaker
       filters:
         usagetype_name: "FeatureStore:InMemoryStorage"
+no_charge: >-
+  the online store is off; the offline store is priced on its bucket

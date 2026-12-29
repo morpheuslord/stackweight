@@ -11,3 +11,5 @@ gaps:
     reason: >-
       an S1 bot pays for each message on premium channels such as Direct Line; add your monthly
       messages with the rate of the Bot Service page as an outside service
+no_charge: >-
+  the F0 tier is free up to its limit

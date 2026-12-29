@@ -15,3 +15,5 @@ components:
       service: Apigee
       filters:
         description_prefix: "Apigee Advanced API Security Add-on: number of API requests"
+no_charge: >-
+  API security, the add-on with a price of its own, is off

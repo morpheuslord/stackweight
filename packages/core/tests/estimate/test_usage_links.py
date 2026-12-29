@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import math
-from decimal import Decimal
 from functools import cache
 
 import pytest
-from support.estimating import MemoryPrices
+from support.estimating import AnyPrice
 from support.fixture_snapshot import FIXTURES
 from support.matrix_checks import in_region
 
@@ -20,32 +19,10 @@ from stackweight.estimate.usage_keys import unknown_keys
 from stackweight.graph.build import build_graph
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.registry import parse_stack
-from stackweight.pricing.source import PricePoint, PriceQuery
 
 STACK = FIXTURES / "stacks" / "watched_vpc"
 CFN = "cloudformation"
 DAYS = 365 / 12
-
-
-class _AnyPrice(MemoryPrices):
-    """Every price asked for is a dollar, as only quantities matter here."""
-
-    def find(self, query: PriceQuery) -> list[PricePoint]:
-        named = {
-            "usagetype" if name.startswith("usagetype") else name: value.strip("*")
-            for name, value in query.filters.items()
-            if not name.endswith("not_contains")
-        }
-        point = PricePoint(
-            sku="any",
-            usd_per_unit=Decimal(1),
-            unit=query.unit or "each",
-            tier_start=Decimal(0),
-            tier_end=None,
-            attributes={"usagetype": "any", **named},
-            snapshot_id="any",
-        )
-        return [point]
 
 
 @cache
@@ -55,7 +32,7 @@ def _stack() -> ParsedStack:
 
 def _estimate(usage: dict[str, dict[str, float]] | None = None, month: int = 1) -> Estimate:
     catalog = Catalog.load_builtin()
-    engine = EstimateEngine(catalog, _AnyPrice())
+    engine = EstimateEngine(catalog, AnyPrice())
     graph = build_graph(_stack(), catalog)
     return engine.estimate(
         graph, usage or {}, PricingAdjustments(), context=UsageContext(month=month)
@@ -76,7 +53,7 @@ def test_nothing_of_the_stack_is_left_without_a_price() -> None:
     counts = found.coverage.counts
     assert (counts[ResourceState.UNPRICED], found.coverage.partly_priced) == (0, 0)
     assert found.coverage.score == 1
-    before = EstimateEngine(Catalog.load_builtin(), _AnyPrice()).estimate(
+    before = EstimateEngine(Catalog.load_builtin(), AnyPrice()).estimate(
         build_graph(_stack(), Catalog.load_builtin()),
         {},
         PricingAdjustments(worked_out_usage=False),

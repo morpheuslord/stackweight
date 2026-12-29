@@ -236,6 +236,61 @@
   range: [0.1, 100]
   reason: "Assumed, light use: 10 GB of changes a month"
   reference: https://cloud.google.com/datastream/pricing
+# Logs come before the buckets and topics that a sink writes them to, which take their figures from here.
+- types: [google_compute_subnetwork]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.log_config) && size(attrs.log_config) > 0 && !has(usage.log_bytes_ingested_per_month)"
+  value: "(stack.machines + stack.node_vcpus / 4.0 + 1.0) * 2.0 * 1073741824.0 * (has(attrs.log_config[0].flow_sampling) ? attrs.log_config[0].flow_sampling : 0.5) / double(stack.types['google_compute_subnetwork'])"
+  range: [0.1, 10]
+  reason: "Assumed: 2 GB of flow records a month for each machine or Kubernetes node of four vCPUs, times the share the subnet samples, shared by the subnets of the stack"
+  reference: https://cloud.google.com/vpc/docs/flow-logs
+
+- types: [google_compute_router_nat]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.log_config) && attrs.log_config[0].enable == true && !has(usage.log_bytes_ingested_per_month)"
+  value: "usage.bytes_processed_per_month * 0.005"
+  range: [0.1, 10]
+  reason: "Assumed: a record of 500 bytes for every 100 KB that goes through the gateway"
+  reference: https://cloud.google.com/nat/docs/monitoring
+
+- types: [google_compute_firewall]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.log_config) && size(attrs.log_config) > 0 && !has(usage.log_bytes_ingested_per_month)"
+  value: "(stack.machines + stack.node_vcpus / 4.0 + 1.0) * 0.5 * 1073741824.0 / double(stack.types['google_compute_firewall'])"
+  range: [0, 20]
+  reason: "Assumed: 0.5 GB of connection records a month for each machine, shared by the rules of the stack"
+  reference: https://cloud.google.com/firewall/docs/firewall-rules-logging
+
+- types: [google_compute_backend_service, google_compute_region_backend_service]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.log_config) && attrs.log_config[0].enable == true && !has(usage.log_bytes_ingested_per_month)"
+  value: "(has(stack.requests_per_month) ? stack.requests_per_month : 100000.0) * 1500.0 * (has(attrs.log_config[0].sample_rate) ? attrs.log_config[0].sample_rate : 1.0) / double(stack.types['google_compute_backend_service'] + stack.types['google_compute_region_backend_service'])"
+  range: [0.3, 5]
+  reason: "Assumed: 1.5 KB for each request that is sampled, shared by the backend services of the stack, with 100,000 requests a month when there is no load"
+  reference: https://cloud.google.com/load-balancing/docs/https/https-logging-monitoring
+
+- types: [google_dns_policy, google_dns_managed_zone]
+  usage_key: log_bytes_ingested_per_month
+  when: "((has(attrs.enable_logging) && attrs.enable_logging == true) || (has(attrs.cloud_logging_config) && attrs.cloud_logging_config[0].enable_logging == true)) && !has(usage.log_bytes_ingested_per_month)"
+  value: "1000000.0 * 500.0"
+  range: [0, 20]
+  reason: "Assumed, light use: a million queries a month of 500 bytes each"
+  reference: https://cloud.google.com/dns/docs/monitoring
+
+- types: [google_logging_project_sink, google_logging_folder_sink, google_logging_organization_sink, google_logging_billing_account_sink]
+  usage_key: delivered_log_bytes_per_month
+  value: "(double(stack.resources) * 5000000.0 + stack.machines * 100000000.0) / double(stack.types['google_logging_project_sink'] + stack.types['google_logging_folder_sink'] + stack.types['google_logging_organization_sink'] + stack.types['google_logging_billing_account_sink'])"
+  range: [0.1, 20]
+  reason: "Assumed: 5 MB of audit logs a month for each resource and 100 MB for each machine, shared by the sinks of the stack"
+  reference: https://cloud.google.com/logging/docs/export/configure_export_v2
+
+- types: [google_logging_project_sink, google_logging_folder_sink, google_logging_organization_sink, google_logging_billing_account_sink]
+  usage_key: delivered_log_objects_per_month
+  value: "month_hours * 5.0"
+  range: [0.2, 10]
+  reason: "Assumed: five kinds of logs, each with a file every hour"
+  reference: https://cloud.google.com/logging/docs/export/storage
+
 - types: [google_pubsub_topic]
   usage_key: bytes_published_per_month
   when: "!has(usage.bytes_published_per_month)"
@@ -715,3 +770,67 @@
   range: [1, 1]
   reason: No calls, because nothing in the code shows any; set the sessions if you have them
   reference: https://cloud.google.com/products/conversational-agents
+
+- types: [google_pubsub_topic]
+  usage_key: stored_bytes
+  when: "has(attrs.message_retention_duration) && !has(usage.stored_bytes)"
+  value: "usage.bytes_published_per_month * double(attrs.message_retention_duration.replace('s', '')) / 2628000.0"
+  range: [1, 1]
+  reason: "What is published during the time the topic keeps messages"
+  reference: https://cloud.google.com/pubsub/pricing
+
+- types: [google_pubsub_subscription]
+  usage_key: stored_bytes
+  when: "has(attrs.retain_acked_messages) && attrs.retain_acked_messages == true && !has(usage.stored_bytes)"
+  value: "usage.bytes_delivered_per_month * double((has(attrs.message_retention_duration) ? attrs.message_retention_duration : '604800s').replace('s', '')) / 2628000.0"
+  range: [1, 1]
+  reason: "What is delivered during the time the subscription keeps messages, seven days unless it says otherwise"
+  reference: https://cloud.google.com/pubsub/pricing
+
+- types: [google_sql_database_instance]
+  usage_key: backup_bytes
+  when: "has(attrs.settings[0].backup_configuration) && attrs.settings[0].backup_configuration[0].enabled == true && !has(usage.backup_bytes)"
+  value: "double(attrs.settings[0].disk_size) * 1073741824.0 * 0.5"
+  range: [0.1, 6]
+  reason: "Assumed: the backups that are kept come to half the size of the disk, because each holds only what changed"
+  reference: https://cloud.google.com/sql/docs/mysql/backup-recovery/backups
+
+- types: [google_alloydb_cluster]
+  usage_key: backup_bytes
+  when: "!(has(attrs.automated_backup_policy) && has(attrs.automated_backup_policy[0].enabled) && attrs.automated_backup_policy[0].enabled == false) && !has(usage.backup_bytes)"
+  value: "usage.stored_bytes * 1.5"
+  range: [0.5, 8]
+  reason: "Assumed: a full copy and the changes of the 14 days that automated backups are kept"
+  reference: https://cloud.google.com/alloydb/docs/backup/overview
+
+- types: [google_storage_bucket]
+  usage_key: retrieved_bytes_per_month
+  when: "attrs.storage_class in ['NEARLINE', 'COLDLINE', 'ARCHIVE'] && !has(usage.retrieved_bytes_per_month)"
+  value: "usage.stored_bytes * 0.05"
+  range: [0, 20]
+  reason: "Assumed: a twentieth of what is stored in a colder class is read each month"
+  reference: https://cloud.google.com/storage/pricing
+
+- types: [google_datastream_stream]
+  usage_key: backfill_bytes_per_month
+  when: "has(attrs.backfill_all) && !has(usage.backfill_bytes_per_month)"
+  value: "10.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed: a first copy of 10 GB, in the month the stream starts"
+  reference: https://cloud.google.com/datastream/pricing
+
+- types: [google_cloudbuild_trigger]
+  usage_key: build_minutes_per_month
+  when: "!has(usage.build_minutes_per_month)"
+  value: "100"
+  range: [0, 30]
+  reason: "Assumed, light use: 20 builds of five minutes a month"
+  reference: https://cloud.google.com/build/pricing
+
+- types: [google_sourcerepo_repository]
+  usage_key: active_users
+  when: "!has(usage.active_users)"
+  value: "5"
+  range: [0.2, 4]
+  reason: "Assumed: five users or fewer, who are free"
+  reference: https://cloud.google.com/source-repositories/pricing

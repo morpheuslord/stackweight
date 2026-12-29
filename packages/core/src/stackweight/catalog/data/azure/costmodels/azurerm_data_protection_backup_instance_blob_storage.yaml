@@ -32,3 +32,6 @@ components:
         meterName: "Azure Blob ${tables.redundancy[attrs.vault_redundancy]} Write Operations"
 tables:
   redundancy: {LocallyRedundant: LRS, ZoneRedundant: ZRS, GeoRedundant: GRS}
+no_charge: >-
+  operational backup has no fee; it uses the versions of the storage account, which are billed
+  there

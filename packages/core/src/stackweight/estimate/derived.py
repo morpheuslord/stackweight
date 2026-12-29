@@ -185,9 +185,31 @@ _DB_CLUSTER: Final = "aws_rds_cluster"
 _FUNCTION: Final = "aws_lambda_function"
 _FLOW_LOG: Final = "aws_flow_log"
 _LOG_WRITERS: Final = frozenset(
-    {_FUNCTION, _FLOW_LOG, "aws_ecs_task_definition", "aws_api_gateway_stage"}
+    {
+        _FUNCTION,
+        _FLOW_LOG,
+        "aws_ecs_task_definition",
+        "aws_api_gateway_stage",
+        "aws_eks_cluster",
+        "aws_db_instance",
+        "aws_rds_cluster",
+    }
 )
 """What pays for the logs it sends itself, so that its log group does not."""
+_NAMED_GROUPS: Final = {
+    "aws_eks_cluster": ("enabled_cluster_log_types", "name", "/aws/eks/{name}/cluster"),
+    "aws_db_instance": (
+        "enabled_cloudwatch_logs_exports",
+        "identifier",
+        "/aws/rds/instance/{name}/{kind}",
+    ),
+    "aws_rds_cluster": (
+        "enabled_cloudwatch_logs_exports",
+        "cluster_identifier",
+        "/aws/rds/cluster/{name}/{kind}",
+    ),
+}
+"""What switches the logs of a service on, what names it, and the log group AWS writes to."""
 _TASK_LOG_GROUP: Final = re.compile(r'"awslogs-group"\s*:\s*"([^"]+)"')
 _GROUP_REFERENCE: Final = re.compile(r"\$\{(aws_cloudwatch_log_group\.[^}]+)\.(?:arn|name|id)\}")
 
@@ -407,6 +429,14 @@ def _log_group(resource: Resource) -> str | None:
         first = access.value[0] if access is not None and isinstance(access.value, list) else None
         group = first.get("destination_arn") if isinstance(first, dict) else None
         return group if isinstance(group, str) else None
+    if resource.type in _NAMED_GROUPS:
+        exported, name_key, group_name = _NAMED_GROUPS[resource.type]
+        kinds, name = attribute(resource, exported), attribute(resource, name_key)
+        if not isinstance(kinds, list) or not kinds or not isinstance(name, str):
+            return None
+        # A database writes each kind of log to a group of its own.
+        one = "{kind}" not in group_name or len(kinds) == 1
+        return group_name.format(name=name, kind=kinds[0]) if one else None
     settings = resource.attributes.get("logging_config")
     if settings is not None:
         blocks = settings.value if isinstance(settings.value, list) else [None]

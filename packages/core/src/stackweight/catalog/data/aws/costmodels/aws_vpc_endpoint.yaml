@@ -56,3 +56,5 @@ components:
       service: AmazonVPC
       filters:
         usagetype_name: VpcEndpoint-Resource-Hours
+no_charge: >-
+  gateway endpoints are free

@@ -24,3 +24,5 @@ components:
       service: AmazonCloudWatch
       filters:
         usagetype_name: "CW:InternetMonitor-CityNetwork"
+no_charge: >-
+  it watches no resource yet

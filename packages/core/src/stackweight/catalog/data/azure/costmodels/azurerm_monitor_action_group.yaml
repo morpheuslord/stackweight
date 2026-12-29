@@ -21,3 +21,5 @@ gaps:
     reason: >-
       text messages and calls are billed by country; add the number you expect as an outside
       service with the price from the Azure Monitor page
+no_charge: >-
+  it sends no email, text message or call

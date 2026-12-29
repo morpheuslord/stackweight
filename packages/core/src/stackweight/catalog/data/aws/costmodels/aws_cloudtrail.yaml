@@ -35,3 +35,6 @@ components:
       service: AWSCloudTrail
       filters:
         usagetype_name: PaidEventsRecorded
+no_charge: >-
+  the first copy of the management events is free, and nothing else is switched on; the files are
+  priced on their bucket

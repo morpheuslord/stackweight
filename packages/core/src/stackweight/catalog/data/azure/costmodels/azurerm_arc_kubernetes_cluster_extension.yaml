@@ -11,3 +11,5 @@ gaps:
     reason: >-
       some extensions, such as Defender, bill the vCPUs of a cluster outside Azure; add the price of
       this one as an outside service
+no_charge: >-
+  the extension is free by itself; what it sends or stores is billed where it goes

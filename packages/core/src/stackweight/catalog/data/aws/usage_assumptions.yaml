@@ -2273,3 +2273,103 @@
   range: [0.1, 4.6]
   reason: "Assumed: open during the working hours of a month; the machine stops when nobody uses it"
   reference: https://aws.amazon.com/cloud9/pricing/
+- types: [aws_eks_cluster]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.enabled_cluster_log_types) && size(attrs.enabled_cluster_log_types) > 0"
+  value: "double(size(attrs.enabled_cluster_log_types)) * 2.0 * 1073741824.0"
+  range: [0.1, 20]
+  reason: "Assumed: 2 GB a month for each kind of control plane log that is switched on; audit logs grow with the cluster"
+  reference: https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html
+- types: [aws_db_instance, aws_rds_cluster, aws_docdb_cluster, aws_neptune_cluster]
+  usage_key: log_bytes_ingested_per_month
+  when: "has(attrs.enabled_cloudwatch_logs_exports) && size(attrs.enabled_cloudwatch_logs_exports) > 0"
+  value: "double(size(attrs.enabled_cloudwatch_logs_exports)) * 0.5 * 1073741824.0"
+  range: [0, 20]
+  reason: "Assumed: 0.5 GB a month for each kind of log the database sends"
+  reference: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.Procedural.UploadtoCloudWatch.html
+- types: [aws_docdb_cluster, aws_neptune_cluster]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.backup_retention_period) && attrs.backup_retention_period > 1.0"
+  value: "usage.stored_bytes * (1.0 + 0.05 * (attrs.backup_retention_period - 1.0))"
+  range: [0.5, 4]
+  reason: "Assumed: a full copy and changes of 5% a day for the days past the first, which is free"
+  reference: https://docs.aws.amazon.com/documentdb/latest/developerguide/backup_restore.html
+- types: [aws_fsx_lustre_file_system, aws_fsx_windows_file_system, aws_fsx_openzfs_file_system, aws_fsx_ontap_file_system]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.automatic_backup_retention_days) && attrs.automatic_backup_retention_days > 0.0"
+  value: "attrs.storage_capacity * 0.5 * 1073741824.0 * (1.0 + 0.02 * (attrs.automatic_backup_retention_days - 1.0))"
+  range: [0.1, 4]
+  reason: "Assumed: half the capacity is in use, with a full copy of it and changes of 2% a day"
+  reference: https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-backups.html
+- types: [aws_elasticache_serverless_cache]
+  usage_key: backup_stored_bytes
+  when: "has(attrs.snapshot_retention_limit) && attrs.snapshot_retention_limit > 0.0"
+  value: "usage.stored_bytes * attrs.snapshot_retention_limit"
+  range: [0.2, 1]
+  reason: "A snapshot a day of what is stored, for as many days as the code keeps them"
+  reference: https://aws.amazon.com/elasticache/pricing/
+- types: [aws_memorydb_cluster]
+  usage_key: snapshot_stored_bytes
+  when: "has(attrs.snapshot_retention_limit) && attrs.snapshot_retention_limit > 1.0"
+  value: "5.0 * 1073741824.0 * (attrs.snapshot_retention_limit - 1.0)"
+  range: [0.1, 20]
+  reason: "Assumed: 5 GB for each snapshot after the first day, which is free"
+  reference: https://aws.amazon.com/memorydb/pricing/
+- types: [aws_mwaa_environment]
+  usage_key: stored_bytes
+  value: "5.0 * 1073741824.0"
+  range: [0.2, 10]
+  reason: "Assumed: 5 GB in the metadata database"
+  reference: https://aws.amazon.com/managed-workflows-for-apache-airflow/pricing/
+- types: [aws_kinesis_stream]
+  usage_key: sent_bytes_per_month
+  value: "usage.received_bytes_per_month"
+  range: [1, 5]
+  reason: "Assumed: one reader takes everything that comes in"
+  reference: https://aws.amazon.com/kinesis/data-streams/pricing/
+- types: [aws_cloudtrail]
+  usage_key: extra_management_events_per_month
+  when: "stack.types['aws_cloudtrail'] > 1"
+  value: "usage.management_events_per_month * double(stack.types['aws_cloudtrail'] - 1) / double(stack.types['aws_cloudtrail'])"
+  range: [1, 1]
+  reason: "The first copy of the management events is free; each further trail of the stack is taken to pay for another"
+  reference: https://aws.amazon.com/cloudtrail/pricing/
+- types: [aws_scheduler_schedule]
+  usage_key: invocations_per_month
+  value: "month_hours"
+  range: [0.02, 60]
+  reason: "Assumed: one run an hour"
+  reference: https://aws.amazon.com/eventbridge/pricing/
+- types: [aws_service_discovery_service]
+  usage_key: registered_instances
+  when: "!has(attrs.dns_config)"
+  value: "2"
+  range: [0.5, 20]
+  reason: "Assumed: two instances are registered"
+  reference: https://aws.amazon.com/cloud-map/pricing/
+- types: [aws_service_discovery_service]
+  usage_key: requests_per_month
+  when: "!has(attrs.dns_config)"
+  value: "100000"
+  range: [0, 50]
+  reason: "Assumed, light use: 100,000 lookups a month"
+  reference: https://aws.amazon.com/cloud-map/pricing/
+- types: [aws_shield_protection]
+  usage_key: sent_bytes_per_month
+  value: "10.0 * 1073741824.0"
+  range: [0, 100]
+  reason: "Assumed, light use: 10 GB a month sent by what is protected"
+  reference: https://aws.amazon.com/shield/pricing/
+- types: [aws_xray_sampling_rule]
+  usage_key: traces_per_month
+  value: "(has(stack.requests_per_month) ? stack.requests_per_month : 100000.0) * (has(attrs.fixed_rate) ? attrs.fixed_rate : 0.05) / double(stack.types['aws_xray_sampling_rule'])"
+  range: [0, 10]
+  reason: "Assumed: the share of the requests that the rule samples, shared by the rules of the stack, with 100,000 requests a month when there is no load"
+  reference: https://aws.amazon.com/xray/pricing/
+- types: [aws_rds_global_cluster]
+  usage_key: replicated_writes_per_month
+  when: "stack.types['aws_rds_cluster'] > 1"
+  value: "1000000.0 * double(stack.types['aws_rds_cluster'] - 1) / double(stack.types['aws_rds_global_cluster'])"
+  range: [0, 100]
+  reason: "Assumed, light use: a million writes a month copied to each further cluster"
+  reference: https://aws.amazon.com/rds/aurora/pricing/

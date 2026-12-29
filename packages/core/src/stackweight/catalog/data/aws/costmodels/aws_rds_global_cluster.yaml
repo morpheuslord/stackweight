@@ -15,3 +15,6 @@ components:
       service: AmazonRDS
       filters:
         usagetype_name: "Aurora:ReplicatedWriteIO"
+no_charge: >-
+  the stack shows no second cluster to copy writes to; give replicated_writes_per_month when
+  another stack holds one

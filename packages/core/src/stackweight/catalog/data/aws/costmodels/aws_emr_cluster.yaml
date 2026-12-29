@@ -62,3 +62,5 @@ gaps:
     reason: >-
       AWS picks the instances of a fleet as it starts, so there is no one price; use instance
       groups in a scenario to price it
+no_charge: >-
+  no instance group is set here; an instance fleet of its own type is priced there

@@ -11,3 +11,5 @@ gaps:
     reason: >-
       a Premium service is free for six months; if you keep it longer, add its hourly price from the
       Database Migration Service page as an outside service
+no_charge: >-
+  the Standard tier is free

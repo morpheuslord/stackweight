@@ -10,3 +10,5 @@ gaps:
     reason: >-
       a plan above F0 has a monthly price with a number of messages, more of them extra; add it from
       the healthcare agent service page as an outside service
+no_charge: >-
+  the F0 plan is free

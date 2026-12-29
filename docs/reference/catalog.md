@@ -213,7 +213,7 @@ components:
 | `quantity` | CEL giving the monthly quantity |
 | `usage_keys` | Usage figures the quantity reads. A component with any is a usage cost, otherwise a fixed cost |
 | `optional_usage_keys` | Usage figures the expressions may read with `has()`; a missing one does not leave the component unpriced |
-| `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a feature most people do not use; the default shows the missing figure |
+| `skip_without_usage` | Leave the component out when one of its `usage_keys` has no figure. For a charge that no setting in the code causes; the default shows the missing figure. When nothing else shows for the resource, the figure is asked for after all |
 | `when` | CEL; the component is skipped when it is false |
 | `without_allowance` | CEL; where it is true, no free allowance covers the component |
 | `bundle` | For a price that covers several units of an account, such as Google Cloud's first five forwarding rules: `charged`, `covers` and the `beyond` filters of each unit after them |
@@ -233,6 +233,18 @@ gaps:
       Looker is sold on a contract; add your monthly fee under services in the load
       definitions
 ```
+
+### Resources that cost nothing by themselves
+
+`no_charge` says why a resource is free while none of its components and gaps applies to it. The
+estimate then lists it as free, with this reason:
+
+```yaml
+no_charge: the first ten tunnels are included in the price of the gateway
+```
+
+A test prices each type with no setting and no usage figure, and fails when one shows neither a
+line nor such a reason.
 
 ### Lookup tables
 

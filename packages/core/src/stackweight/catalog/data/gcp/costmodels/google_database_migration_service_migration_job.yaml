@@ -26,3 +26,5 @@ components:
       service: Database Migration
       filters:
         description_prefix: "Database migration service full dump bytes copied in"
+no_charge: >-
+  a move between two databases of the same kind is free

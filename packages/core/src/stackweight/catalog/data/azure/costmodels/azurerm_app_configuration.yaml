@@ -16,3 +16,5 @@ components:
       filters:
         skuName: Standard
         meterName: Standard Instance
+no_charge: >-
+  the Free tier costs nothing

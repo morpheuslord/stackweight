@@ -215,3 +215,24 @@ class MemoryPrices:
 
     def instance_spec(self, provider: str, instance_type: str, region: str) -> InstanceSpec | None:
         return self.specs.get((provider, instance_type, region))
+
+
+class AnyPrice(MemoryPrices):
+    """Every price asked for is a dollar, as only quantities matter here."""
+
+    def find(self, query: PriceQuery) -> list[PricePoint]:
+        named = {
+            "usagetype" if name.startswith("usagetype") else name: value.strip("*")
+            for name, value in query.filters.items()
+            if not name.endswith("not_contains")
+        }
+        point = PricePoint(
+            sku="any",
+            usd_per_unit=Decimal(1),
+            unit=query.unit or "each",
+            tier_start=Decimal(0),
+            tier_end=None,
+            attributes={"usagetype": "any", **named},
+            snapshot_id="any",
+        )
+        return [point]

@@ -110,6 +110,51 @@
     A virtual machine sends logs to Cloud Logging once the Ops Agent is installed on it, which
     no template does by itself. Give log_bytes_ingested_per_month for machines that have it.
   reference: https://cloud.google.com/stackdriver/pricing
+- id: gcp.network_logs
+  title: Network logs
+  provider: gcp
+  scope: resource
+  applies_to: [google_compute_subnetwork, google_compute_firewall, google_compute_router_nat]
+  when: "has(resource.attrs.log_config) && size(resource.attrs.log_config) > 0 && !(has(resource.attrs.log_config[0].enable) && resource.attrs.log_config[0].enable == false)"
+  components:
+    - id: network_log_ingestion
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      filters_checked: 2026-12-29
+      price:
+        service: Cloud Logging
+        filters:
+          description: Vended Logs Storage
+  explanation: >-
+    VPC Flow Logs, firewall rule logs and Cloud NAT logs go to Cloud Logging, which has a price of
+    its own for each GiB of them and no free allotment.
+  reference: https://cloud.google.com/stackdriver/pricing
+- id: gcp.request_logs
+  title: Logs of load balancers and DNS
+  provider: gcp
+  scope: resource
+  applies_to: [google_compute_backend_service, google_compute_region_backend_service, google_dns_policy, google_dns_managed_zone]
+  when: >-
+    (has(resource.attrs.log_config) && size(resource.attrs.log_config) > 0 && has(resource.attrs.log_config[0].enable) && resource.attrs.log_config[0].enable == true)
+    || (has(resource.attrs.enable_logging) && resource.attrs.enable_logging == true)
+    || (has(resource.attrs.cloud_logging_config) && size(resource.attrs.cloud_logging_config) > 0 && resource.attrs.cloud_logging_config[0].enable_logging == true)
+  components:
+    - id: log_ingestion
+      unit: GiB
+      unit_bytes: 1073741824
+      quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+      usage_keys: [log_bytes_ingested_per_month]
+      filters_checked: 2026-12-29
+      price:
+        service: Cloud Logging
+        filters:
+          description: Log Storage cost
+  explanation: >-
+    With logging switched on, each request to a backend service and each DNS query writes a line to
+    Cloud Logging, which charges per GiB above the free allotment of the project.
+  reference: https://cloud.google.com/stackdriver/pricing
 - id: gcp.boot_disks
   title: Boot disks
   provider: gcp

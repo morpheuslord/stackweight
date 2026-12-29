@@ -124,7 +124,8 @@ To try a change without touching the shipped files, copy the `data` directory an
    is left out rather than unpriced; a figure read with `has()` goes in
    `optional_usage_keys`.
 5. When a shape of the type has no public price, add a `gaps` entry that says what the person can
-   do, instead of leaving it out.
+   do, instead of leaving it out. When a resource with none of its charges is free, say why in
+   `no_charge`. A charge that a setting switches on needs a rule in `usage_assumptions.yaml`.
 6. Add a worked example, see below.
 7. Map the type of each other format to it, with the address of its page: CloudFormation in
    `data/cloudformation/`, ARM and Bicep in `data/arm/`

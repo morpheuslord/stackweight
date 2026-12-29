@@ -39,7 +39,7 @@ uv run stackweight evaluate $SHOP --prices aws.jsonl.gz --prices azure.jsonl.gz 
 ```text
 Scenario: baseline
 Total: 4633.19 USD per month
-Range: 3480.63 to 6544.81 USD per month
+Range: 3480.60 to 6546.75 USD per month
   of which worked out: $0.04, between $0.00 and $2.00
 Coverage: 90% of resources (3 priced, 4 with assumptions, 4 of them only in part, 5 free, 0 not priced, 0 excluded)
 Not in the total: 5 charges have no price, on resources that are priced otherwise

@@ -21,3 +21,5 @@ components:
         meterName: "LTR Backup ${tables.redundancy[has(attrs.backup_redundancy) ? attrs.backup_redundancy : 'GRS']} Data Stored"
 tables:
   redundancy: {LRS: LRS, ZRS: ZRS, GRS: RA-GRS, GZRS: RA-GZRS}
+no_charge: >-
+  the instance pays for compute, storage and short backups

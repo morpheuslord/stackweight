@@ -25,3 +25,5 @@ components:
       service: Cloud Dialogflow API
       filters:
         description: "Agent Assist Voice Standard"
+no_charge: >-
+  the profile switches no help for human agents on

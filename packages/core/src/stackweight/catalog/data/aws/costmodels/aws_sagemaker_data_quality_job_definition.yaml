@@ -25,3 +25,5 @@ components:
       service: AmazonSageMaker
       filters:
         usagetype_name: "Processing:VolumeUsage.gp2"
+no_charge: >-
+  no machine is set for the job

@@ -295,6 +295,7 @@ resource "aws_sns_topic" "f" {
     ),
     # The example of the pricing page: records of 35 KB are two units of 25 KB each. Keeping the
     # data past a day is 0.02 for each shard hour, and past a week 0.023 a GB more.
+    # Nobody says how much is read, so one reader takes the 100 GB of d, at 0.04 each.
     "kinesis_units_and_retention": Case(
         AWS
         + """
@@ -314,6 +315,7 @@ resource "aws_kinesis_stream" "d" {
             ("aws_kinesis_stream.s", "payload_units"): "7.50",
             ("aws_kinesis_stream.s", "extended_retention"): "58.40",
             ("aws_kinesis_stream.s", "long_term_retention"): "2.30",
+            ("aws_kinesis_stream.d", "data_out"): "4.00",
             ("aws_kinesis_stream.d", "stream_hours"): "29.20",
             ("aws_kinesis_stream.d", "data_in"): "8.01",  # 104.9 KB each, billed as 105
             ("aws_kinesis_stream.d", "on_demand_retention"): "1.00",

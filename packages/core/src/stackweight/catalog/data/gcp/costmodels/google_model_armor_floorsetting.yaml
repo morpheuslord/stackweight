@@ -17,3 +17,5 @@ components:
       service: Security Command Center
       filters:
         description: "Security Command Center Premium Model Armor"
+no_charge: >-
+  no service is connected to it

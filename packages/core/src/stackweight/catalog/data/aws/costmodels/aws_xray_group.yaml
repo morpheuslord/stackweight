@@ -14,3 +14,6 @@ components:
       service: AWSXRay
       filters:
         usagetype_name: XRay-TracesStored
+no_charge: >-
+  a group only filters traces; they are priced on the sampling rule, or here when you give
+  traces_per_month

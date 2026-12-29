@@ -268,6 +268,8 @@ class CostModel(_Model):
             holds the ones several types read.
         components: The priced parts.
         gaps: Shapes of the type that have no price, each with its reason.
+        no_charge: Why a resource costs nothing by itself while no component and no gap applies
+            to it. Its state is then free, with this reason.
     """
 
     type: str
@@ -277,6 +279,7 @@ class CostModel(_Model):
     tables: dict[Key, dict[str, str | float]] = {}
     components: Annotated[list[CostComponent], AfterValidator(_unique_component_ids)]
     gaps: list[Gap] = []
+    no_charge: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def _prices_something(self) -> Self:

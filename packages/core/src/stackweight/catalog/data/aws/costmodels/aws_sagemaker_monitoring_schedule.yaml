@@ -25,3 +25,5 @@ components:
       service: AmazonSageMaker
       filters:
         usagetype_name: "Processing:VolumeUsage.gp2"
+no_charge: >-
+  the machine is set on the job definition it names, which is priced there
