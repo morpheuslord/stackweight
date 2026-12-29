@@ -34,7 +34,8 @@ class AgentKeyIn(StrictModel):
     )
     """What the key may do on its project: ``scan.submit`` sends scans, ``results.read``
     reads scans and evaluation results as a viewer can, ``scans.manage`` renames and deletes
-    scans, ``history.write`` starts, merges and tags branches. Sending scans only by default.
+    scans, ``history.write`` starts, merges and tags branches, ``security.scan`` is for the
+    security scanner. Sending scans only by default.
     ``project.settings`` is not for such a key: it comes with a person's own sign-in."""
 
     @field_validator("scopes")

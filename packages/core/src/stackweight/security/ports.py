@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, Self
 
-__all__ = ["EPHEMERAL", "EVERY_PORT", "NO_PORT", "Ports"]
+__all__ = ["EVERY_PORT", "NO_PORT", "Ports", "answered"]
 
 type Span = tuple[str, int, int]
 
@@ -114,5 +114,23 @@ class Ports:
 
 NO_PORT: Final = Ports()
 EVERY_PORT: Final = Ports((("tcp", 0, _LAST), ("udp", 0, _LAST)))
-EPHEMERAL: Final = Ports((("tcp", 1024, _LAST),))
-"""The ports that a reply to a visitor goes to."""
+
+
+def answered(asked: Ports, back: Ports) -> tuple[Ports, Ports]:
+    """Return the ports of ``asked`` that get every reply, and those that may lose some.
+
+    A reply goes to a port of the visitor from 1024 up, over the same protocol.
+
+    Args:
+        asked: The ports that let a visitor in.
+        back: The ports that let replies out.
+    """
+    sure, maybe = NO_PORT, NO_PORT
+    for protocol in ("tcp", "udp"):
+        replies = Ports(((protocol, 1024, _LAST),))
+        ports = asked & Ports(((protocol, 0, _LAST),))
+        if not replies - back:
+            sure |= ports
+        elif replies & back:
+            maybe |= ports
+    return sure, maybe

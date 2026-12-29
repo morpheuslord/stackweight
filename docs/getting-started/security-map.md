@@ -4,8 +4,8 @@ Everything else in Stackweight works from your code alone. This step is optional
 deployment: it looks at what really runs, and lays it over the map from your code.
 
 !!! note "An early version"
-    It comes with 1.1.0, works in the terminal only, and knows AWS best. [What it does not do yet](#what-it-does-not-do-yet)
-    says what is missing. Nothing else in Stackweight uses it.
+    It is new in 1.1.0, off until you use it, and has not run on a real account of ours yet: check a problem before you act on it.
+    [What it does not do yet](#what-it-does-not-do-yet) says what is missing.
 
 You see
 
@@ -60,7 +60,7 @@ Fix now:
   aws_db_instance.main is open to the internet on port 5432.
       aws_security_group.db lets in anyone on port 5432, and the code does not.
       aws_db_instance.main holds data.
-      Fix: Take the rule for anyone on port 5432 out of aws_security_group.db.
+      Fix: Take the rule for anyone on port 5432 out of aws_security_group.db. aws_instance.api (2 of them) still get in.
 ...
 Look at it:
   aws_instance.api[0] runs with instance_type m5.4xlarge. The code says t3.medium.
@@ -81,6 +81,11 @@ There is no score. What to do about a problem comes from the answers to four que
 | Not known, because something was not read | Look at it | Look at it |
 | Closed by something else on the way | Fine, and the map says by what | Fine |
 
+Before you take a rule out, the map says who of your own stack comes through it. In the shop, the API servers have a rule of
+their own, so they still get in. Where the open rule is the only one that lets a service in, that is what the map says, and
+the fix starts with a rule for that service. It knows the services whose settings name the resource, the load balancers that
+send to it, and those that the code lets in. A person who signs in from an office is not in the code, and so not in this list.
+
 With a Terraform state, each problem also says where it comes from:
 
 | Code and state | State and cloud | What it means |
@@ -90,7 +95,8 @@ With a Terraform state, each problem also says where it comes from:
 | Different | Different | Both changed. When code and cloud are the same, the state is old, and the map says so |
 
 Machines that a scaling group or a cluster starts by itself, and minor versions that the provider installs, are no
-differences.
+differences. Neither is what the code tells Terraform to leave alone (`ignore_changes`): the map only says how many there are. A
+firewall rule that lets in anyone is shown all the same.
 
 ### Is it really open?
 
@@ -102,11 +108,38 @@ only when the same port gets through everything in its way:
 | Address | the resource has no public address |
 | Route | its subnet has no route to an internet gateway |
 | Network rules | the network ACL of its subnet stops the port, or the replies |
-| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet |
+| Firewall | no security group lets the internet in. Two rules for half of all addresses each count as the internet, and so does a prefix list that adds up to that. A list that cloudg can't read, such as one that belongs to AWS, leaves the answer open |
 | Listener | it is a load balancer that does not listen on the port |
 
 One of them that is closed is enough, and the result names it. Services without a network of their own, such as S3, SQS and
 Lambda, depend on one setting, which cloudg reads.
+
+Azure and Google Cloud work the same way, with their own rules:
+
+| | Azure | Google Cloud |
+| --- | --- | --- |
+| Address | a public address on one of its network cards, or a load balancer in front that has one | an external address, or a load balancer in front that passes packets on |
+| Route | the route table of its subnet does not drop the replies | its network has a route to the internet, for the tags it has |
+| Firewall | the security groups of the subnet and of the network card both let the port in, by priority. Rules for an application security group or for one address count only for the machines they name | the firewall rules of the network that are for its tags or its service account, by priority; a deny wins over an allow with the same one |
+| No firewall at all | a Standard address lets nobody in, a Basic one everybody | nobody gets in |
+| Services | the switch for the public address and the service's own list: SQL, PostgreSQL, storage, Key Vault, Cosmos DB, web apps, container apps, AKS | the same for Cloud SQL, Cloud Run, GKE and buckets |
+
+A service that asks for a sign-in after that still counts as open: the question is who can knock.
+
+### Does an attacker's way hold?
+
+cloudg lists ways that an attacker could take, from the internet over a machine or a role to your data. On AWS the map checks
+each of them step by step, and one step that is closed closes the whole way:
+
+- **The way in**: whether the internet reaches the first resource, as above. When cloudg names only the firewalls, the map looks
+  at what runs behind the first one.
+- **From one resource to the next**: whether a security group lets the first one in, by its group or its address, and whether
+  the network rules of both subnets let the request and the reply through.
+- **A right that has a condition**, or that a permission boundary may take away: the way stays "not settled".
+
+What was not read never closes a way. That a role may do something is what cloudg says; the map does not work it out again.
+
+[Benchmarks](../benchmarks/security-map.md) has 90 cases with known answers, and how often the map was right about them.
 
 Other parts of the result:
 
@@ -115,10 +148,60 @@ Other parts of the result:
 - **Said by cloudg, but not so**: a finding or a path that these facts do not bear out, with the reason. It is not counted.
 - **Not looked at**: what cloudg did not read, and what that leaves open.
 
+## Ask the logs as well
+
+Settings say what could reach a resource. Logs say what did. With `--logs`, the map also shows on AWS who made a change and
+when, and whether anybody on the internet used what is open:
+
+```bash
+pipx install "gva-analyzer[aws] @ git+https://github.com/morpheuslord/GPT_Vuln-analyzer"
+stackweight security . --run --logs s3://my-logs/AWSLogs --logs-days 7
+```
+
+```text
+  aws_instance.api[0] is open to the internet on port 22.
+      user/lee did it on 27 Dec 2026, 21:20 UTC, says CloudTrail.
+      It was used: 40 connections from 40 addresses on the internet got to aws_instance.api[0] on port 22, the last on 28 Dec 2026, 15:46 UTC.
+```
+
+[GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer), an open-source program of its own, reads the files, from a folder or a
+bucket. Three kinds count: VPC flow logs, the logs of an Application Load Balancer, and CloudTrail. GVA signs in with your usual
+AWS profile and needs to list and get objects in that bucket, nothing more.
+
+How logs count:
+
+- **A connection that was let in proves that the way was open then.** When it was in the last day, it settles an answer that was
+  not known. On something that is closed now, it is shown as a contradiction, with the time.
+- **Nobody seen proves nothing.** A way that nobody used stays open on the map, and the map says from when to when the logs go.
+- **What was refused is no change.** A call that AWS turned down is left out, and so is one that only reads.
+
+**What is kept:** how many connections, from how many addresses, on which port, the first and the last time, and the name of
+whoever changed something. No address of a visitor, no request and no line of a log is kept or written to a disk, and nothing
+goes to an AI provider: GVA's AI is not used here, and it is started without any key but the ones for AWS. What logs said counts
+for 30 days.
+
+## Leave a problem as it is
+
+Some problems are wanted, or wait for next week. Say so, with a reason, and they are listed apart and no longer counted:
+
+```bash
+stackweight security . --cloud reports --accept aws_sqs_queue.orders --reason "Made by hand next week" --until 2027-01-31
+```
+
+That writes `security-accepted.yaml` next to the code, to be committed and reviewed like the rest. `--accept` takes a resource, or
+the name of one problem where a resource has several; the command then lists the names. `--accepted FILE` uses another file. To
+take one back, delete its lines.
+
+In the web app, a maintainer finds **Leave it as it is** under each problem, and **Show it again** in the list of those that were
+left.
+
+It holds for the problem as it was. When another port opens, another resource is part of it or it presses more than before, it is a
+problem again, and so it is after the day given with `--until`.
+
 ## Hold a deployment to it
 
 `--fail-on soon` ends with exit code 1 when there is something to fix now or soon. `--fail-on now` waits for the worst, and
-`--fail-on look` takes everything but what is fine.
+`--fail-on look` takes everything but what is fine. What you left as it is does not count.
 
 ```bash
 stackweight security . --run --fail-on soon
@@ -127,13 +210,39 @@ stackweight security . --run --fail-on soon
 `--save cloud.json` keeps what the map needs of the running cloud, without secrets. Give that file to `--cloud` later to get the
 same map again.
 
+## Send it to the server
+
+`--push` also sends what the map needs to the project on your server, in place of what was sent before. The security map has to be
+on for the project; it is off until a maintainer switches it on.
+
+```bash
+stackweight security . --run --push
+```
+
+The server can also have the account read by itself, in the background and on a schedule, without anybody's terminal:
+[Read your running cloud from the server](../deploy/security-scan.md).
+
+Either way, the web app then shows the map on the project's **Security** tab, and the diagram has a
+[Security lens](web.md#what-really-runs).
+
 ## What it does not do yet
 
-- For Azure and Google Cloud, differences and findings are shown, and whether the internet reaches a resource is not worked out.
+- Some answers stay open because cloudg does not write down what decides them: on Azure the firewall lists of SQL (in most
+  scans), PostgreSQL, MySQL, Redis, Service Bus and Event Hubs, and the rules of a network manager; on Google Cloud firewall
+  policies, who is in an instance group, and whether the DNS address of a GKE control plane is open. The map says "not known"
+  and why.
+- A web application firewall, such as AWS WAF or Cloud Armor, is not weighed: what is behind one is still shown as open.
+- A Cloud SQL server with a public address also answers its own proxy on port 3307, whatever its list says. That port is not shown.
 - cloudg does not read VPC Block Public Access. Where that is on, what is shown as open may be closed.
 - Classic load balancers are looked at without their listeners, OpenSearch domains with a public address are shown as not known,
   and so is a machine that only IPv6 could reach.
 - A finding that two scanners report in different words counts twice, unless cloudg knows that they are the same.
-- Settings that the code tells Terraform to ignore (`ignore_changes`) are still compared, and there is no way yet to accept a
-  difference for good.
+- What you accept in the terminal and what you leave as it is in the web app are two lists: the file belongs to the terminal, the
+  project's list to the server.
+- On a way from one resource to the next, what a security group lets out is not looked at, and neither is whether two networks are
+  joined: a way between two networks stays "not settled". On Azure and Google Cloud only the way in is checked.
+- From logs, only those three kinds on AWS count, and only as files: flow logs that are kept in CloudWatch alone can't be read. A
+  change that AWS made by itself, a rule for another firewall, and changes made from before the logs start have no name.
+- A flow log without the flags or the direction of a connection can't tell a question from an answer. A connection from a low port
+  to a port from 32768 up is then taken as an answer and not counted.
 - It sends nothing to your machines to try a port. It says what the settings let through.

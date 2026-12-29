@@ -91,7 +91,8 @@ interface ExplainPanelProps {
   /** The scenario as the workspace holds it, unsaved changes included. */
   input: ScenarioInput;
   /** The view on show; its Explain button follows it. */
-  lens: LensId;
+  /** The running cloud is never sent to an AI provider, so its lens has no explanation. */
+  lens: Exclude<LensId, "security">;
   /** The selected resource, for "Explain this resource". */
   address: string | null;
   /** The organisation's slug, to link its settings when explanations are off there. */

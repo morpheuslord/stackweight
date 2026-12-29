@@ -7,16 +7,18 @@ works out from them what is open.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import ipaddress
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, Self
 
+from stackweight.security.addresses import HALF, network
 from stackweight.security.assets import Asset, port_span, protocol_word, text
 from stackweight.security.model import LiveNetworkRule, LiveSubnet
 
 __all__ = ["Networks"]
 
-_OUTSIDE: Final = {"DestinationCidrBlock": "0.0.0.0/0", "DestinationIpv6CidrBlock": "::/0"}
+_DESTINATIONS: Final = ("DestinationCidrBlock", "DestinationIpv6CidrBlock")
 _TCP: Final = frozenset({"HTTP", "HTTPS", "TCP", "TLS", "TCP_UDP", "TCP_QUIC"})
 _UDP: Final = frozenset({"UDP", "TCP_UDP", "QUIC", "TCP_QUIC"})
 _SUBNETS_OF: Final = ("subnet_id", "subnets", "subnet_ids")
@@ -117,6 +119,7 @@ class Networks:
         return [
             LiveSubnet(
                 id=asset.id,
+                network=text(asset.metadata.get("vpc_id"), 100) or None,
                 cidr=text(asset.metadata.get("cidr_block"), 100) or None,
                 outside=self._outside(short, asset),
                 inbound=self._rules(short, egress=False),
@@ -131,16 +134,19 @@ class Networks:
             table = self.tables.get(str(asset.metadata.get("vpc_id")))
         if table is None or not isinstance(table.metadata.get("routes"), list):
             return None
-        found = {
-            everything
-            for route in _objects(table.metadata["routes"])
-            for name, everything in _OUTSIDE.items()
-            if route.get(name) == everything
-            and str(route.get("GatewayId")).startswith("igw-")
-            and route.get("State") != "blackhole"
-        }
-        out: list[Literal["v4", "v6"]] = ["v4"] if "0.0.0.0/0" in found else []
-        return [*out, "v6"] if "::/0" in found else out
+        four: list[tuple[ipaddress.IPv4Network, bool]] = []
+        six: list[tuple[ipaddress.IPv6Network, bool]] = []
+        for route in _objects(table.metadata["routes"]):
+            gateway = str(route.get("GatewayId")).startswith("igw-")
+            for name in _DESTINATIONS:
+                where = network(text(route.get(name), 100))
+                leaves = gateway and route.get("State") != "blackhole"
+                if isinstance(where, ipaddress.IPv4Network):
+                    four.append((where, leaves))
+                elif where is not None:
+                    six.append((where, leaves))
+        out: list[Literal["v4", "v6"]] = ["v4"] if _sent_out(four) >= HALF["v4"] else []
+        return [*out, "v6"] if _sent_out(six) >= HALF["v6"] else out
 
     def _rules(self, short: str, *, egress: bool) -> list[LiveNetworkRule] | None:
         acl = self.acls.get(short)
@@ -167,3 +173,20 @@ class Networks:
                     )
                 )
         return out
+
+
+def _sent_out[N: (ipaddress.IPv4Network, ipaddress.IPv6Network)](
+    routes: Sequence[tuple[N, bool]],
+) -> int:
+    """Return how many addresses the routes send to the internet gateway.
+
+    The narrowest route that fits an address takes it, so a route has what is left of its range
+    after the narrower ones inside it.
+    """
+    out = 0
+    for where, leaves in routes:
+        if leaves:
+            inside = [n for n, _ in routes if n != where and n.subnet_of(where)]
+            taken = sum(n.num_addresses for n in ipaddress.collapse_addresses(inside))
+            out += where.num_addresses - taken
+    return out

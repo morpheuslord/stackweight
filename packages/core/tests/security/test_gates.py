@@ -78,6 +78,42 @@ class Account:
             table["metadata"]["routes"] = [r for r in routes if keep(r)]
         return self
 
+    def sends(self, **where: str) -> Account:
+        """Have the public subnets send these ranges, written with ``_`` for ``.``, to a gateway."""
+        for table in self.each("ROUTE_TABLE"):
+            routes = table["metadata"]["routes"]
+            if any("igw-" in str(r.get("GatewayId")) for r in routes):
+                table["metadata"]["routes"] = [
+                    *(r for r in routes if r.get("GatewayId") == "local"),
+                    *(
+                        {
+                            "DestinationCidrBlock": to[1:].replace("_", ".").replace("w", "/"),
+                            "State": "active",
+                            ("NatGatewayId" if by.startswith("nat-") else "GatewayId"): by,
+                        }
+                        for to, by in where.items()
+                    ),
+                ]
+        return self
+
+    def names_a_list(self, *entries: str, read: bool = True) -> Account:
+        """Have the firewall of the machines let a prefix list in on port 22."""
+        self.lets_in("shop-api", 22)
+        [group] = self.each("SECURITY_GROUP", "shop-api")
+        group["metadata"]["ingress_rules"][-1]["PrefixListIds"] = [{"PrefixListId": "pl-0a1b"}]
+        if read:
+            self.map["assets"].append(
+                {
+                    **group,
+                    "id": "list-1",
+                    "arn": "arn:aws:ec2:eu-west-1:123456789012:prefix-list/pl-0a1b",
+                    "name": "offices",
+                    "asset_type": "PREFIX_LIST",
+                    "metadata": {"entries": [{"cidr": e} for e in entries]},
+                }
+            )
+        return self
+
     def without(self, kind: str, step: str) -> Account:
         """Drop everything of a kind, as when cloudg was not allowed to list it."""
         self.map["assets"] = [a for a in self.map["assets"] if a["asset_type"] != kind]
@@ -152,6 +188,26 @@ CASES: dict[str, tuple[Account, str, str, str | None, str]] = {
     "no route to the internet": (
         public(ssh()).routes(lambda r: "igw-" not in str(r.get("GatewayId"))),
         *(MACHINE, "no", None, "its subnet has no route to the internet"),
+    ),
+    "a route for each half of the internet, before the one to the NAT gateway": (
+        public(ssh()).sends(_0_0_0_0w0="nat-1", _0_0_0_0w1="igw-1", _128_0_0_0w1="igw-1"),
+        *(MACHINE, "yes", "22", "lets anyone in on 22"),
+    ),
+    "both halves of the internet go to the NAT gateway": (
+        public(ssh()).sends(_0_0_0_0w0="igw-1", _0_0_0_0w1="nat-1", _128_0_0_0w1="nat-1"),
+        *(MACHINE, "no", None, "its subnet has no route to the internet"),
+    ),
+    "a list of addresses that is the whole internet": (
+        public(Account()).names_a_list("0.0.0.0/1", "128.0.0.0/1"),
+        *(MACHINE, "yes", "22", "lets anyone in on 22"),
+    ),
+    "a list of offices": (
+        public(Account()).names_a_list("203.0.113.0/24"),
+        *(MACHINE, "no", None, "lets nobody in from the internet"),
+    ),
+    "a list of addresses that was not read": (
+        public(Account()).names_a_list(read=False),
+        *(MACHINE, "unknown", None, "lets a list of addresses in on 22, and who is on that list"),
     ),
     "a public database behind a closed firewall": (
         database(flag=True, rule=False),

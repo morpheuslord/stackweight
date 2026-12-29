@@ -144,6 +144,8 @@ export interface GraphView {
   labels: Record<string, string>;
   /** Who can reach what, from the stack's own rules; null when it could not be read. */
   access: AccessMap | null;
+  /** The running cloud over this scan, once it was read. Never needed for anything else. */
+  security?: Schema<"SecurityMap"> | null;
 }
 
 /* ---------- Access (GET /scans/{scan_id}/access) ---------- */
@@ -896,7 +898,12 @@ export interface Grant {
 
 /** What an agent key may do on its project. */
 export type AgentKeyScope =
-  "scan.submit" | "results.read" | "scans.manage" | "history.write" | "project.settings";
+  | "scan.submit"
+  | "results.read"
+  | "scans.manage"
+  | "history.write"
+  | "security.scan"
+  | "project.settings";
 
 export interface AgentKey {
   id: string;

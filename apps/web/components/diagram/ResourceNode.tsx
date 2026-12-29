@@ -61,7 +61,11 @@ function ReachBody({ reach }: { reach: NonNullable<NodeStyle["reach"]> }) {
       <ReachMark level={reach.level} />
       <span className="min-w-0 truncate">{reach.word}</span>
       {reach.finding ? (
-        <TriangleAlert aria-label="Worth a look" className="ml-auto shrink-0 text-warn" size={12} />
+        <TriangleAlert
+          aria-label={reach.urgent ? "Open, and should not be" : "Worth a look"}
+          className={cn("ml-auto shrink-0", reach.urgent ? "text-error" : "text-warn")}
+          size={12}
+        />
       ) : null}
     </div>
   );
@@ -88,7 +92,9 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
   const faded = Boolean(style.faded) || excluded;
   const showCost = lenses.includes("cost") && !lenses.includes("load") && style.cost;
   const reach =
-    lenses.includes("access") && !lenses.includes("load") && !lenses.includes("cost")
+    (lenses.includes("access") || lenses.includes("security")) &&
+    !lenses.includes("load") &&
+    !lenses.includes("cost")
       ? style.reach
       : undefined;
   const notFullyPriced =
@@ -142,19 +148,28 @@ export function ResourceNodeView({ id, data, selected, type }: NodeProps<RNode>)
     return null;
   })();
 
+  // One colour only: of two, the order of the stylesheet picks one, not the order here.
+  const edge = (() => {
+    if (selected) return "border-ink";
+    if (faded) return "border-line";
+    if (reach?.finding) return reach.urgent ? "border-error" : "border-warn";
+    if (notFullyPriced) return "border-warn";
+    if (style.outline) return "border-ink-2";
+    return derived ? "border-line-strong" : "border-line-2";
+  })();
+
   return (
     <div
       data-size={data.size}
       className={cn(
         "relative flex flex-col rounded-node border bg-surface text-left shadow-[var(--shadow-1)] transition-[border-color,box-shadow,background-color] duration-150",
         compact ? "flex-row items-center gap-1.5 px-2" : "px-[9px] pt-2 pb-[7px]",
-        derived ? "border-dashed border-line-strong" : "border-line-2",
-        style.outline && !selected && "border-[1.5px] border-ink-2",
-        notFullyPriced && "border-dashed border-warn",
-        reach?.finding && "border-warn",
-        faded && "border-line bg-canvas shadow-none",
+        (derived || notFullyPriced) && "border-dashed",
+        style.outline && !selected && "border-[1.5px]",
+        edge,
+        faded && "bg-canvas shadow-none",
         selected &&
-          "border-[1.5px] border-ink shadow-[0_0_0_4px_color-mix(in_srgb,var(--ink)_9%,transparent),var(--shadow-2)]",
+          "border-[1.5px] shadow-[0_0_0_4px_color-mix(in_srgb,var(--ink)_9%,transparent),var(--shadow-2)]",
       )}
       style={{ width: size.width, height: size.height + (data.rack ? RACK_ROW : 0) }}
     >

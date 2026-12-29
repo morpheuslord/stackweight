@@ -12,8 +12,9 @@ The files are treated as hostile: they are read as plain JSON, with a limit on t
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,15 +25,18 @@ from stackweight.errors import StackweightError
 from stackweight.hiding.values import hide_message
 from stackweight.security import assets as facts
 from stackweight.security.assets import Asset, text
+from stackweight.security.azure import Azure
+from stackweight.security.google import Google
 from stackweight.security.kinds import kinds
 from stackweight.security.model import (
     LiveAccount,
     LiveCloud,
+    LiveDoor,
     LiveFinding,
     LivePath,
     LiveResource,
     LiveStep,
-    Severity,
+    RiskSeverity,
 )
 from stackweight.security.networks import Networks
 
@@ -50,7 +54,7 @@ INTERNET: Final = "internet"
 _INVENTORY: Final = ("inventory-map.json", "findings.json")
 _BY_PROVIDER: Final = tuple(f"inventory-{p}.json" for p in ("aws", "azure", "gcp"))
 _FINDINGS: Final = ("findings.json", "raw-findings.json", "paths-findings.json")
-_SEVERITY: Final[Mapping[str, Severity]] = {
+_SEVERITY: Final[Mapping[str, RiskSeverity]] = {
     "CRITICAL": "critical",
     "HIGH": "high",
     "MEDIUM": "medium",
@@ -140,9 +144,21 @@ def _files(where: Path) -> dict[str, Any]:
             *_FINDINGS,
             *(_BY_PROVIDER if first is None else ()),
             "attack-paths.json",
+            "identity-graph.json",
         ]
     )
     return {n: _load(folder / n) for n in names if (folder / n).is_file()}
+
+
+def _refused(inventory: object) -> str | None:
+    """Return why a step failed, of a map with nothing in it: often there was no sign-in."""
+    records = inventory.get("coverage") if isinstance(inventory, Mapping) else None
+    for record in records if isinstance(records, list) else ():
+        services = record.get("services") if isinstance(record, Mapping) else None
+        for step in services if isinstance(services, list) else ():
+            if isinstance(step, Mapping) and isinstance(step.get("error"), str) and step["error"]:
+                return hide_message(step["error"])[:300]
+    return None
 
 
 def _gather(where: Path) -> _Read:
@@ -152,6 +168,10 @@ def _gather(where: Path) -> _Read:
         None,
     )
     if main is None:
+        refused = _refused(out.files.get("inventory-map.json"))
+        if refused is not None:
+            msg = f"cloudg could read nothing of the account. The first reason: {refused}"
+            raise CloudgError(msg)
         msg = (
             f"there is no map of a cloud in {where}. Run cloudg first, for example: "
             f"cloudg map -p aws --regions eu-west-1 --attack-paths --exact-reachability -o {where}"
@@ -192,13 +212,18 @@ def read_cloudg(where: Path) -> LiveCloud:
     inventory = read.files.get("inventory-map.json")
     accounts = _accounts(inventory if isinstance(inventory, Mapping) else {}, own.values())
     whole = not any("route_tables" in a.failed for a in accounts)
+    managed = not any("network_manager" in a.failed for a in accounts)
     networks = Networks.of(own.values(), links, whole=whole)
+    ways = {
+        "azure": Azure.of(own.values(), managed=managed).doors,
+        "gcp": Google.of(own.values(), links).doors,
+    }
     kept, others = [], 0
     for asset in own.values():
         if asset.kind not in kinds() and asset.id not in named:
             others += 1
             continue
-        kept.append(_resource(asset, around, networks))
+        kept.append(_resource(asset, around, networks, ways.get(asset.provider, _no_doors)))
     return LiveCloud(
         read_at=max((a.read_at for a in own.values() if a.read_at), default=datetime.now(UTC)),
         accounts=accounts,
@@ -211,7 +236,16 @@ def read_cloudg(where: Path) -> LiveCloud:
     )
 
 
-def _resource(asset: Asset, around: facts.Around, networks: Networks) -> LiveResource:
+def _no_doors(_: Asset) -> None:
+    """On AWS the gates are worked out from the networks; a cluster is not looked at."""
+
+
+def _resource(
+    asset: Asset,
+    around: facts.Around,
+    networks: Networks,
+    doors: Callable[[Asset], list[LiveDoor] | None],
+) -> LiveResource:
     kind = kinds().get(asset.kind)
     return LiveResource(
         id=asset.id,
@@ -228,6 +262,8 @@ def _resource(asset: Asset, around: facts.Around, networks: Networks) -> LiveRes
         sends_to=networks.sends_to(asset),
         groups=around.groups(asset),
         rules=facts.rules(asset, around),
+        cards=sorted(around.cards.get(asset.id, ())),
+        doors=doors(asset),
         policies=facts.policies(asset),
         admin=asset.metadata.get("is_admin") is True,
         links=around.links(asset),
@@ -296,6 +332,11 @@ def _finding(
 
 def _paths(read: _Read) -> list[LivePath]:
     out = []
+    unsure = {
+        (str(e.get("source")), str(e.get("target")))
+        for e in read.objects("identity-graph.json", "edges")
+        if e.get("possibly_denied") is True or e.get("pim_eligible") is True
+    }
     for row in read.objects("attack-paths.json", "paths"):
         nodes = [str(n) for n in row.get("nodes") or [] if isinstance(n, str)]
         edges = [e for e in row.get("edges") or [] if isinstance(e, Mapping)]
@@ -304,15 +345,24 @@ def _paths(read: _Read) -> list[LivePath]:
         if not whole or not isinstance(score, int | float):
             continue
         hows = [None, *(_how(e) for e in edges)]
+        sure = [True, *(e.get("confidence") in (None, "", "definite") for e in edges)]
+        sure = [s and (n not in unsure) for s, n in zip(sure, [None, *_pairs(nodes)], strict=True)]
         out.append(
             LivePath(
                 id=text(row.get("id"), 100) or "-".join(nodes)[:100],
                 score=min(max(float(score), 0.0), 10.0),
                 target=text(row.get("target_class"), 100) or "selected_type",
-                steps=[_step(n, h, read.assets) for n, h in zip(nodes, hows, strict=True)],
+                steps=[
+                    _step(n, h, read.assets).model_copy(update={"sure": s})
+                    for n, h, s in zip(nodes, hows, sure, strict=True)
+                ],
             )
         )
     return out
+
+
+def _pairs(nodes: Sequence[str]) -> list[tuple[str, str]]:
+    return list(itertools.pairwise(nodes))
 
 
 def _step(node: str, how: str | None, assets: Mapping[str, Asset]) -> LiveStep:

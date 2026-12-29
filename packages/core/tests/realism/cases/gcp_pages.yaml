@@ -511,4 +511,3 @@
     prices:
       data_processed: {usd: '0.045'}
     within_percent: 0.1
-

@@ -5,6 +5,7 @@ import { combine } from "./combine";
 import { costLens } from "./cost";
 import { divisionLens } from "./division";
 import { loadLens } from "./load";
+import { securityLens } from "./security";
 import type { Lens, LensId, LensStyles } from "./types";
 
 export const LENSES: Record<LensId, Lens> = {
@@ -13,6 +14,7 @@ export const LENSES: Record<LensId, Lens> = {
   bottlenecks: bottlenecksLens,
   division: divisionLens,
   access: accessLens,
+  security: securityLens,
 };
 
 /** Runs the active lenses and merges them. */

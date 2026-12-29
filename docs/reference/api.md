@@ -200,7 +200,7 @@ person may try 20 short codes in ten minutes; then the answer is 429.
 | `GET,POST /orgs/{org_id}/projects` | `org.read` / `project.create` | Projects the caller can read, each in the same shape as `GET /projects/{project_id}`: `settings`, `my_role`, `my_permissions` and `baseline` (the latest baseline evaluation summary or `null`) |
 | `GET,PATCH,DELETE /projects/{project_id}` | `project.read` / `project.settings.update` / `project.delete` | One project; includes `my_role`, `my_permissions`, `baseline`, `created_by` and `mine`; `PATCH` takes `name` and `settings` (including `default_regions` and `display_currency`, `USD` only); `DELETE` removes the scans, scenarios, definitions, grants, agent keys and kept uploads |
 | `GET,PUT /projects/{project_id}/grants`, `DELETE /projects/{project_id}/grants/{grant_id}` | `project.read` / `project.access.manage` | Access grants; `PUT` replaces the whole list |
-| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`, `scans.manage`, `history.write`); the secret is returned once, on creation. The list also has the personal keys that sent scans to the project or may change it (`personal: true`), which only their person can revoke |
+| `GET,POST /projects/{project_id}/agent-keys`, `DELETE .../agent-keys/{key_id}` | `agentkey.manage` | Agent keys with their `scopes` (`scan.submit`, `results.read`, `scans.manage`, `history.write`, `security.scan`); the secret is returned once, on creation. The list also has the personal keys that sent scans to the project or may change it (`personal: true`), which only their person can revoke |
 | `DELETE /projects/{project_id}/agent-keys/{key_id}/changes` | `agentkey.manage` | Take `project.settings` from a person's key that may change this project. It counts for all their projects; the key goes on working otherwise |
 | `GET /agent/whoami` | agent key | The key's project (or, for a personal key, its `user`), scopes and expiry |
 | `GET,POST /agent/projects` | any key or session / a personal key or session | The projects the caller may work on, each with `org`, `role`, `can_push` and `head` (the short id of the newest scan on `main`). `POST {name, slug?, org_id?}` creates one where the person may: 403 `project_create_not_allowed`, or 422 `org_required` with `orgs` to choose from |
@@ -227,7 +227,9 @@ code names none), `default_definition_set_id` (the load definition in use) and `
 `partial_upfront` or `all_upfront`; `discount_percent` is optional and says what the
 commitment saves when the price list does not hold its rate; `used_percent`, 100 by default and
 above 0, says how much of it is used, because the rest is paid too). Percentages run from 0 to 100;
-anything else, or an unknown key, answers 422.
+anything else, or an unknown key, answers 422. `cloud_security` is about
+[reading the running cloud](../deploy/security-scan.md): `enabled` (off by default), `depth` (`map` or `full`), `schedule` (`off`,
+`daily` or `weekly`) and `regions`; it is replaced whole.
 
 A project's `baseline` comes from the newest scan with a stored baseline evaluation, and that
 scenario's most recent evaluation: `scan_id`, `evaluated_at`, `monthly_usd`,
@@ -260,6 +262,18 @@ that fired. The list reads these figures for every project in one query.
 | `GET /scans/{scan_id}/graph` | `scan.read` | Resources, edges, containment groups and security group hulls for the diagram, with the services the load definitions name (`definition_set_version_id`, or the project's definitions) |
 | `GET /scans/{scan_id}/access` | `scan.read` | Who can reach each resource, what each role may do through its policies, and the findings worth a look; takes `definition_set_version_id` too |
 | `GET /scans/{scan_id}/unknowns` | `scan.read` | Values the parser could not resolve, and its warnings |
+
+**The running cloud.** All of this answers 409 with the code `security_map_off` until `cloud_security` is on for the project.
+[Read your running cloud from the server](../deploy/security-scan.md) is the guide.
+
+| Method and path | Permission | Purpose |
+| --- | --- | --- |
+| `GET /projects/{project_id}/security` | `scan.read` | Works also while it is off: the `settings`, `scanner_connected` and `scanner_seen_at`, the newest `scan` with its `status` (`waiting`, `running`, `done`, `failed`, `cancelled`), `step`, `done` in percent (or `null`) and `error`, and the `reading` that the map shows |
+| `GET,POST /projects/{project_id}/security/scans` | `scan.read` / `scan.create`, or an agent key with `scan.submit` | The 20 newest scans. `POST` asks for one and answers 202 at once; 409 with `no_scanner`, `scan_active`, or `no_cloud` when nothing in the code is in a cloud |
+| `POST /projects/{project_id}/security/scans/{cloud_scan_id}/cancel` | `scan.create`, or an agent key with `scan.submit` | Cancel a scan. One that is over stays as it is |
+| `GET /scans/{scan_id}/security` | `scan.read` | The security map: the reading over the code of this scan. 404 with `no_reading` before there is one |
+| `PUT,DELETE /projects/{project_id}/live-cloud` | agent key with `scan.submit` / `project.settings.update` | Send a reading, as gzip JSON; `stackweight security --push` does. Or delete it, and cancel a scan |
+| `POST /scanner/claim`, `POST /scanner/scans/{cloud_scan_id}/progress`, `PUT .../result`, `POST .../failed` | agent key with `security.scan` | For the scanner: take the next scan (204 when there is none), say how it goes (`go_on` is false once it is cancelled), send the result or the reason. Each may be repeated |
 
 **Uploads.** Send the archive as the body with `Content-Type: application/zip`, or as the
 field `file` of a `multipart/form-data` body. The size is counted while the body arrives

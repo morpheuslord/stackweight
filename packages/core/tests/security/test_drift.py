@@ -234,7 +234,7 @@ def test_azure_firewalls_machines_and_storage(tmp_path: Path) -> None:
     web = found.of("azurerm_linux_virtual_machine.web")
     assert web is not None
     assert (web.id, web.internet, web.ports) == (machine, "unknown", None)
-    assert web.because == "the way in is not worked out for Azure yet"
+    assert web.because == "which network cards it has was not read"
     assert ("opened", "anyone on port 22") in {(d.kind, d.running) for d in found.differences}
     [public] = [d for d in found.differences if d.kind == "changed"]
     assert public.setting == "allow_nested_items_to_be_public"
@@ -318,3 +318,45 @@ def test_what_runs_in_a_cluster(tmp_path: Path, read: bool, state: str) -> None:
     found = security_map(graph, read_cloudg(folder))
     web = next(r for r in found.resources if "deployment" in r.address.lower())
     assert web.state == state, web
+
+
+DATABASE = """resource "aws_db_instance" "main" {{
+  identifier     = "main"
+  instance_class = "db.t3.micro"
+  {}
+}}
+"""
+
+
+@pytest.mark.parametrize(
+    ("ignored", "kinds"),
+    [
+        ("", ["changed"]),
+        ("lifecycle { ignore_changes = [instance_class] }", []),
+        ("lifecycle { ignore_changes = all }", []),
+        ('lifecycle { ignore_changes = [tags["Name"]] }', ["changed"]),
+        ("lifecycle { prevent_destroy = true }", ["changed"]),
+    ],
+)
+def test_what_the_code_leaves_alone_is_no_difference(
+    tmp_path: Path, ignored: str, kinds: list[str]
+) -> None:
+    row = asset(
+        "aws",
+        "arn:aws:rds:eu-west-1:123456789012:db:main",
+        "main",
+        asset_type="RDS_INSTANCE",
+        instance_class="db.m5.large",
+    )
+    found = mapped(tmp_path, DATABASE.format(ignored), [row])
+    assert [d.kind for d in found.differences] == kinds
+    assert any("ignore_changes" in g for g in found.gaps) is not bool(kinds)
+
+
+def test_a_rule_for_anyone_is_told_also_when_the_code_leaves_the_rules_alone(
+    tmp_path: Path,
+) -> None:
+    text = firewall(CODE_RULE + "  lifecycle { ignore_changes = [ingress] }\n")
+    live = [ingress((80, 90), "10.0.0.0/8", "0.0.0.0/0"), ingress((22, 22), "10.2.0.0/16")]
+    found = mapped(tmp_path, text, [asset("aws", GROUP, "web", ingress_rules=live)])
+    assert [d.source for d in found.differences] == ["0.0.0.0/0"]

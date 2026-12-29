@@ -9,12 +9,13 @@ from stackweight.history.plain import count_word
 from stackweight.security.model import (
     ACTIONS,
     SEVERITIES,
+    AcceptedProblem,
     Action,
     Difference,
     MapFinding,
     MapPath,
-    Problem,
     SecurityMap,
+    SecurityProblem,
 )
 
 __all__ = ["render_security", "summary_line"]
@@ -66,6 +67,7 @@ def render_security(found: SecurityMap, *, everything: bool = False) -> str:
         f"The running cloud, read by {found.tool} on {found.read_at:%Y-%m-%d %H:%M} UTC",
         f"  {summary_line(found)}",
         *_problems(found.problems),
+        *_accepted(found.accepted),
         *_open(found),
         *(_lines(found) if everything else ()),
         *_refuted(found),
@@ -75,7 +77,7 @@ def render_security(found: SecurityMap, *, everything: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _problems(rows: Sequence[Problem]) -> Iterator[str]:
+def _problems(rows: Sequence[SecurityProblem]) -> Iterator[str]:
     for action in ACTIONS:
         for n, row in enumerate(r for r in rows if r.action == action):
             if n == 0:
@@ -86,8 +88,20 @@ def _problems(rows: Sequence[Problem]) -> Iterator[str]:
             yield from (f"      {w}" for w in [*([origin] if origin else []), *row.why])
             if row.missing:
                 yield f"      Not sure: {'; '.join(row.missing)}."
+            yield from (f"      {b}" for b in row.breaks)
             if row.fix:
-                yield f"      Fix: {row.fix}"
+                yield f"      Fix: {row.fix}{f' {row.keeps}' if row.keeps else ''}"
+
+
+def _accepted(rows: Sequence[AcceptedProblem]) -> Iterator[str]:
+    if not rows:
+        return
+    yield ""
+    yield "Accepted, so not counted:"
+    for row in rows:
+        until = f", until {row.until.isoformat()}" if row.until else ""
+        yield f"  {row.problem.title}"
+        yield f"      {row.reason}{until}"
 
 
 def _lines(found: SecurityMap) -> Iterator[str]:

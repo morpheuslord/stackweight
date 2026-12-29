@@ -15,7 +15,7 @@ The commands use version 1.0.2. For another release, put its number in every pla
 | OpenAPI document and `ParsedStack` JSON Schema | GitHub release assets | The same |
 | Homebrew formula (`stackweight.rb`, from 1.1.0 on) | GitHub release assets, and the tap `morpheuslord/homebrew-stackweight-tap` | The same. It holds the checksums of the macOS executables |
 | Price snapshots (`stackweight-prices-<provider>-X.Y.Z.jsonl.gz`) | GitHub release assets | The same, then `stackweight prices verify`, which checks the rows against the hash in the file's header |
-| Server and web images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`) | cosign keyless signature, SBOM and provenance attestations |
+| Server, web and scanner images | GHCR (`ghcr.io/morpheuslord/stackweight-server`, `stackweight-web`, `stackweight-scanner`) | cosign keyless signature, SBOM and provenance attestations |
 | Source | The signed commit under the git tag `vX.Y.Z` | `git verify-commit` |
 
 Checksums alone are never treated as proof: `SHA256SUMS` is only trusted after the files it

@@ -41,15 +41,30 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
-- An early version of [`stackweight security`](https://morpheuslord.github.io/stackweight/getting-started/security-map/), for
-  AWS and on the command line only. It is an optional step after a deployment, and nothing else in Stackweight uses it or
-  needs access to an account: [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and the command shows what runs over your
-  code. It works out on AWS whether the internet really reaches a resource (address, route, network rules, firewall and
-  listener all have to be open), says which of them closes it, and lists where the running cloud differs from the code. What
-  cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is shown as not known,
-  never as closed. Everything that comes from one change is one problem, with what to do about it: fix now, fix soon, look
-  at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code is not applied yet.
-  Azure and Google Cloud have the differences; who reaches what is not worked out there yet.
+- An early version of the [security map](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional
+  step after a deployment that is off by default. Nothing else in Stackweight uses it or needs access to an account:
+  [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and `stackweight security` shows what runs over your
+  code. It works out on AWS, Azure and Google Cloud whether the internet really reaches a resource (address, route, network
+  rules, firewall and listener all have to be open), says which of them closes it, and lists where the running cloud differs
+  from the code. What cloudg reports and these facts do not bear out is listed apart, with the reason. What was not read is
+  shown as not known, never as closed. Everything that comes from one change is one problem, with what to do about it: fix
+  now, fix soon, look at it, or fine. With a Terraform state it also says whether the cloud was changed by hand or the code
+  is not applied yet, and what the code tells Terraform to leave alone (`ignore_changes`) is no difference. Before a rule
+  goes away, it says who of your own stack comes through it and needs a rule of its own first. The ways that cloudg says an
+  attacker could take are checked on AWS step by step, and one step that is closed closes the whole way.
+- The security map in the web app: a **Security** tab with what to fix first and why, and a **Security** lens on the diagram
+  that marks what is open now. Both are there once a project has the map on, and it is off by default.
+- [Scans of the running cloud in the background](https://morpheuslord.github.io/stackweight/deploy/security-scan/), off by
+  default: the compose profile `security-scan` starts a container with cloudg, Prowler, Checkov and Trivy, the only part that is
+  signed in to your cloud. Starting a scan returns at once, and it can be watched, cancelled and put on a schedule. A project
+  has one scan at a time, an account too, and a restart of the server or the scanner loses nothing. The last good map stays
+  until a new one is complete. `stackweight security --push` sends a map from a terminal, and `stackweight agent scanner` runs
+  the scanner without a container.
+- `stackweight security --logs` and the scanner's setting `SCANNER_LOGS`, both off by default:
+  [GVA](https://github.com/morpheuslord/GPT_Vuln-analyzer) reads flow logs, load balancer logs and CloudTrail of AWS, and the map
+  says who made a change and whether anybody outside used what is open. Only counts are kept, for 30 days.
+- A problem of the security map can be left as it is, with a reason and an end date: `stackweight security --accept` in the
+  terminal, **Leave it as it is** in the web app. It is a problem again when it changes, gets worse, or its day is over.
 - Usage figures that nobody gave are worked out from the stack and its load, so an estimate leaves far less without a price:
   what AWS Config, GuardDuty, Security Hub, Inspector and Macie look at, the logs and files that resources write to their
   log group, bucket and key, and a stated light use for the rest. The total says how much rests on them, between which

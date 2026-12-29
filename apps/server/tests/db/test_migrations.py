@@ -44,6 +44,8 @@ EXPECTED_TABLES = {
     "alert_channels",
     "alerts",
     "alert_deliveries",
+    "cloud_scans",
+    "cloud_readings",
 }
 
 

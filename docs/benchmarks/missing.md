@@ -587,4 +587,24 @@ Stackweight reads code and never asks the cloud. Whatever only the running cloud
 
 ## The security map
 
-What it does not do yet is on [its own page](../getting-started/security-map.md#what-it-does-not-do-yet).
+The [security map](../getting-started/security-map.md) is an early version. Whatever it can't settle is shown as "not known" with
+the reason, never as closed. The full list is under
+[What it does not do yet](../getting-started/security-map.md#what-it-does-not-do-yet), and
+[its benchmark](security-map.md) names every case that was wrong at first.
+
+| Cloud | What stays open | Why |
+| --- | --- | --- |
+| AWS | Whether VPC Block Public Access closes what the map shows as open | cloudg does not read it |
+| AWS | OpenSearch domains with a public address, and machines that only IPv6 could reach | What decides them is not written down |
+| AWS | What a role may do on an attacker's way | It is cloudg's word: only the network part of a way is checked |
+| Azure | The firewall lists of SQL in most scans, and of PostgreSQL, MySQL, Redis, Service Bus and Event Hubs; the rules of a network manager | cloudg does not write them down |
+| Google Cloud | Firewall policies, who is in an instance group, and the DNS address of a GKE control plane | cloudg does not write them down |
+| Azure and Google Cloud | Ways from one resource to the next, and what logs say | Not built yet |
+| All | Web application firewalls: what is behind one is shown as open | Not built yet |
+
+Not tried:
+
+- **A real account.** The map was built and tested with made-up accounts, a simulated AWS and made-up logs. No scan of a real
+  AWS, Azure or Google Cloud account has been held against it.
+- **The full scan.** Prowler, Checkov and Trivy have not run together against an account.
+- **What a role may do** was not held against the public practice labs for privilege escalation.

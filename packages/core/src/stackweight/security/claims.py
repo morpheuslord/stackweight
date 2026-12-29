@@ -2,8 +2,9 @@
 
 A finding or an attack path is a claim: somebody looked at a part of the picture. cloudg calls a
 machine reachable when its firewall is open, also when the machine has no public address. A claim
-about the internet reaching something is checked against the gates of that resource; any other
-claim is passed on as it is and says that nobody checked it.
+about the internet reaching something is checked against the gates of that resource, and an attack
+path step by step: the way in, each connection between two machines, and each right that depends on
+a condition. Any other claim is passed on as it is and says that nobody checked it.
 """
 
 from __future__ import annotations
@@ -14,7 +15,15 @@ from typing import Final
 
 from stackweight.security.cloudg import INTERNET
 from stackweight.security.gates import Verdict as Door
-from stackweight.security.model import LiveCloud, LiveFinding, LivePath, Verdict
+from stackweight.security.inside import Inside
+from stackweight.security.model import (
+    LiveCloud,
+    LiveFinding,
+    LivePath,
+    LiveResource,
+    LiveStep,
+    Verdict,
+)
 from stackweight.security.ports import NO_PORT, Ports
 
 __all__ = ["CARDS", "Claims"]
@@ -50,6 +59,8 @@ class Claims:
     ) -> None:
         """Judge the paths first: some findings only repeat one."""
         self.doors = doors
+        self.inside = Inside(live)
+        self.resources = {r.id: r for r in live.resources}
         self.fronts = fronts
         self.passed = {r.id for r in live.resources if r.rules is not None or r.kind in CARDS}
         self.names = {r.id: r.name for r in live.resources}
@@ -95,15 +106,73 @@ class Claims:
     def _path(self, path: LivePath) -> Judged:
         if not path.steps or path.steps[0].id != INTERNET:
             return "unchecked", None
-        entry = next((s for s in path.steps[1:] if s.id not in self.passed), None)
-        if entry is None:
-            return "unchecked", None
-        verdict, why = self._reached(entry.id, NO_PORT)
-        if why and entry.id != path.steps[-1].id:
-            name = self.names.get(entry.id, entry.name)
-            closed = "is closed" if verdict == "refuted" else "may be closed"
-            why = f"the way in over {name} {closed}: {why}"
-        return verdict, why
+        here: list[LiveResource] | None = None
+        walls: list[str] = []
+        said: list[Judged] = []
+        for step in path.steps[1:]:
+            if not step.sure:
+                said.append(
+                    ("unsettled", f"the step to {step.name} is under a condition nobody checked")
+                )
+            if step.id in self.passed:
+                walls += [step.id] if step.id in self.inside.firewalls else []
+                continue
+            target = self.resources.get(step.id)
+            if here is None:
+                said.append(self._enter(walls, step, last=step.id == path.steps[-1].id))
+            elif walls and here and target is not None:
+                said.append(self._go_on(here, walls, target))
+            if said and said[-1][0] == "refuted":
+                return said[-1]
+            here, walls = [target] if target is not None else [], []
+        order = ("unchecked", "unsettled", "holds")
+        return min(said, key=lambda j: order.index(j[0]), default=("unchecked", None))
+
+    def _enter(self, walls: Sequence[str], step: LiveStep, *, last: bool) -> Judged:
+        """Judge how a way gets in from the outside.
+
+        A second firewall on the way means that the first one is in front of something else, which
+        is what the outside reaches; cloudg does not name it.
+        """
+        target = self.resources.get(step.id)
+        first = next(iter(walls), None)
+        if target is None or first is None or first in (target.groups or [first]):
+            verdict, why = self._reached(step.id, NO_PORT)
+            if why and not last:
+                closed = "is closed" if verdict == "refuted" else "may be closed"
+                why = f"the way in over {self.names.get(step.id, step.name)} {closed}: {why}"
+            return verdict, why
+        tries = []
+        for one in self._behind(first):
+            into = self._reached(one.id, NO_PORT)
+            tries.append(into if into[0] != "holds" else self._go_on([one], walls[1:], target))
+        if any(j[0] != "refuted" for j in tries):
+            return _best(tries)
+        return "refuted", f"the internet reaches nothing behind {self.names[first]}"
+
+    def _go_on(
+        self, here: Sequence[LiveResource], walls: Sequence[str], target: LiveResource
+    ) -> Judged:
+        """Judge a connection inside the network, with what is between two firewalls on the way."""
+        if any(one.id == target.id for one in here):
+            return "holds", None
+        between = [w for w in walls if w not in (target.groups or ())]
+        between = [w for w in between if not any(w in (one.groups or ()) for one in here)]
+        both = [self.inside.connects(one, target) for one in here]
+        if any(sure for sure, _ in both):
+            return "holds", None
+        if between:
+            return "unsettled", f"what is between {here[0].name} and {target.name} was not read"
+        if any(maybe for _, maybe in both):
+            return "unsettled", f"whether {here[0].name} gets to {target.name} was not read"
+        return "refuted", f"nothing lets {here[0].name} connect to {target.name}"
+
+    def _behind(self, firewall: str) -> list[LiveResource]:
+        return [
+            r
+            for r in self.resources.values()
+            if firewall in (r.groups or ()) and r.kind not in CARDS
+        ]
 
 
 def _best(judged: Sequence[Judged]) -> Judged:

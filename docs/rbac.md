@@ -92,6 +92,7 @@ A project's agent keys work on exactly one project and hold what their scopes gi
 | `results.read` | `project.read`, `scan.read` (what a viewer reads) |
 | `scans.manage` | `scan.update`, `scan.delete` (rename and delete the project's scans) |
 | `history.write` | `history.write` (start, merge, rename and close branches, tag scans, bring earlier ones back) |
+| `security.scan` | `security.scan` (take scans of the running cloud and send what they read; for the [scanner](deploy/security-scan.md)) |
 
 A key gets its scopes when it is created; keys made before scopes existed hold
 `scan.submit` only. A key that calls an endpoint of its own project that its scopes do not
@@ -148,6 +149,7 @@ organisation under **Instance administration**, **Audit log**.
 | Projects and access | `project.created`, `project.updated`, `project.deleted`, `project.grants.replaced`, `project.grant.removed`, `project.deployments.updated` |
 | Keys and machines | `agent_key.created`, `agent_key.revoked`, `device.approved`, `device.refused` |
 | Scans and versions | `scan.created`, `scan.submitted`, `scan.renamed`, `scan.revised`, `scan.restored`, `scan.deleted`, `branch.created`, `branch.updated`, `branch.merged`, `branch.deleted`, `tag.set`, `tag.removed` |
+| The running cloud | `cloud_scan.requested`, `cloud_scan.cancelled`, `cloud_reading.stored`, `cloud_reading.deleted` |
 | Load, scenarios and benchmarks | `definitions.created`, `definitions.updated`, `scenario.created`, `scenario.updated`, `scenario.deleted`, `benchmarks.imported`, `benchmarks.deleted` |
 | Accounts | `user.password_changed`, `user.mfa_enabled`, `user.mfa_disabled`, `password_reset.requested`, `password_reset.completed` |
 | Instance | `instance.user.disabled`, `instance.user.enabled`, `instance.user.superadmin_granted`, `instance.user.superadmin_revoked`, `instance.mail.tested`, `instance.ai.updated`, `instance.ai.tested`, `pricing.refresh_requested`, `pricing.import_requested` |

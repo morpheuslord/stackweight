@@ -11,8 +11,10 @@ differs from the code.
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Annotated, Final, Literal
+import gzip
+import json
+from datetime import date, datetime
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -22,42 +24,47 @@ __all__ = [
     "ACTIONS",
     "LIVE_FORMAT",
     "SEVERITIES",
+    "Accepted",
+    "AcceptedProblem",
     "Action",
     "Difference",
+    "DriftOrigin",
     "Gate",
     "LiveAccount",
     "LiveApplied",
+    "LiveChange",
     "LiveCloud",
     "LiveFinding",
+    "LiveLogs",
     "LiveNetworkRule",
     "LivePath",
     "LiveResource",
     "LiveRule",
     "LiveStep",
     "LiveSubnet",
+    "LiveVisits",
     "MapFinding",
     "MapPath",
     "MapStep",
     "NotInCode",
-    "Origin",
-    "Problem",
+    "RiskSeverity",
     "Running",
     "SecurityCounts",
     "SecurityMap",
-    "Severity",
+    "SecurityProblem",
     "Verdict",
 ]
 
 LIVE_FORMAT: Final = 1
 """The version of :class:`LiveCloud`. A newer one is refused by an older reader."""
 
-type Severity = Literal["critical", "high", "medium", "low", "info"]
-SEVERITIES: Final[tuple[Severity, ...]] = ("critical", "high", "medium", "low", "info")
+type RiskSeverity = Literal["critical", "high", "medium", "low", "info"]
+SEVERITIES: Final[tuple[RiskSeverity, ...]] = ("critical", "high", "medium", "low", "info")
 
 type Verdict = Literal["holds", "refuted", "unsettled", "unchecked"]
 """Whether what another tool says holds against the facts."""
 
-type Origin = Literal["by_hand", "not_applied", "both"]
+type DriftOrigin = Literal["by_hand", "not_applied", "both"]
 """Who a difference comes from: the running cloud changed, the code did, or both."""
 
 type Action = Literal["now", "soon", "look", "fine"]
@@ -103,21 +110,69 @@ class LiveRule(_Model):
         kind: What ``source`` is.
         ports: ``443``, ``8080-8090`` or ``all``.
         protocol: ``tcp``, ``udp``, ``icmp`` or ``all``, or its number.
+        ranges: The address ranges behind the name of a list of addresses; ``None`` when they were
+            not read.
     """
 
     source: _Id
     kind: Literal["address", "group", "service"]
     ports: _Name = "all"
     protocol: _Name = "all"
+    ranges: tuple[_Name, ...] | None = None
 
 
 class LiveNetworkRule(_Model):
-    """One rule of a network ACL. They are looked at in order, and the first that fits counts."""
+    """One rule of a list that is looked at in order: the first that fits counts.
+
+    Attributes:
+        some: Whether it is only for some of the machines behind the list, and cloudg does not say
+            whether this one is among them.
+    """
 
     allow: bool
     source: _Id
     ports: _Name = "all"
     protocol: _Name = "all"
+    some: bool = False
+
+
+class LiveWall(_Model):
+    """A list of rules that all traffic to a resource has to get through.
+
+    Attributes:
+        name: What it guards: the ``network`` around the resource, or itself (``firewall``).
+        what: What people call it, as the start of a sentence: ``its firewall (web)``.
+        rules: The rules in their order. What fits none of them is stopped. ``None`` when they
+            were not read.
+    """
+
+    name: Literal["network", "firewall"]
+    what: _Name
+    rules: list[LiveNetworkRule] | None = None
+
+
+class LiveDoor(_Model):
+    """One way in to a resource on Azure or Google Cloud, with everything that is on it.
+
+    Attributes:
+        address: Whether the way starts at a public address; ``None`` when that was not read.
+        address_note: The same in words.
+        route: Whether the network sends the replies back to the internet.
+        route_note: The same in words; nothing when there is no choice.
+        walls: The lists of rules on the way. All of them have to let traffic in.
+        listens: The ports that lead somewhere; ``None`` when every port does.
+        listens_note: What was not read, when the ports are not known.
+        family: The kind of address.
+    """
+
+    address: bool | None = None
+    address_note: _Name
+    route: bool | None = True
+    route_note: _Name | None = None
+    walls: list[LiveWall] = []
+    listens: _Name | None = None
+    listens_note: _Name | None = None
+    family: Literal["v4", "v6"] = "v4"
 
 
 class LiveSubnet(_Model):
@@ -125,6 +180,7 @@ class LiveSubnet(_Model):
 
     Attributes:
         id: The subnet.
+        network: The network it is a part of.
         cidr: Its addresses.
         outside: The kinds of address with a route to an internet gateway: ``v4``, ``v6``.
             ``None`` when its route table was not read.
@@ -133,6 +189,7 @@ class LiveSubnet(_Model):
     """
 
     id: _Id
+    network: _Id | None = None
     cidr: _Name | None = None
     outside: list[Literal["v4", "v6"]] | None = None
     inbound: list[LiveNetworkRule] | None = None
@@ -159,6 +216,8 @@ class LiveResource(_Model):
         groups: The firewalls in front of it, by id. One that was not read is in no other place.
             ``None`` when cloudg does not say.
         rules: What it lets in, when it is a firewall itself; ``None`` for anything else.
+        cards: Its network cards, by the short id that a flow log has: ``eni-0a1b2c3d``.
+        doors: The ways in, on Azure and Google Cloud; ``None`` when they were not worked out.
         policies: The permission policies of a role, by name; ``None`` for anything else.
         admin: Whether it is a role that may do everything.
         links: The ids of what it is connected to.
@@ -180,6 +239,8 @@ class LiveResource(_Model):
     sends_to: dict[_Id, _Name] = {}
     groups: list[_Id] | None = None
     rules: list[LiveRule] | None = None
+    cards: list[_Name] = []
+    doors: list[LiveDoor] | None = None
     policies: list[_Name] | None = None
     admin: bool = False
     links: list[_Id] = []
@@ -189,7 +250,7 @@ class LiveResource(_Model):
 class LiveFinding(_Model):
     """Something a scanner found, in its own words. What it quotes as evidence is left out."""
 
-    severity: Severity
+    severity: RiskSeverity
     title: _Text
     advice: _Text | None = None
     tool: _Name
@@ -204,11 +265,13 @@ class LiveStep(_Model):
         id: The resource, or a name such as ``internet``.
         name: What people call it.
         how: What the step before does to get here, in words; ``None`` at the start.
+        sure: Whether the step holds without a condition that nobody checked.
     """
 
     id: _Id
     name: _Name
     how: _Text | None = None
+    sure: bool = True
 
 
 class LivePath(_Model):
@@ -248,6 +311,74 @@ class LiveApplied(_Model):
     seen: list[_Name] = []
 
 
+class LiveVisits(_Model):
+    """Connections from the internet that got in on one port, as a log counts them.
+
+    Attributes:
+        resource: What they got to.
+        log: ``flow`` for a network's flow log, ``requests`` for a load balancer's own log.
+        port: Such as ``22`` or ``udp 53``.
+        visits: How many there were.
+        sources: From how many addresses. The addresses are not kept.
+        first: When the first one started.
+        last: When the last one ended.
+    """
+
+    resource: _Id
+    log: Literal["flow", "requests"]
+    port: _Name
+    visits: int
+    sources: int
+    first: datetime
+    last: datetime
+
+
+class LiveChange(_Model):
+    """A change that somebody made, as the log of the cloud's own calls has it.
+
+    Attributes:
+        resource: What was changed.
+        what: The call, such as ``AuthorizeSecurityGroupIngress``.
+        by: Who made it: a user, a role with the name of its session, or a service.
+        at: When.
+        settings: The names of what the call set, without the values.
+        policy: The policy it is about.
+        rules: The firewall rules it is about.
+    """
+
+    resource: _Id
+    what: _Name
+    by: _Name
+    at: datetime
+    settings: list[_Name] = []
+    policy: _Name | None = None
+    rules: list[LiveRule] = []
+
+
+class LiveLogs(_Model):
+    """What logs add up to. The logs themselves are not kept.
+
+    Attributes:
+        first: The time of the first record.
+        last: The time of the last one.
+        kinds: The kinds of log that were read.
+        records: How many records there were.
+        whole: Whether everything was read, and no limit ended it before.
+        watched: From when to when a log looked at each resource, also when nobody came.
+        visits: Who got in.
+        changes: Who changed what.
+    """
+
+    first: datetime
+    last: datetime
+    kinds: list[_Name] = []
+    records: int = 0
+    whole: bool = True
+    watched: dict[_Id, tuple[datetime, datetime]] = {}
+    visits: list[LiveVisits] = []
+    changes: list[LiveChange] = []
+
+
 class LiveCloud(_Model):
     """The running cloud, as cloudg read it.
 
@@ -261,10 +392,12 @@ class LiveCloud(_Model):
         findings: What the scanners found.
         paths: The ways an attacker could take, the most likely first.
         paths_read: Whether cloudg looked for such ways at all.
+        missed: What a full scan was asked to look at and could not, in words.
         others: How many resources of kinds that the map does not know were left out.
         addresses: The running resource of an address of the code, by its id, where a Terraform
             state said so.
         applied: What the state remembers of each address; ``None`` when no state was given.
+        logs: What logs say; ``None`` when none were read.
     """
 
     format: Literal[1] = LIVE_FORMAT
@@ -276,9 +409,22 @@ class LiveCloud(_Model):
     findings: list[LiveFinding] = []
     paths: list[LivePath] = []
     paths_read: bool = False
+    missed: list[_Name] = []
     others: int = 0
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None
+    logs: LiveLogs | None = None
+
+    def packed(self) -> bytes:
+        """Return it as compressed JSON, for sending and keeping, without its defaults."""
+        held = {"format": self.format, **self.model_dump(mode="json", exclude_defaults=True)}
+        raw = json.dumps(held, separators=(",", ":")).encode("utf-8", "surrogatepass")
+        return gzip.compress(raw, 6, mtime=0)
+
+    @classmethod
+    def unpacked(cls, packed: bytes) -> Self:
+        """Return what :meth:`packed` made."""
+        return cls.model_validate_json(gzip.decompress(packed))
 
 
 # -- the map ------------------------------------------------------------------------------------
@@ -329,6 +475,7 @@ class Running(_Model):
         findings: How many findings it has of each severity.
         differs: Whether it differs from the code.
         on_path: Whether it is on a way that an attacker could take.
+        used: What the logs say about connections from the internet to it.
     """
 
     address: str
@@ -345,9 +492,10 @@ class Running(_Model):
     disputed: str | None = None
     code_level: ReachLevel | None = None
     lets_in: list[AccessOrigin] = []
-    findings: dict[Severity, int] = {}
+    findings: dict[RiskSeverity, int] = {}
     differs: bool = False
     on_path: bool = False
+    used: str | None = None
 
 
 class Difference(_Model):
@@ -372,10 +520,12 @@ class Difference(_Model):
         origin: Where the difference comes from, when a Terraform state tells: ``by_hand`` (the
             cloud changed after the code was applied), ``not_applied`` (the code changed since), or
             ``both``.
+        by: Who made the change, when a log says.
+        at: When they made it.
     """
 
     kind: Literal["exposed", "opened", "closed", "missing", "not_in_code", "changed"]
-    severity: Severity
+    severity: RiskSeverity
     address: str | None = None
     id: str | None = None
     name: str | None = None
@@ -386,7 +536,9 @@ class Difference(_Model):
     affects: list[str] = []
     ports: str | None = None
     source: str | None = None
-    origin: Origin | None = None
+    origin: DriftOrigin | None = None
+    by: str | None = None
+    at: datetime | None = None
 
 
 class MapFinding(_Model):
@@ -398,7 +550,7 @@ class MapFinding(_Model):
         why: Why it was refuted or is not settled.
     """
 
-    severity: Severity
+    severity: RiskSeverity
     title: str
     advice: str | None = None
     tool: str
@@ -421,13 +573,14 @@ class MapPath(_Model):
     """A way that an attacker could take, over the resources of the code.
 
     Attributes:
-        verdict: Whether its start holds against what was read.
+        verdict: Whether it holds against what was read, step by step. It is as sure as its
+            weakest step.
         why: Why it was refuted or is not settled.
     """
 
     id: str
     score: float
-    severity: Severity
+    severity: RiskSeverity
     target: str
     steps: list[MapStep]
     verdict: Verdict = "unchecked"
@@ -451,7 +604,7 @@ class NotInCode(_Model):
     beside: list[str] = []
 
 
-class Problem(_Model):
+class SecurityProblem(_Model):
     """Everything that comes from one cause, as one thing to look at.
 
     Attributes:
@@ -463,6 +616,9 @@ class Problem(_Model):
         missing: What was not read, when it is not sure.
         why: Why it matters, or why it does not.
         fix: What puts it right.
+        breaks: What of this stack stops working when that is done, unless it gets a rule of its own
+            first.
+        keeps: Who of this stack still gets in afterwards, when somebody uses it.
         origin: Where it comes from, as for a difference.
         resources: The resources of the code it is about.
         names: What it is about that is not in the code.
@@ -478,12 +634,43 @@ class Problem(_Model):
     missing: list[str] = []
     why: list[str] = []
     fix: str | None = None
-    origin: Origin | None = None
+    breaks: list[str] = []
+    keeps: str | None = None
+    origin: DriftOrigin | None = None
     resources: list[str] = []
     names: list[str] = []
     differences: list[int] = []
     findings: list[int] = []
     paths: list[int] = []
+
+
+class Accepted(_Model):
+    """A problem that somebody looked at and leaves as it is.
+
+    It holds for the problem as it was then: with other words, which is what another port or another
+    resource makes of it, or when it is more pressing now, it is a problem again.
+
+    Attributes:
+        key: The problem's key.
+        title: Its title then.
+        action: What there was to do about it then.
+        reason: Why it may stay.
+        until: The last day on which it may; ``None`` for as long as nothing changes.
+    """
+
+    key: _Name
+    title: _Text
+    action: Action
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    until: date | None = None
+
+
+class AcceptedProblem(_Model):
+    """A problem that is there and accepted, with why."""
+
+    problem: SecurityProblem
+    reason: str
+    until: date | None = None
 
 
 class SecurityCounts(_Model):
@@ -507,18 +694,22 @@ class SecurityCounts(_Model):
     elsewhere: int = 0
     refuted: int = 0
     expected: int = 0
-    findings: dict[Severity, int] = {}
+    findings: dict[RiskSeverity, int] = {}
     problems: dict[Action, int] = {}
 
 
 class SecurityMap(_Model):
-    """The running cloud over the map from the code."""
+    """The running cloud over the map from the code.
+
+    ``problems`` has none that somebody accepted; those are in ``accepted``, and are not counted.
+    """
 
     read_at: datetime
     tool: str
     accounts: list[LiveAccount] = []
     counts: SecurityCounts = SecurityCounts()
-    problems: list[Problem] = []
+    problems: list[SecurityProblem] = []
+    accepted: list[AcceptedProblem] = []
     resources: list[Running] = []
     differences: list[Difference] = []
     findings: list[MapFinding] = []

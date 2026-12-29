@@ -6,6 +6,7 @@ import functools
 import operator
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime
 from typing import Final
 
 from stackweight.access import access_map
@@ -17,12 +18,14 @@ from stackweight.models.resource import Resource
 from stackweight.security import problems as grouped
 from stackweight.security.claims import CARDS, Claims
 from stackweight.security.code_rules import rules_in
-from stackweight.security.drift import Sides, differences, older_state
+from stackweight.security.drift import Sides, differences, left_alone, older_state
+from stackweight.security.evidence import moment
 from stackweight.security.gates import Doors, Verdict
 from stackweight.security.kinds import kinds, kinds_of_type
 from stackweight.security.match import Matches, match
 from stackweight.security.model import (
     SEVERITIES,
+    Accepted,
     LiveAccount,
     LiveCloud,
     LiveFinding,
@@ -31,12 +34,12 @@ from stackweight.security.model import (
     MapPath,
     MapStep,
     NotInCode,
+    RiskSeverity,
     Running,
     SecurityCounts,
     SecurityMap,
-    Severity,
 )
-from stackweight.security.ports import Ports
+from stackweight.security.ports import NO_PORT, Ports
 
 __all__ = ["security_map"]
 
@@ -60,12 +63,19 @@ _NO_DOOR: Final = frozenset(
 """What nobody connects to: cloudg marks an internet gateway as open, since it leads outside."""
 
 
-def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
+def security_map(
+    graph: StackGraph,
+    live: LiveCloud,
+    accepted: Sequence[Accepted] = (),
+    today: date | None = None,
+) -> SecurityMap:
     """Return the running cloud over the resources of ``graph``.
 
     Args:
         graph: The stack, as :func:`~stackweight.graph.build.build_graph` makes it.
         live: The running cloud.
+        accepted: The problems that somebody leaves as they are.
+        today: The day for which they hold; the current one unless given.
     """
     reader = GraphReader(graph)
     matches = match(reader, live)
@@ -76,7 +86,7 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
     kept = [f for f in live.findings if claims.finding(f)[0] != "refuted"]
     ways = _paths(live, matches, claims)
     on_path = {s.address for p in ways if p.verdict != "refuted" for s in p.steps}
-    counted: dict[str, Counter[Severity]] = {}
+    counted: dict[str, Counter[RiskSeverity]] = {}
     for finding in kept:
         if finding.resource is not None:
             counted.setdefault(finding.resource, Counter())[finding.severity] += 1
@@ -89,13 +99,17 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
         if r.mode == "managed" and r.derived_from is None and r.type in kinds_of_type()
     ]
     beside, elsewhere = _beside(sides, internet)
-    found = differences(sides, running, beside)
+    found = sides.logs.authors(differences(sides, running, beside))
     differs = {d.address for d in found if d.address is not None}
     running = [
         r.model_copy(update={"differs": True}) if r.address in differs else r for r in running
     ]
     findings = _findings(live, matches, claims)
-    held = grouped.problems(sides, running, beside, found, findings, ways)
+    held, left = grouped.without_accepted(
+        grouped.problems(sides, running, beside, found, findings, ways),
+        accepted,
+        today or datetime.now(UTC).date(),
+    )
     return SecurityMap(
         read_at=live.read_at,
         tool=live.tool,
@@ -112,13 +126,14 @@ def security_map(graph: StackGraph, live: LiveCloud) -> SecurityMap:
             }
         ),
         problems=held,
+        accepted=left,
         resources=running,
         differences=found,
         findings=findings,
         paths=ways,
         paths_read=live.paths_read,
         not_in_code=beside,
-        gaps=[*_gaps(graph, live), *_older(sides)],
+        gaps=[*_gaps(graph, live), *_older(sides), *_ignored(sides), *_logs(live)],
     )
 
 
@@ -138,7 +153,7 @@ class _Internet:
                 note = f"{sides.live.tool} marks it as open to the internet, and nothing checked it"
                 found = Verdict("unknown", note)
             if found is not None:
-                self.doors[item.id] = found
+                self.doors[item.id] = _settled(found, *sides.logs.lately(item.id))
         self.behind: dict[str, dict[str, Ports]] = {}
         for item in sides.live.resources:
             fronts = ways.behind(item) if item.kind == "aws/ec2:instance" else {}
@@ -154,11 +169,38 @@ class _Internet:
         return self.doors.get(identifier) or Verdict("no", "nobody connects to it")
 
 
+def _settled(found: Verdict, seen: Ports, last: datetime | None) -> Verdict:
+    """Settle an open question with who got in: that a way was open is proven by its use."""
+    ports = seen & found.maybe if found.maybe else seen
+    if found.internet != "unknown" or not ports or last is None:
+        return found
+    note = f"somebody on the internet got in on {ports.text()}, last on {moment(last)}"
+    return Verdict("yes", note, ports, found.maybe - ports, found.gates)
+
+
+def _disputed(
+    sides: Sides, live: LiveResource, door: Verdict, *, denied: bool, fronts: Ports
+) -> str | None:
+    """Return what somebody else says against a closed answer."""
+    if door.internet != "no" or not door.gates:
+        return None
+    seen, last = sides.logs.lately(live.id)
+    seen -= fronts  # a load balancer can pass a visitor's own address on
+    if seen and last is not None:
+        return (
+            f"the logs show the internet getting in on {seen.text()} until {moment(last)}: it was "
+            "closed since then, or something was not read right"
+        )
+    if live.exposed or denied:
+        return f"{sides.live.tool} says that the internet reaches it"
+    return None
+
+
 def _by_severity(
-    sides: Sides, resource: Resource, counted: Mapping[str, Counter[Severity]]
-) -> dict[Severity, int]:
+    sides: Sides, resource: Resource, counted: Mapping[str, Counter[RiskSeverity]]
+) -> dict[RiskSeverity, int]:
     live = sides.matches.live(resource.address)
-    found = counted.get(live.id, Counter()) if live is not None else Counter[Severity]()
+    found = counted.get(live.id, Counter()) if live is not None else Counter[RiskSeverity]()
     return {s: found[s] for s in SEVERITIES if found[s]}
 
 
@@ -178,7 +220,6 @@ def _running(
         )
     live, by = found
     door = internet.of(live.id)
-    contradicted = door.internet == "no" and door.gates and (live.exposed or live.id in denied)
     return Running(
         address=resource.address,
         state="running",
@@ -190,7 +231,14 @@ def _running(
         because=door.because if live.id in internet.doors else None,
         gates=list(door.gates),
         through=[_name_of(sides, i) for i in internet.behind.get(live.id, ())],
-        disputed=f"{sides.live.tool} says that the internet reaches it" if contradicted else None,
+        disputed=_disputed(
+            sides,
+            live,
+            door,
+            denied=live.id in denied,
+            fronts=internet.fronts.get(live.id, NO_PORT),
+        ),
+        used=sides.logs.said(live.id, resource.address, door.ports.text() or None),
         code_level=level,
         lets_in=_lets_in(sides, live),
     )
@@ -325,9 +373,9 @@ def _findings(live: LiveCloud, matches: Matches, claims: Claims) -> list[MapFind
     ]
 
 
-def _severity(score: float) -> Severity:
+def _severity(score: float) -> RiskSeverity:
     """Return cloudg's word for a score."""
-    limits: tuple[tuple[float, Severity], ...] = ((9, "critical"), (7, "high"), (4, "medium"))
+    limits: tuple[tuple[float, RiskSeverity], ...] = ((9, "critical"), (7, "high"), (4, "medium"))
     return next((word for least, word in limits if score >= least), "low")
 
 
@@ -391,6 +439,28 @@ def _older(sides: Sides) -> list[str]:
     ]
 
 
+def _ignored(sides: Sides) -> list[str]:
+    count = left_alone(sides)
+    if not count:
+        return []
+    said = "1 difference is" if count == 1 else f"{count} differences are"
+    return [f"{said} not shown, because the code tells Terraform to ignore them (ignore_changes)."]
+
+
+def _logs(live: LiveCloud) -> list[str]:
+    if live.logs is None:
+        return []
+    names = {"vpc_flow": "flow logs", "alb": "load balancer logs", "cloudtrail": "CloudTrail"}
+    said = ", ".join(names.get(k, k) for k in live.logs.kinds)
+    out = [
+        f"The logs ({said}) go from {moment(live.logs.first)} to {moment(live.logs.last)}. What is "
+        "not in them says nothing: a way that nobody used is as open as any other."
+    ]
+    if not live.logs.whole:
+        out.append("There were more logs than are read at once, so the counts are too low.")
+    return out
+
+
 def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
     """Say what cloudg did not look at, for the kinds of resource that the code has."""
     out = []
@@ -412,4 +482,4 @@ def _gaps(graph: StackGraph, live: LiveCloud) -> list[str]:
         )
     if not live.paths_read:
         out.append("cloudg did not look for attack paths. Run it with --attack-paths.")
-    return out
+    return [*out, *live.missed]

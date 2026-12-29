@@ -92,6 +92,16 @@ class ChangeStatus(StrEnum):
     FAILED = "failed"
 
 
+class CloudScanStatus(StrEnum):
+    """Where a reading of the running cloud is in its life."""
+
+    WAITING = "waiting"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class AlertKind(StrEnum):
     """What an alert rule watches."""
 

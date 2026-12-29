@@ -14,23 +14,28 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Final
 
+from stackweight.security.after import After, User
 from stackweight.security.drift import ANYONE, HOLDS_DATA, Sides
+from stackweight.security.evidence import moment
 from stackweight.security.model import (
     ACTIONS,
+    Accepted,
+    AcceptedProblem,
     Action,
     Difference,
+    DriftOrigin,
     MapFinding,
     MapPath,
     NotInCode,
-    Origin,
-    Problem,
     Running,
+    SecurityProblem,
 )
 from stackweight.security.ports import Ports
 
-__all__ = ["counts", "problems"]
+__all__ = ["counts", "problems", "without_accepted"]
 
 type Spot = Running | NotInCode
 
@@ -80,7 +85,7 @@ def problems(
     differences: Sequence[Difference],
     findings: Sequence[MapFinding],
     paths: Sequence[MapPath],
-) -> list[Problem]:
+) -> list[SecurityProblem]:
     """Return the problems of a map, the most pressing first.
 
     Args:
@@ -95,6 +100,27 @@ def problems(
     return _Grouping(read).all()
 
 
+def without_accepted(
+    found: Sequence[SecurityProblem], accepted: Iterable[Accepted], today: date
+) -> tuple[list[SecurityProblem], list[AcceptedProblem]]:
+    """Take out the problems that somebody leaves as they are, as long as that holds."""
+    said = {a.key: a for a in accepted if a.until is None or a.until >= today}
+    left, held = [], []
+    for problem in found:
+        one = said.get(problem.key)
+        same = one is not None and one.title == problem.title
+        if (
+            one is None
+            or not same
+            or (ACTIONS.index(problem.action) < ACTIONS.index(one.action))
+            or problem.action == "fine"
+        ):
+            left.append(problem)
+        else:
+            held.append(AcceptedProblem(problem=problem, reason=one.reason, until=one.until))
+    return left, held
+
+
 class _Grouping:
     def __init__(self, read: _Read) -> None:
         self.read = read
@@ -103,7 +129,7 @@ class _Grouping:
         self.fronts = {r.id: r for r in read.sides.live.resources}
         self.by_id = {a: i for i, a in read.sides.matches.by_id.items()}
 
-    def all(self) -> list[Problem]:
+    def all(self) -> list[SecurityProblem]:
         """Return every problem."""
         for n, one in enumerate(self.read.differences):
             self._difference(n, one)
@@ -227,8 +253,9 @@ class _Words:
     def __init__(self, read: _Read) -> None:
         self.read = read
         self.live = {r.id: r for r in read.sides.live.resources}
+        self.after = After(read.sides)
 
-    def problem(self, cause: _Cause) -> Problem:
+    def problem(self, cause: _Cause) -> SecurityProblem:
         """Return a cause in words."""
         lines = [self.read.differences[n] for n in cause.differences]
         kind = cause.key.partition(":")[0]
@@ -246,9 +273,10 @@ class _Words:
         named += [d.address for d in lines if d.address is not None]
         named += [a for n in cause.findings if (a := self.read.findings[n].address) is not None]
         others = [s.name for s in cause.spots.values() if isinstance(s, NotInCode)]
-        origins: set[Origin] = {d.origin for d in lines if d.origin is not None}
+        origins: set[DriftOrigin] = {d.origin for d in lines if d.origin is not None}
         return made.model_copy(
             update={
+                "why": [*made.why, *_told_by_logs(cause, lines)],
                 "key": cause.key[:512],
                 "origin": None if not origins else origins.pop() if len(origins) == 1 else "both",
                 "resources": sorted(set(named)),
@@ -261,7 +289,7 @@ class _Words:
 
     # -- what is open ----------------------------------------------------------------------------
 
-    def _firewall(self, cause: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _firewall(self, cause: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         opened = [d for d in lines if d.kind == "opened"]
         if not opened:
             return _made(
@@ -273,13 +301,13 @@ class _Words:
         address = opened[0].address or ""
         lost = [d for d in lines if d.kind == "closed" and d.origin != "not_applied"]
         less = f"It no longer lets in {_all_of([d.in_code or '' for d in lost])}." if lost else None
-        made = self._opened(cause, address, opened)
+        made = _with_users(self._opened(cause, address, opened), self.after.without(opened))
         if less is None:
             return made
         action: Action = "look" if made.action == "fine" else made.action
         return made.model_copy(update={"action": action, "why": [*made.why, less]})
 
-    def _opened(self, cause: _Cause, address: str, opened: Sequence[Difference]) -> Problem:
+    def _opened(self, cause: _Cause, address: str, opened: Sequence[Difference]) -> SecurityProblem:
         wide = [d for d in opened if _is_address(d) and d.source in ANYONE]
         rules = _all_of([d.running or "" for d in opened])
         fix = f"Take the rule for {rules} out of {address}."
@@ -309,7 +337,7 @@ class _Words:
         why = [f"Only this keeps {names} closed: {because}." for because, names in reasons.items()]
         return _made("fine", title, why, fix)
 
-    def _open(self, cause: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _open(self, cause: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         spots = list(cause.spots.values())
         if not spots:
             texts = [d.message for d in lines]
@@ -362,7 +390,7 @@ class _Words:
 
     # -- everything else -------------------------------------------------------------------------
 
-    def _rights(self, cause: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _rights(self, cause: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         first = lines[0]
         live = self.live.get(first.id or "")
         everything = live is not None and live.admin
@@ -382,7 +410,7 @@ class _Words:
             fix = f"{fix[:-1]}, or put it in the code."
         return _made(action, title, why, fix)
 
-    def _setting(self, _: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _setting(self, _: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         first = lines[0]
         where = _all_of([d.address or "" for d in lines])
         verb = "runs" if len(lines) == 1 else "run"
@@ -395,13 +423,13 @@ class _Words:
         fix = f"Apply the code again, or write {first.running} in the code."
         return _made("soon" if matters else "look", title, [], fix)
 
-    def _missing(self, _: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _missing(self, _: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         waits = lines[0].origin == "not_applied"
         fix = "Apply the code, or take it out of the code."
         title = f"{lines[0].address} is in the code and does not run."
         return _made("fine" if waits else "look", title, [], fix)
 
-    def _beside(self, cause: _Cause, lines: Sequence[Difference]) -> Problem:
+    def _beside(self, cause: _Cause, lines: Sequence[Difference]) -> SecurityProblem:
         spots = [s for s in cause.spots.values() if isinstance(s, NotInCode)]
         fix = "Delete it when nobody needs it, or put it in the code."
         if not spots:
@@ -416,7 +444,7 @@ class _Words:
             return _made("look", title, why, fix, missing=[spot.because])
         return _made("look", title, why, fix)
 
-    def _finding(self, cause: _Cause, _: Sequence[Difference]) -> Problem:
+    def _finding(self, cause: _Cause, _: Sequence[Difference]) -> SecurityProblem:
         held = [self.read.findings[n] for n in cause.findings]
         first = held[0]
         where = _all_of([f.address or f.name or "" for f in held])
@@ -435,7 +463,7 @@ class _Words:
         action: Action = "soon" if severe and (is_open or holds) else "look"
         return _made(action, title, why, first.advice, missing=missing)
 
-    def _unknown(self, cause: _Cause, _: Sequence[Difference]) -> Problem:
+    def _unknown(self, cause: _Cause, _: Sequence[Difference]) -> SecurityProblem:
         spots = list(cause.spots.values())
         names = _all_of([_name(s) for s in spots])
         why = (
@@ -452,6 +480,18 @@ class _Words:
 # -- words ---------------------------------------------------------------------------------------
 
 
+def _told_by_logs(cause: _Cause, lines: Sequence[Difference]) -> list[str]:
+    """Say who made the change, and whether anybody outside used what is open."""
+    done = {f"{d.by} did it on {moment(d.at)}, says CloudTrail." for d in lines if d.by and d.at}
+    used = [
+        s.used
+        for s in cause.spots.values()
+        if isinstance(s, Running) and s.internet == "yes" and s.used
+        if not cause.key.startswith("setting:")
+    ]
+    return [*sorted(done), *used]
+
+
 def _made(
     action: Action,
     title: str,
@@ -459,8 +499,8 @@ def _made(
     fix: str | None,
     *,
     missing: Sequence[str] = (),
-) -> Problem:
-    return Problem(
+) -> SecurityProblem:
+    return SecurityProblem(
         key="",
         action=action,
         title=title,
@@ -469,6 +509,40 @@ def _made(
         why=list(why),
         fix=fix,
     )
+
+
+def _with_users(made: SecurityProblem, users: Sequence[User]) -> SecurityProblem:
+    """Return a problem that says who of the stack the fix takes the way in from."""
+    losing: dict[tuple[str, str, bool], list[User]] = {}
+    for user in users:
+        if user.lost:
+            losing.setdefault((user.target, user.lost.text(), user.sure), []).append(user)
+    if not losing:
+        names = _all_of([u.address for u in users]) if users else None
+        keeps = f"{names} still {_verb(users, 'gets', 'get')} in." if names else None
+        return made.model_copy(update={"keeps": keeps})
+    out = []
+    for (target, ports, sure), held in losing.items():
+        names = _all_of([u.address for u in held])
+        on = f"on {'ports' if any(c in ports for c in ',-') else 'port'} {ports}"
+        if ports == "all":
+            on = "on every port"
+        if sure:
+            gets = _verb(held, "gets", "get")
+            out.append(f"{names} {gets} to {target} {on} only because of this rule.")
+        else:
+            out.append(f"{names} may need this rule to get to {target} {on}.")
+    first = [u for u in users if u.lost and u.sure]
+    fix = made.fix
+    if first and fix is not None:
+        names = _all_of([u.address for u in first])
+        back = "Put back the code's rule" if all(u.ruled for u in first) else "Add a rule"
+        fix = f"{back} for {names} first. Then {fix[0].lower()}{fix[1:]}"
+    return made.model_copy(update={"breaks": out, "fix": fix})
+
+
+def _verb(users: Sequence[User], one: str, several: str) -> str:
+    return one if len({u.address for u in users}) == 1 else several
 
 
 def _name(spot: Spot) -> str:
@@ -534,7 +608,7 @@ def _put_back(lines: Sequence[Difference]) -> str:
     return "Apply the code again: it closes this."
 
 
-def counts(found: Iterable[Problem]) -> Mapping[Action, int]:
+def counts(found: Iterable[SecurityProblem]) -> Mapping[Action, int]:
     """Return how many problems there are for each thing to do."""
     held = Counter(p.action for p in found)
     return {a: held[a] for a in ACTIONS if held[a]}
