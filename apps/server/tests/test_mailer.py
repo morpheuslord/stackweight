@@ -9,6 +9,7 @@ import httpx
 import pytest
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
+from support.made_up import made_up
 
 from stackweight_server.logging import configure_logging
 from stackweight_server.services.mailer import (
@@ -23,7 +24,7 @@ from stackweight_server.services.mailer import (
 from stackweight_server.settings import Settings
 
 APP_PASSWORD = "abcd efgh ijkl mnop"
-RESEND_KEY = "re_test_0123456789abcdef"  # gitleaks:allow
+RESEND_KEY = made_up("re_test_")
 
 
 def _settings(**extra: object) -> Settings:

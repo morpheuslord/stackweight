@@ -8,6 +8,8 @@ simulators that play every single request, load tests that others published, and
 December 2026 unless a table names another day. Each table names its commits. Where two columns are not a clean
 comparison, or where nobody wrote down a "before", the page says so.
 
+You can add to it: [compare Stackweight with your own bill](take-part.md).
+
 ## In short
 
 ![Bars with the share that is right before and now: price examples 24% and 100%, named combinations 82% and 100%, stacks that scale 17% and 100%, totals of random systems 84% and 99.8%, random groups 47% and 92%, whole systems under load 54% and 73%.](charts/short-light.svg#only-light)
