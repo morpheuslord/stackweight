@@ -1,0 +1,107 @@
+{
+ "schema_version": "1.0",
+ "choke_points": [],
+ "note": "Likelihoods multiply per-step defaults that assume independent steps; they rank paths and are not calibrated probabilities.",
+ "parameters": {
+  "attack_paths": true,
+  "crown_jewels": [],
+  "exact": true,
+  "identity": true,
+  "k": 10,
+  "max_hops": 8,
+  "ports": true,
+  "providers": null,
+  "target_types": [],
+  "time_budget_s": 30.0
+ },
+ "paths": [],
+ "port_reachability": {
+  "nodes": [
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:security-group/sg-9b3756f630480cdd7",
+    "asset_type": "SECURITY_GROUP",
+    "id": "3873e2d6-c19b-41ed-b4a0-7e7ebe53d097",
+    "name": "shop-alb",
+    "ports": {
+     "tcp": [
+      "443"
+     ]
+    },
+    "summary": "tcp:443"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-9fdc279e8e1675518",
+    "asset_type": "EC2",
+    "id": "38a5dd60-5bf1-4386-b7e7-8d1f5d0f6bde",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "443"
+     ]
+    },
+    "summary": "tcp:443"
+   },
+   {
+    "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/shop-api/bb26d321e29d69e8",
+    "asset_type": "TARGET_GROUP",
+    "id": "94e377d7-8980-4a57-b627-80a053785739",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "443"
+     ]
+    },
+    "summary": "tcp:443"
+   },
+   {
+    "asset_key": "arn:aws:elasticloadbalancing:eu-west-1:123456789012:loadbalancer/app/shop-public/d7f0aacfccc9f769",
+    "asset_type": "LOAD_BALANCER",
+    "id": "eb82b6f1-a116-4cbc-8cb9-c92b9bae3c0e",
+    "name": "shop-public",
+    "ports": {
+     "tcp": [
+      "443"
+     ]
+    },
+    "summary": "tcp:443"
+   },
+   {
+    "asset_key": "arn:aws:ec2:eu-west-1:123456789012:instance/i-2ba669180a3720f80",
+    "asset_type": "EC2",
+    "id": "ebcfb8b9-e971-4589-af15-f1f207fdcd78",
+    "name": "shop-api",
+    "ports": {
+     "tcp": [
+      "443"
+     ]
+    },
+    "summary": "tcp:443"
+   }
+  ],
+  "source_tool": "cloudg-reachability-ports",
+  "tier": "A"
+ },
+ "search": {
+  "pruned_edges": 0,
+  "pruned_nodes": 0,
+  "sources": 3,
+  "targets": 2,
+  "truncated": false
+ },
+ "sources": [
+  "0.0.0.0/0",
+  "3c82963c-988e-4d91-930b-c5351a939317",
+  "e9288d3e-ab0d-42bd-97c5-4ee9b17d59cb"
+ ],
+ "targets": {
+  "0307cb90-21ca-44f8-a967-8a20aec705c6": "data_store",
+  "47219e5a-9b08-4dd7-9090-ebe1906db25d": "data_store"
+ },
+ "tier_zero_exposure": {
+  "exposed": [],
+  "exposed_count": 0,
+  "principals": 2,
+  "share": 0.0,
+  "targets": []
+ }
+}
