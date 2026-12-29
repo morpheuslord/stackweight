@@ -571,7 +571,7 @@
   range: [0, 20]
   reason: "Assumed, light use: ten million reads and writes a month, four a second"
   reference: https://aws.amazon.com/rds/aurora/pricing/
-- types: [aws_ebs_volume]
+- types: [aws_ebs_volume, aws_ebs_volume_copy]
   usage_key: io_requests_per_month
   value: "10000000"
   range: [0, 20]
@@ -1936,9 +1936,9 @@
   reference: https://aws.amazon.com/guardduty/pricing/
 - types: [aws_s3control_storage_lens_configuration]
   usage_key: monitored_objects
-  value: "stack.types['aws_s3_bucket'] * 100000.0"
+  value: "(stack.types['aws_s3_bucket'] > 0.0 ? stack.types['aws_s3_bucket'] : 1.0) * 100000.0"
   range: [0.01, 1000]
-  reason: "Assumed: 100,000 objects in each bucket of the stack"
+  reason: "Assumed: 100,000 objects in each bucket of the stack, or in one bucket when it has none"
   reference: https://aws.amazon.com/s3/pricing/
 - types: [aws_s3control_multi_region_access_point]
   usage_key: bytes_routed_per_month

@@ -56,6 +56,35 @@ CASES: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, str], set[str]]
         {"vcpu_hours": "35.46", "memory_hours": "7.80"},
         {"load_balancer"},
     ),
+    # 160 hours of a t3.small at 0.0208.
+    (
+        "aws_cloud9_environment_ec2.c",
+        {"instance_type": "t3.small", "image_id": "amazonlinux-2023-x86_64"},
+        {"running_hours_per_month": 160},
+        {"instance_hours": "3.33"},
+        {"disk"},
+    ),
+    # A target of two units on spot and two on demand, one machine of m5.xlarge for each unit:
+    # 1,460 hours at 0.192 and the EMR fee of 0.048.
+    (
+        "aws_emr_instance_fleet.f",
+        {
+            "target_on_demand_capacity": 2,
+            "target_spot_capacity": 2,
+            "instance_type_configs": [{"instance_type": "m5.xlarge"}],
+        },
+        {},
+        {"ec2_hours": "280.32", "emr_hours": "70.08"},
+        {"spot"},
+    ),
+    # 1,000 GB to viewers in the United States at 0.085 and two million requests at 1 a million.
+    (
+        "aws_cloudfront_multitenant_distribution.d",
+        {"comment": "d"},
+        {"bytes_out_per_month": 1000 * 1024**3, "requests_per_month": 2_000_000},
+        {"data_out": "85.00", "https_requests": "2.00"},
+        {"tenants"},
+    ),
     # 1,000 objects at 0.08; what the workers of a public workforce get comes on top.
     (
         "aws_sagemaker_labeling_job.l",
@@ -72,7 +101,7 @@ def test_the_priced_part_is_right_and_the_gap_is_named(
     case: tuple[str, dict[str, Any], dict[str, Any], dict[str, str], set[str]],
 ) -> None:
     address, attributes, usage, lines, gaps = case
-    items = estimate({address: attributes}, {address: usage}).line_items
+    items = estimate({address: attributes}, {address: usage}, free_allowances=False).line_items
     priced = {i.component_id: i.monthly_usd for i in items if i.priced}
     assert {k: round(v or Decimal(0), 2) for k, v in priced.items()} == {
         k: Decimal(v) for k, v in lines.items()
