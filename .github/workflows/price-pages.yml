@@ -6,7 +6,9 @@ name: Published prices
 #
 # It also reads the price lists of AWS and Azure for one region and compares what the catalogue
 # picks from them with the figures in packages/core/tests/realism/cases, which people read from
-# the providers' pages. Google Cloud's list needs an API key, so it is not checked here.
+# the providers' pages. The same lists show which price filters of the catalogue find nothing any
+# more, with the closest names the list has. Google Cloud's list needs an API key, so it is not
+# checked here.
 
 on:
   schedule:
@@ -64,3 +66,8 @@ jobs:
           uv run --no-sync stackweight prices check \
             "packages/core/tests/realism/cases/$PROVIDER.yaml" \
             --prices "$RUNNER_TEMP/prices.jsonl.gz"
+      - name: Look for price filters that find nothing
+        if: ${{ !cancelled() }}
+        env:
+          PROVIDER: ${{ matrix.provider }}
+        run: uv run --no-sync python -I tools/ci/unmatched_filters.py "$PROVIDER" "$RUNNER_TEMP/prices.jsonl.gz"

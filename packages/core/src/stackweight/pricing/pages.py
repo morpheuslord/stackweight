@@ -52,6 +52,7 @@ _HEADING: Final = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _ANCHOR_HEADING: Final = re.compile(r"<AnchorHeading\s+title=\"([^\"]+)\"")
 _ANCHOR_DEPTH: Final = 6
 _CELL_BREAK: Final = re.compile(r"(?<!\\)\|")
+_QUOTED: Final = 60
 _SEPARATOR: Final = re.compile(r"^:?-+:?$")
 
 
@@ -286,6 +287,16 @@ def _amount(text: str, recipe: PagePrice) -> Decimal | str:
     return Decimal(match[1].replace(",", "")) / recipe.per
 
 
+def _says_instead(text: str, before: str) -> str:
+    """Quote the page after the start of a phrase, so a change can be read in the message."""
+    words = before.split()
+    for count in range(len(words), 2, -1):
+        start = text.casefold().find(" ".join(words[:count]).casefold())
+        if start >= 0:
+            return f"; it says {text[start : start + len(before) + _QUOTED]!r}"
+    return ""
+
+
 def find_price(markdown: str, recipe: PagePrice) -> list[PriceFound] | str:
     """Return the prices ``recipe`` names on the page, or why it finds none.
 
@@ -302,7 +313,7 @@ def find_price(markdown: str, recipe: PagePrice) -> list[PriceFound] | str:
         text = plain_text(_section_text(markdown, recipe.section))
         match = re.search(pattern, text, re.IGNORECASE)
         if match is None:
-            return f"the page no longer says {recipe.phrase!r}"
+            return f"the page no longer says {recipe.phrase!r}{_says_instead(text, before)}"
         return [PriceFound(Decimal(match[1].replace(",", "")) / recipe.per)]
     problem = f"no table under {' > '.join(recipe.section) or 'the page'}"
     for table in page_tables(markdown):

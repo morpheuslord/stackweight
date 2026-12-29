@@ -73,6 +73,17 @@ def test_a_sentence_price_is_divided_by_what_it_is_for() -> None:
     assert _find(phrase=phrase, section=["Storage"]) == f"the page no longer says {phrase!r}"
 
 
+def test_a_changed_sentence_is_quoted_as_the_page_has_it() -> None:
+    recipe = PagePrice(
+        sku="a", unit="user", phrase="for growing small teams. {amount} per user Yearly"
+    )
+    found = find_price("<p>Made for growing small teams.</p><h2>$6</h2><p>per seat</p>", recipe)
+    assert found == (
+        "the page no longer says 'for growing small teams. {amount} per user Yearly'; "
+        "it says 'for growing small teams. $6 per seat'"
+    )
+
+
 @pytest.mark.parametrize(
     ("recipe", "problem"),
     [
