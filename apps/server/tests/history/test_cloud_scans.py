@@ -20,11 +20,14 @@ from sqlalchemy import select, update
 from stackweight.cli.agent_config import AgentConfig
 from stackweight.cli.scanner_cmd import Scanner as RealScanner
 from stackweight.cli.scanner_cmd import ScannerClient
+from stackweight.graph.build import build_graph
+from stackweight.models.parsed_stack import ParsedStack
 from stackweight.parsers.base import ParseOptions
 from stackweight.parsers.registry import parse_stack
-from stackweight.security import LiveCloud, read_cloudg
-from stackweight.security.model import LiveLogs
+from stackweight.security import LiveCloud, read_cloudg, security_map
+from stackweight.security.model import Accepted, LiveLogs
 from stackweight_server.db.models import AgentKey, CloudReading, CloudScan, Project
+from stackweight_server.jobs.runtime import builtin_catalog
 from stackweight_server.rbac.permissions import AgentKeyScope
 from stackweight_server.services import cloud_scans
 
@@ -44,8 +47,12 @@ class Scanner:
         async with bearer(self.repo.app, self.token) as http:
             return await http.request(method, f"/api/v1/scanner/{path}", **kwargs)
 
-    async def claim(self, *accounts: str, new: bool = False) -> dict[str, Any] | None:
-        body = {"accounts": list(accounts or (ACCOUNT,)), "new": new}
+    async def claim(
+        self, *accounts: str, new: bool = False, environment: str | None = None
+    ) -> dict[str, Any] | None:
+        body: dict[str, Any] = {"accounts": list(accounts or (ACCOUNT,)), "new": new}
+        if environment is not None:  # an older scanner says nothing
+            body["environment"] = environment
         found = await self.send("POST", "claim", json=body)
         assert found.status_code in (200, 204), found.text
         return found.json() if found.status_code == 200 else None
@@ -80,8 +87,9 @@ async def scanner(repo: Repo) -> Scanner:
     return scanner
 
 
-async def start(repo: Repo) -> dict[str, Any]:
-    found = await repo.send("POST", "security/scans")
+async def start(repo: Repo, environment: str = "") -> dict[str, Any]:
+    asked = f"?environment={environment}" if environment else ""
+    found = await repo.send("POST", f"security/scans{asked}")
     assert found.status_code == 202, found.text
     body: dict[str, Any] = found.json()
     return body
@@ -185,6 +193,33 @@ async def test_a_problem_that_a_maintainer_leaves_is_not_counted(repo: Repo) -> 
         "PATCH", f"/api/v1/projects/{repo.project.id}", wrong, repo.world.maintainer
     )
     assert refused.status_code == 422
+
+
+async def test_the_file_of_the_code_and_the_project_are_one_list(
+    repo: Repo, scanner: Scanner
+) -> None:
+    await repo.commit(parse_stack(SHOP, ParseOptions()), run=False)
+    await switch_on(repo)
+    live = LiveCloud.model_validate_json(READING)
+    graph = build_graph(parse_stack(SHOP, ParseOptions()), builtin_catalog())
+    first, other = [p for p in security_map(graph, live).problems if p.action == "look"][:2]
+    said = {"key": other.key, "title": other.title, "action": "look", "reason": "In the app"}
+    await switch_on(repo, accepted=[said])
+    file = Accepted(key=first.key, title=first.title, action="look", reason="In the file")
+    sent = live.model_copy(update={"accepted": [file]})
+    async with repo.agent() as http:
+        kept = await http.put(repo.url("live-cloud"), content=sent.packed())
+    assert [a["key"] for a in kept.json()["accepted"]] == [other.key]
+    path = f"/api/v1/scans/{(await repo.get('scans'))[0]['id']}/security"
+    both = {(first.key, True), (other.key, False)}
+    rows = (await repo.get(path))["accepted"]
+    assert {(a["problem"]["key"], a["with_code"]) for a in rows} == both
+    await start(repo)  # a scanner has no code, so it can't send the file again
+    taken = await scanner.claim()
+    assert taken is not None
+    await scanner.result(taken)
+    rows = (await repo.get(path))["accepted"]
+    assert {(a["problem"]["key"], a["with_code"]) for a in rows} == both
 
 
 async def test_what_logs_said_is_deleted_after_a_month(repo: Repo) -> None:
@@ -341,6 +376,126 @@ async def test_code_with_no_cloud_is_an_answer_and_no_scan(repo: Repo, scanner: 
     assert (refused.status_code, refused.json()["code"]) == (409, "no_cloud")
 
 
+# -- one map for each environment ---------------------------------------------------------------
+
+
+@pytest.fixture
+async def prod(repo: Repo, scanner: Scanner) -> Scanner:
+    """A second scanner, with a key of its own, that is signed in to production."""
+    token = await agent_token(repo.app, repo.project, (AgentKeyScope.SECURITY_SCAN,))
+    second = Scanner(repo, token)
+    assert await second.claim(new=True, environment="prod") is None
+    return second
+
+
+def shop(environment: str | None, folder: Path = SHOP) -> ParsedStack:
+    """Return the shop's code, read for an environment."""
+    stack = parse_stack(folder, ParseOptions())
+    named = [d.model_copy(update={"environment": environment}) for d in stack.deployments]
+    return stack.model_copy(update={"deployments": named})
+
+
+def of_age(days: int) -> bytes:
+    """Return the reading as it was made some days ago."""
+    live = LiveCloud.model_validate_json(READING)
+    older = live.model_copy(update={"read_at": live.read_at - timedelta(days=days)})
+    return gzip.decompress(older.packed())
+
+
+async def test_each_scanner_gets_the_scans_of_its_environment(
+    repo: Repo, scanner: Scanner, prod: Scanner
+) -> None:
+    general, named = await start(repo), await start(repo, "Production")
+    assert (general["environment"], named["environment"]) == ("", "prod")
+    again = await repo.send("POST", "security/scans?environment=prod")
+    assert (again.status_code, again.json()["code"]) == (409, "scan_active")
+    taken = await prod.claim("aws:2", environment="prod")
+    assert taken is not None
+    assert taken["id"] == named["id"]
+    assert await prod.claim("aws:2", environment="prod") is None
+    other = await scanner.claim()
+    assert other is not None
+    assert other["id"] == general["id"]
+
+
+async def test_nobody_reads_an_environment_without_its_scanner(
+    repo: Repo, scanner: Scanner
+) -> None:
+    refused = await repo.send("POST", "security/scans?environment=staging")
+    assert (refused.status_code, refused.json()["code"]) == (409, "no_scanner")
+    assert "SCANNER_ENVIRONMENT=staging" in refused.json()["detail"]
+
+
+async def test_a_map_is_made_from_the_reading_of_its_environment(
+    repo: Repo, scanner: Scanner, prod: Scanner
+) -> None:
+    maps = {}
+    for name in (None, "production", "staging"):
+        number = (await repo.commit(shop(name), run=False, message=f"For {name}"))["number"]
+        found = next(s for s in await repo.get("scans") if s["number"] == number)
+        assert found["environment"] == name
+        maps[name] = f"/api/v1/scans/{found['id']}/security"
+    async with repo.agent() as http:
+        for query, days in (("", 2), ("?environment=production", 1)):
+            sent = gzip.compress(of_age(days))
+            kept = await http.put(repo.url(f"live-cloud{query}"), content=sent)
+            assert kept.status_code == 200, kept.text
+    general = (await repo.get(maps[None]))["read_at"]
+    named = (await repo.get(maps["production"]))["read_at"]
+    assert general < named
+    assert (await repo.get(maps["staging"]))["read_at"] == general
+
+    state = await repo.get("security?environment=production")
+    assert (state["environment"], state["reading"]["environment"]) == ("prod", "prod")
+    assert state["scanner_connected"]
+    state = await repo.get("security?environment=staging")
+    assert (state["environment"], state["reading"]["environment"]) == ("", "")
+    gone = await repo.send("DELETE", "live-cloud", actor=repo.world.maintainer)
+    assert gone.status_code == 204
+    assert (await repo.get("security?environment=prod"))["reading"] is None
+
+
+async def test_what_a_scan_read_is_kept_for_its_environment(
+    repo: Repo, scanner: Scanner, prod: Scanner
+) -> None:
+    await start(repo, "prod")
+    taken = await prod.claim(environment="prod")
+    assert taken is not None
+    assert (await prod.result(taken)).status_code == 204
+    assert (await repo.get("security"))["reading"] is None
+    state = await repo.get("security?environment=prod")
+    assert state["reading"] == {
+        "read_at": state["reading"]["read_at"],
+        "scan_id": taken["id"],
+        "environment": "prod",
+    }
+    assert state["scan"]["environment"] == "prod"
+
+
+async def test_the_regions_are_those_of_the_environments_code(repo: Repo, prod: Scanner) -> None:
+    elsewhere = repo.tmp / "elsewhere"
+    elsewhere.mkdir()
+    code = (SHOP / "main.tf").read_text().replace("eu-west-1", "us-east-1")
+    (elsewhere / "main.tf").write_text(code)
+    await repo.commit(shop("prod", elsewhere), run=False, message="Prod")
+    await repo.commit(shop("staging"), run=False, message="Staging")
+    assert (await start(repo, "prod"))["regions"] == ["us-east-1"]
+    assert (await start(repo))["regions"] == ["eu-west-1"]
+
+
+async def test_the_schedule_reads_every_environment_that_has_a_scanner(
+    repo: Repo, scanner: Scanner, prod: Scanner
+) -> None:
+    await switch_on(repo, schedule="daily")
+    assert await look(repo) == 2
+    assert await look(repo) == 0
+    asked = {s["environment"]: s for s in await repo.get("security/scans")}
+    assert set(asked) == {"", "prod"}
+    await repo.send("POST", f"security/scans/{asked['prod']['id']}/cancel")
+    await aged(repo, asked["prod"], created_at=timedelta(hours=25))
+    assert await look(repo) == 1
+
+
 # -- what stops on the way -------------------------------------------------------------------
 
 
@@ -442,7 +597,7 @@ class Bridge(httpx.BaseTransport):
         async def ask() -> Response:
             return await self.http.request(
                 request.method,
-                request.url.path,
+                request.url.raw_path.decode(),
                 content=request.content,
                 headers={"Content-Type": request.headers.get("Content-Type", "")},
             )

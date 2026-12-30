@@ -590,5 +590,6 @@ Not tried:
 
 - **A real account.** The map was built and tested with made-up accounts, a simulated AWS and made-up logs. No scan of a real
   AWS, Azure or Google Cloud account has been held against it.
+- **The scanner without a file system to write to.** Every program in it starts that way in a test. A whole scan was not run so.
 - **The full scan.** Prowler, Checkov and Trivy have not run together against an account.
 - **What a role may do** was not held against the public practice labs for privilege escalation.

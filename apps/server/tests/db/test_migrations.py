@@ -222,3 +222,68 @@ async def test_0009_copies_figures_out_of_stored_evaluations(empty_database_url:
         await engine.dispose()
     assert before == ({"total_usd": "12.50"}, ["10", "15"], {"score": 0.5}, {"address": "a.b"})
     assert after == ({"total_usd": "9"}, None, None, None)
+
+
+async def test_0017_goes_back_to_one_reading_for_each_project(empty_database_url: str) -> None:
+    """The general one stays, or the newest one of a project that has none."""
+    await migrate.upgrade_async(empty_database_url, "0016")
+    engine = create_async_engine(empty_database_url, poolclass=pool.NullPool)
+    org, first, second = (f"00000000-0000-0000-0000-00000000000{n}" for n in range(3))
+    reading = text(
+        "INSERT INTO cloud_readings (id, project_id, environment, read_at, document) "
+        "VALUES (gen_random_uuid(), :project, :environment, :read_at, '')"
+    )
+    scan = text(
+        "INSERT INTO cloud_scans (id, project_id, environment, status, scheduled, scope, "
+        "accounts, attempt) VALUES (gen_random_uuid(), :project, :environment, 'waiting', false, "
+        "'{}', '[]', 0)"
+    )
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO organisations (id, name, slug, settings) "
+                    "VALUES (:id, 'A', 'a', '{}')"
+                ),
+                {"id": org},
+            )
+            for project in (first, second):
+                await conn.execute(
+                    text(
+                        "INSERT INTO projects (id, org_id, name, slug, settings) "
+                        "VALUES (:id, :org, 'P', :slug, '{}')"
+                    ),
+                    {"id": project, "org": org, "slug": project[-1]},
+                )
+            await conn.execute(
+                text(
+                    "INSERT INTO cloud_readings (id, project_id, read_at, document) "
+                    "VALUES (gen_random_uuid(), :project, :read_at, '')"
+                ),
+                {"project": first, "read_at": datetime(2026, 1, 1, tzinfo=UTC)},
+            )
+        await migrate.upgrade_async(empty_database_url, "0017")
+        async with engine.begin() as conn:
+            for project, environment, day in (
+                (first, "prod", 5),
+                (second, "prod", 3),
+                (second, "staging", 4),
+            ):
+                values = {"project": project, "environment": environment}
+                read_at = datetime(2026, 1, day, tzinfo=UTC)
+                await conn.execute(reading, {**values, "read_at": read_at})
+                await conn.execute(scan, values)
+            await conn.execute(scan, {"project": second, "environment": ""})
+        await asyncio.to_thread(migrate.downgrade, empty_database_url, "0016")
+        async with engine.connect() as conn:
+            rows = await conn.execute(text("SELECT project_id::text, read_at FROM cloud_readings"))
+            kept = {row[0]: row[1].day for row in rows}
+            rows = await conn.execute(
+                text("SELECT project_id::text FROM cloud_scans WHERE status = 'waiting'")
+            )
+            waiting = [row[0] for row in rows]
+        await migrate.upgrade_async(empty_database_url)
+    finally:
+        await engine.dispose()
+    assert kept == {first: 1, second: 4}
+    assert waiting == [second]

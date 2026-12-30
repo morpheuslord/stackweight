@@ -22,7 +22,8 @@ def test_what_was_applied_and_not_touched_does_not_differ(clean: SecurityMap) ->
     assert clean.differences == []
     assert clean.not_in_code == []
     [gap] = clean.gaps
-    assert "VPC Block Public Access" in gap
+    assert "cloudg 1.0.2 or older" in gap
+    assert "Block Public Access" in gap
     assert clean.counts.running == clean.counts.in_code == 20
 
 

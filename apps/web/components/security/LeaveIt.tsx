@@ -43,7 +43,8 @@ export function LeaveIt({ problem, leaving }: { problem: SecurityProblem; leavin
       onSubmit={(e) => {
         e.preventDefault();
         const { key, title, action } = problem;
-        leaving.leave({ key, title, action, reason: reason.trim(), until: until || null }, close);
+        const said = { key, title, action, reason: reason.trim(), until: until || null };
+        leaving.leave({ ...said, with_code: false }, close);
       }}
     >
       <Field label="Why it may stay" hint="Everybody in the project sees this.">
@@ -102,7 +103,9 @@ export function Left({ row, leaving }: { row: AcceptedProblem; leaving: Leaving 
           {until ? ` (until ${shortDate(until)})` : null}
         </p>
       </div>
-      {leaving ? (
+      {row.with_code ? (
+        <p className="text-caption text-ink-3">In the file next to the code</p>
+      ) : leaving ? (
         <Button
           size="sm"
           disabled={leaving.busy}

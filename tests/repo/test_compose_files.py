@@ -54,5 +54,7 @@ def test_the_cloud_scanner_is_off_and_knows_no_password() -> None:
         assert scanner["networks"] == ["scanner"]
         near = [n for n, s in services.items() if "scanner" in s.get("networks", [])]
         assert near == ["server", "security-scanner"]
-        assert all(str(v).endswith(":ro") for v in scanner["volumes"])
+        # It can't change what it is given, only its own store of Trivy's lists.
+        writable = [v for v in scanner["volumes"] if not str(v).endswith(":ro")]
+        assert writable == ["scanner-cache:/cache"]
     assert settings[0] == settings[1]

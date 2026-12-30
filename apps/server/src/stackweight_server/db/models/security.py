@@ -15,6 +15,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -33,10 +34,11 @@ class CloudScan(Keyed, Base):
 
     __tablename__ = "cloud_scans"
     __table_args__ = (
-        # One at a time: a second one is refused by the database itself.
+        # One at a time for each environment: the database itself refuses a second one.
         Index(
             "uq_cloud_scans_active",
             "project_id",
+            "environment",
             unique=True,
             postgresql_where=text("status IN ('waiting', 'running')"),
         ),
@@ -46,6 +48,10 @@ class CloudScan(Keyed, Base):
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
+    environment: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="", server_default=""
+    )
+    """The environment it reads; empty for every one that has no reading of its own."""
     status: Mapped[CloudScanStatus] = mapped_column(
         text_enum(CloudScanStatus, "cloud_scan_status"), nullable=False
     )
@@ -74,13 +80,18 @@ class CloudScan(Keyed, Base):
 
 
 class CloudReading(Keyed, Base):
-    """The newest good reading of a project's running cloud. A failed scan leaves it alone."""
+    """The newest good reading of an environment. A failed scan leaves it alone."""
 
     __tablename__ = "cloud_readings"
+    __table_args__ = (UniqueConstraint("project_id", "environment"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), unique=True, nullable=False
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
+    environment: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="", server_default=""
+    )
+    """The environment it is of; empty for every one that has no reading of its own."""
     scan_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("cloud_scans.id", ondelete="SET NULL")
     )

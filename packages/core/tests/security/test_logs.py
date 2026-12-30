@@ -247,12 +247,41 @@ def gva(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_gva_gets_no_key_of_anybody_else(gva: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-1")
     monkeypatch.setenv("AWS_PROFILE", "audit")
-    gva('print(json.dumps({"env": sorted(os.environ), "args": sys.argv[1:]}))')
+    gva(
+        'if "-m" in sys.argv: sys.exit("too old")\n'
+        'print(json.dumps({"env": sorted(os.environ), "args": sys.argv[1:]}))'
+    )
     held = count_logs("s3://logs/x", 7, {"profile": "audit"})
     assert "AWS_PROFILE" in held["env"]
     assert "OPENAI_API_KEY" not in held["env"]
     assert held["args"][0] == "-I"
     assert held["args"][2:] == ["s3://logs/x", "7", '{"profile": "audit"}']
+    assert held["alerts"] is None, "the counts are there without the alerts"
+
+
+_SAYS = """
+if "-m" not in sys.argv:
+    print("{}")
+    sys.exit()
+folder = sys.argv[sys.argv.index("--out-dir") + 1]
+os.makedirs(folder)
+who = "arn:aws:iam::123456789012:user/kim", "arn:aws:sts::1:assumed-role/ci/run-7", "45.9.1.7"
+rows = [{"rule_id": "R1", "title": "Opened to all", "severity": 3, "subject": w} for w in who]
+json.dump({"findings": rows}, open(folder + "/gva-1.json", "w"))
+print(sys.argv)
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a script")
+def test_the_rules_of_gva_are_asked_and_no_address_is_kept(gva: Any, graph: StackGraph) -> None:
+    gva(_SAYS)
+    alerts = count_logs("s3://logs/x", 7, {})["alerts"]
+    assert [(a["times"], a["by"]) for a in alerts] == [(3, ["user/kim", "ci (run-7)"])]
+    counts = {**counted(("cloudtrail", OPENED)), "alerts": alerts}
+    found = security_map(graph, with_logs(read_cloudg(SHOP / "changed"), counts))
+    assert [(a.severity, a.title) for a in found.alerts] == [("high", "Opened to all")]
+    [problem] = [p for p in found.problems if "aws_db_instance.main" in p.title]
+    assert 'GVA raises an alert about the same person: "Opened to all".' in problem.why
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a script")
@@ -280,3 +309,22 @@ def test_without_gva_there_is_a_way_to_get_it(monkeypatch: pytest.MonkeyPatch) -
 def test_nothing_to_go_by_is_an_error(counts: dict[str, Any]) -> None:
     with pytest.raises(LogsError):
         with_logs(read_cloudg(SHOP / "clean"), counts)
+
+
+@pytest.mark.parametrize(
+    ("row", "action"),
+    [
+        ({}, "now"),
+        ({"dstport": "443"}, "soon"),  # not on the port that was opened
+        ({"action": "REJECT"}, "soon"),
+        ({"srcaddr": "10.0.0.9"}, "soon"),
+    ],
+)
+def test_a_door_that_somebody_used_is_more_pressing(
+    row: dict[str, str], action: str, graph: StackGraph
+) -> None:
+    live = read_cloudg(SHOP / "changed").model_copy(update={"paths": []})
+    found = security_map(graph, with_logs(live, counted(("vpc_flow", {**FLOW, **row}))))
+    [door] = [p for p in found.problems if p.key == "firewall:aws_security_group.api"]
+    assert door.action == action
+    assert any("has used it already" in w for w in door.why) is (action == "now")

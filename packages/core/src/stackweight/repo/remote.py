@@ -24,7 +24,7 @@ from stackweight.models.parsed_stack import ParsedStack
 from stackweight.repo.errors import EXIT_SERVER, BadProject, RepoError
 from stackweight.repo.pricing import Side
 from stackweight.repo.project import Project
-from stackweight.security.model import LiveCloud
+from stackweight.security.model import Accepted, LiveCloud
 
 __all__ = [
     "Offline",
@@ -68,6 +68,14 @@ class Refused(RepoError):
 
 class Offline(Refused):
     """The server cannot be reached."""
+
+
+class _Kept(BaseModel):
+    """What the server says to a reading of the cloud."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    accepted: list[Accepted] = []
 
 
 class _Seen(BaseModel):
@@ -385,9 +393,19 @@ class Remote(AgentClient):  # pylint: disable=too-many-public-methods  # one per
         )
         return self._read(RemotePreview, response)
 
-    def set_live_cloud(self, live: LiveCloud) -> None:
-        """Send the running cloud for the security map, in place of the one sent before."""
-        self._send("PUT", self._in_project("live-cloud"), packed=live.packed())
+    def set_live_cloud(self, live: LiveCloud, environment: str | None = None) -> list[Accepted]:
+        """Send the running cloud for the security map, in place of the one sent before.
+
+        Each environment has one of its own; without a name it is the one for all the others.
+        Returns the problems that people leave as they are in the project.
+        """
+        response = self._send(
+            "PUT",
+            self._in_project("live-cloud"),
+            packed=live.packed(),
+            params={"environment": environment} if environment else None,
+        )
+        return self._read(_Kept, response).accepted
 
     def new_branch(self, name: str, start: str) -> RemoteBranch:
         """Start a branch from a scan."""

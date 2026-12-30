@@ -168,7 +168,8 @@ def security_cmd(
         typer.Option(
             "--push",
             help="Also send it to the project on the server, which keeps it in place of the one "
-            "before. The security map has to be on for the project.",
+            "before; with --env, of that environment. The security map has to be on for the "
+            "project.",
         ),
     ] = False,
     accepted: Annotated[
@@ -269,6 +270,11 @@ def security_cmd(
             held = accept(found, accept_, reason or "", until.date() if until else None, held)
             write_accepted(listed, held)
             found = security_map(graph, live, held)
+        if remote is not None:
+            sent = live.model_copy(update={"accepted": held})
+            with answering():
+                shared = remote.set_live_cloud(sent, env or _environment(stack))
+            found = security_map(graph, sent, shared)
         if save is not None:
             save.write_text(live.model_dump_json(indent=2) + "\n", encoding="utf-8")
     except (StackweightError, InputFailure, OSError) as exc:
@@ -282,8 +288,6 @@ def security_cmd(
     )
     write_output(text, out, summary_line(found))
     if remote is not None:
-        with answering():
-            remote.set_live_cloud(live)
         typer.echo(f"Sent to {remote.config.base_url}.", err=True)
     if fail_on is not FailOn.NEVER and _worst(found, fail_on):
         raise typer.Exit(code=EXIT_ERROR)
@@ -339,6 +343,12 @@ def _server(path: Path) -> Remote | None:
     """Return the server of the project that the code belongs to, or say what is missing."""
     with answering():
         return connect(opened(path if path.is_dir() else path.parent).project)
+
+
+def _environment(stack: ParsedStack) -> str | None:
+    """Return the environment that all of the code was read for, as the server names a scan's."""
+    picked = {d.environment for d in stack.deployments if d.environment is not None}
+    return picked.pop() if len(picked) == 1 else None
 
 
 def _worst(found: SecurityMap, limit: FailOn) -> bool:

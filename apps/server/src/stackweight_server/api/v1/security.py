@@ -6,10 +6,11 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Final
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from stackweight.security import SecurityMap
+from stackweight.security.model import Accepted
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import CloudReading, CloudScan
@@ -31,6 +32,14 @@ _BODY: Final[dict[str, Any]] = {
     }
 }
 
+Environment = Annotated[
+    str | None,
+    Query(
+        max_length=100,
+        description="The environment, such as prod. Left out or empty, it is about the reading for "
+        "every environment that has none of its own.",
+    ),
+]
 Account = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 
 
@@ -39,6 +48,8 @@ class CloudScanOut(BaseModel):
 
     id: uuid.UUID
     status: CloudScanStatus
+    environment: str
+    """The environment it reads; empty for every one that has no reading of its own."""
     scheduled: bool
     clouds: list[str]
     regions: list[str]
@@ -60,6 +71,7 @@ class CloudScanOut(BaseModel):
         return cls(
             id=scan.id,
             status=scan.status,
+            environment=scan.environment,
             scheduled=scan.scheduled,
             clouds=scan.scope.get("clouds", []),
             regions=scan.scope.get("regions", []),
@@ -80,11 +92,22 @@ class CloudReadingOut(BaseModel):
     read_at: datetime
     scan_id: uuid.UUID | None
     """The scan that made it; null when it was sent from a terminal."""
+    environment: str
+    """The environment it is of; empty for every one that has no reading of its own."""
 
     @classmethod
     def of(cls, reading: CloudReading) -> CloudReadingOut:
         """Build from a row."""
-        return cls(read_at=reading.read_at, scan_id=reading.scan_id)
+        return cls(
+            read_at=reading.read_at, scan_id=reading.scan_id, environment=reading.environment
+        )
+
+
+class CloudReadingKept(CloudReadingOut):
+    """What was sent, with what the terminal has to know of the project."""
+
+    accepted: list[Accepted]
+    """The problems that people leave as they are in the web app."""
 
 
 class SecurityStateOut(BaseModel):
@@ -92,23 +115,33 @@ class SecurityStateOut(BaseModel):
 
     settings: CloudSecurity
     scanner_connected: bool
-    """Whether a scanner asked for this project's work in the last two minutes."""
+    """Whether a scanner of this environment asked for work in the last two minutes."""
     scanner_seen_at: datetime | None
     scan: CloudScanOut | None
     """The newest scan, whatever became of it."""
     reading: CloudReadingOut | None
+    environment: str
+    """What a scan asked for here reads: the environment that was asked about when it has a reading
+    or a scanner of its own, otherwise empty."""
 
 
 @router.get("/projects/{project_id}/security", summary="Get the state of the security map")
-async def state(project_id: uuid.UUID, ctx: Context) -> SecurityStateOut:
-    """Return whether the map is on, whether a scanner is connected, and how the last scan went."""
-    found = await SecurityService(ctx).state(project_id)
+async def state(
+    project_id: uuid.UUID, ctx: Context, environment: Environment = None
+) -> SecurityStateOut:
+    """Return whether the map is on, whether a scanner is connected, and how the last scan went.
+
+    An environment without a reading of its own gets the general one; ``reading.environment`` says
+    which it is.
+    """
+    found = await SecurityService(ctx).state(project_id, environment)
     return SecurityStateOut(
         settings=found.settings,
         scanner_connected=found.scanner_connected,
         scanner_seen_at=found.scanner_seen_at,
         scan=CloudScanOut.of(found.scan) if found.scan is not None else None,
         reading=CloudReadingOut.of(found.reading) if found.reading is not None else None,
+        environment=found.environment,
     )
 
 
@@ -124,12 +157,14 @@ async def scans(project_id: uuid.UUID, ctx: Context) -> list[CloudScanOut]:
     summary="Read the running cloud",
     responses={409: {"description": "Off, no scanner, nothing to read, or one runs already"}},
 )
-async def start(project_id: uuid.UUID, ctx: Context) -> CloudScanOut:
+async def start(
+    project_id: uuid.UUID, ctx: Context, environment: Environment = None
+) -> CloudScanOut:
     """Ask for a scan and return at once. The scanner takes it within seconds.
 
     The map keeps showing the reading before until this one is complete.
     """
-    return CloudScanOut.of(await SecurityService(ctx).start(project_id))
+    return CloudScanOut.of(await SecurityService(ctx).start(project_id, environment))
 
 
 @router.post(
@@ -150,22 +185,26 @@ async def cancel(project_id: uuid.UUID, cloud_scan_id: uuid.UUID, ctx: Context) 
         413: {"description": "The payload is too large"},
     },
 )
-async def store(project_id: uuid.UUID, request: Request, ctx: Context) -> CloudReadingOut:
+async def store(
+    project_id: uuid.UUID, request: Request, ctx: Context, environment: Environment = None
+) -> CloudReadingKept:
     """Keep a reading made with ``stackweight security``, in place of the one before.
+
+    Each environment keeps one of its own.
 
     For agent keys with the ``scan.submit`` scope.
     """
-    reading = await SecurityService(ctx).store(
-        project_id, request.stream(), request.headers.get("content-length")
+    reading, accepted = await SecurityService(ctx).store(
+        project_id, request.stream(), request.headers.get("content-length"), environment
     )
-    return CloudReadingOut.of(reading)
+    return CloudReadingKept(**CloudReadingOut.of(reading).model_dump(), accepted=accepted)
 
 
 @router.delete(
-    "/projects/{project_id}/live-cloud", status_code=204, summary="Delete the reading of the cloud"
+    "/projects/{project_id}/live-cloud", status_code=204, summary="Delete the readings of the cloud"
 )
 async def forget(project_id: uuid.UUID, ctx: Context) -> Response:
-    """Delete what was read of the running cloud, and cancel a scan of it."""
+    """Delete what was read of the running cloud, for every environment, and cancel its scans."""
     await SecurityService(ctx).forget(project_id)
     return Response(status_code=204)
 
@@ -176,7 +215,10 @@ async def forget(project_id: uuid.UUID, ctx: Context) -> Response:
     responses={409: {"description": "The security map is off for this project"}},
 )
 async def security(scan_id: uuid.UUID, ctx: Context) -> SecurityMap:
-    """Return the running cloud over the code of a scan: what is open, what differs, what to do."""
+    """Return the running cloud over the code of a scan: what is open, what differs, what to do.
+
+    It is the reading of the environment that the code was read for, or the general one.
+    """
     return await SecurityService(ctx).map(scan_id)
 
 
@@ -190,6 +232,8 @@ class ClaimIn(StrictModel):
     """The accounts it is signed in to, so that no two scans read one at the same time."""
     new: bool = False
     """Whether it has just started, and knows nothing of what it did before."""
+    environment: Annotated[str, StringConstraints(max_length=100)] = ""
+    """The environment it reads. It gets scans of this one only; empty for the general ones."""
 
 
 class ClaimOut(BaseModel):
@@ -239,7 +283,14 @@ async def _scanner(ctx: ServiceContext) -> tuple[uuid.UUID, uuid.UUID]:
 async def claim(body: ClaimIn, ctx: Context) -> ClaimOut | Response:
     """Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys."""
     project_id, key_id = await _scanner(ctx)
-    scan = await cloud_scans.claim(ctx.db, project_id, key_id, body.accounts, new=body.new)
+    scan = await cloud_scans.claim(
+        ctx.db,
+        project_id,
+        key_id,
+        body.accounts,
+        new=body.new,
+        environment=cloud_scans.environment_of(body.environment),
+    )
     if scan is None:
         return Response(status_code=204)
     return ClaimOut(id=scan.id, **scan.scope)

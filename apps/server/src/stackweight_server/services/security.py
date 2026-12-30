@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from stackweight.security import LiveCloud, SecurityMap, security_map
+from stackweight.security.model import Accepted
 from stackweight_server.db.models import CloudReading, CloudScan, Project
 from stackweight_server.ingest.bodies import check_declared_length, read_gzip_body
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
@@ -34,6 +35,8 @@ class SecurityState:
     scanner_connected: bool
     scan: CloudScan | None
     reading: CloudReading | None
+    environment: str
+    """What a scan asked for here reads; empty for every environment without one of its own."""
 
 
 def read_live(raw: bytes) -> LiveCloud:
@@ -72,32 +75,39 @@ class SecurityService:
             raise NotFoundProblem("The project does not exist or you cannot see it.")
         return project
 
-    async def state(self, project_id: uuid.UUID) -> SecurityState:
-        """Return whether the map is on, who reads the cloud, and how the last scan went."""
+    async def state(self, project_id: uuid.UUID, environment: str | None = None) -> SecurityState:
+        """Return whether the map is on, who reads the cloud, and how the last scan went.
+
+        An environment with neither a reading nor a scanner of its own is one of those that the
+        general reading is for.
+        """
         project = await self._project(project_id, Permission.SCAN_READ)
         db = self.ctx.db
-        seen = await cloud_scans.scanner_seen(db, project_id)
+        named = cloud_scans.environment_of(environment)
+        scanners = await cloud_scans.scanners(db, project_id)
+        reading = await cloud_scans.reading_for(db, project_id, named)
+        if named not in scanners and (reading is None or reading.environment != named):
+            named = ""
+        seen = scanners.get(named)
+        scans = await self._scans(project_id, 1, named) or await self._scans(project_id, 1, "")
         now = datetime.now(UTC)
         return SecurityState(
             settings=cloud_scans.settings_of(project),
             scanner_seen_at=seen,
             scanner_connected=seen is not None and now - seen <= cloud_scans.CONNECTED,
-            scan=next(iter(await self._scans(project_id, 1)), None),
-            reading=await self._reading(project_id),
+            scan=next(iter(scans), None),
+            reading=reading,
+            environment=named,
         )
 
-    async def _reading(self, project_id: uuid.UUID) -> CloudReading | None:
-        found: CloudReading | None = await self.ctx.db.scalar(
-            select(CloudReading).where(CloudReading.project_id == project_id)
-        )
-        return found
-
-    async def _scans(self, project_id: uuid.UUID, limit: int) -> list[CloudScan]:
+    async def _scans(
+        self, project_id: uuid.UUID, limit: int, environment: str | None = None
+    ) -> list[CloudScan]:
+        wanted = select(CloudScan).where(CloudScan.project_id == project_id)
+        if environment is not None:
+            wanted = wanted.where(CloudScan.environment == environment)
         rows = await self.ctx.db.scalars(
-            select(CloudScan)
-            .where(CloudScan.project_id == project_id)
-            .order_by(CloudScan.created_at.desc(), CloudScan.id.desc())
-            .limit(limit)
+            wanted.order_by(CloudScan.created_at.desc(), CloudScan.id.desc()).limit(limit)
         )
         return list(rows)
 
@@ -106,17 +116,20 @@ class SecurityService:
         await self._project(project_id, Permission.SCAN_READ)
         return await self._scans(project_id, _SHOWN)
 
-    async def start(self, project_id: uuid.UUID) -> CloudScan:
-        """Ask for a reading; it waits for the scanner.
+    async def start(self, project_id: uuid.UUID, environment: str | None = None) -> CloudScan:
+        """Ask for a reading; it waits for the scanner of that environment.
 
         Raises:
             ConflictProblem: The map is off, no scanner has a key, or one waits or runs already.
         """
         project = await self._project(project_id, self._asking)
         self._must_be_on(project)
-        if await cloud_scans.scanner_seen(self.ctx.db, project_id) is None:
-            raise ConflictProblem(cloud_scans.NO_SCANNER, extra={"code": "no_scanner"})
-        scan = await cloud_scans.start(self.ctx.db, project, by=self.ctx.principal.user_id)
+        named = cloud_scans.environment_of(environment)
+        if named not in await cloud_scans.scanners(self.ctx.db, project_id):
+            raise ConflictProblem(cloud_scans.no_scanner(named), extra={"code": "no_scanner"})
+        scan = await cloud_scans.start(
+            self.ctx.db, project, by=self.ctx.principal.user_id, environment=named
+        )
         await self._audit("cloud_scan.requested", project, scan.id)
         await self.ctx.commit()
         return scan
@@ -150,16 +163,26 @@ class SecurityService:
         return scan
 
     async def store(
-        self, project_id: uuid.UUID, stream: AsyncIterator[bytes], content_length: str | None
-    ) -> CloudReading:
-        """Keep a reading that somebody made on their own machine."""
+        self,
+        project_id: uuid.UUID,
+        stream: AsyncIterator[bytes],
+        content_length: str | None,
+        environment: str | None = None,
+    ) -> tuple[CloudReading, list[Accepted]]:
+        """Keep a reading that somebody made on their own machine.
+
+        Returns:
+            The reading, and the problems that people leave as they are in the project.
+        """
         project = await self._project(project_id, Permission.SCAN_SUBMIT)
         self._must_be_on(project)
         live = await self.received(stream, content_length)
-        reading = await cloud_scans.keep(self.ctx.db, project_id, live)
+        named = cloud_scans.environment_of(environment)
+        reading = await cloud_scans.keep(self.ctx.db, project_id, live, environment=named)
         await self._audit("cloud_reading.stored", project, reading.id)
+        accepted = cloud_scans.settings_of(project).accepted
         await self.ctx.commit()
-        return reading
+        return reading, accepted
 
     async def received(self, stream: AsyncIterator[bytes], content_length: str | None) -> LiveCloud:
         """Return the reading in a request's body."""
@@ -190,17 +213,21 @@ class SecurityService:
         scan = await evaluation.scans.require_scan(scan_id, Permission.SCAN_READ)
         project = await self._project(scan.project_id, Permission.SCAN_READ)
         self._must_be_on(project)
-        reading = await self._reading(project.id)
+        reading = await cloud_scans.reading_for(
+            self.ctx.db, project.id, cloud_scans.environment_of(scan.environment)
+        )
         if reading is None:
             raise NotFoundProblem(
                 "The running cloud was not read yet.", extra={"code": "no_reading"}
             )
         graph = await evaluation.drawn(scan, None)
+        worth = await evaluation.worth(scan)
         return await asyncio.to_thread(
             lambda: security_map(
                 graph,
                 LiveCloud.unpacked(reading.document),
                 cloud_scans.settings_of(project).accepted,
+                worth=worth,
             )
         )
 

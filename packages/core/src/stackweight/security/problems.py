@@ -9,7 +9,9 @@ everything read that the answer needs.
 
 from __future__ import annotations
 
+import functools
 import itertools
+import operator
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -17,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Final
 
+from stackweight.access.model import PrivateWay
 from stackweight.security.after import After, User
 from stackweight.security.drift import ANYONE, HOLDS_DATA, Sides
 from stackweight.security.evidence import moment
@@ -33,7 +36,8 @@ from stackweight.security.model import (
     Running,
     SecurityProblem,
 )
-from stackweight.security.ports import Ports
+from stackweight.security.ports import NO_PORT, Ports
+from stackweight.security.worth import Worth, carried, other_way
 
 __all__ = ["counts", "problems", "without_accepted"]
 
@@ -71,6 +75,8 @@ class _Read:
     differences: Sequence[Difference]
     findings: Sequence[MapFinding]
     paths: Sequence[MapPath]
+    worth: Mapping[str, Worth]
+    private: Sequence[PrivateWay]
 
     def spots(self) -> dict[str, Spot]:
         """Return what runs, by the running resource's id."""
@@ -85,6 +91,8 @@ def problems(
     differences: Sequence[Difference],
     findings: Sequence[MapFinding],
     paths: Sequence[MapPath],
+    worth: Mapping[str, Worth],
+    private: Sequence[PrivateWay],
 ) -> list[SecurityProblem]:
     """Return the problems of a map, the most pressing first.
 
@@ -95,8 +103,10 @@ def problems(
         differences: Where the two differ.
         findings: What scanners said, each with whether it holds.
         paths: The ways an attacker could take.
+        worth: What the estimate says about each resource.
+        private: The ways in that are not open to the internet.
     """
-    read = _Read(sides, running, beside, differences, findings, paths)
+    read = _Read(sides, running, beside, differences, findings, paths, worth, private)
     return _Grouping(read).all()
 
 
@@ -117,7 +127,11 @@ def without_accepted(
         ):
             left.append(problem)
         else:
-            held.append(AcceptedProblem(problem=problem, reason=one.reason, until=one.until))
+            held.append(
+                AcceptedProblem(
+                    problem=problem, reason=one.reason, until=one.until, with_code=one.with_code
+                )
+            )
     return left, held
 
 
@@ -269,14 +283,19 @@ class _Words:
             "finding": self._finding,
             "unknown": self._unknown,
         }[kind](cause, lines)
+        made = self._weighed(made, cause, lines)
         named = [s.address for s in cause.spots.values() if isinstance(s, Running)]
         named += [d.address for d in lines if d.address is not None]
         named += [a for n in cause.findings if (a := self.read.findings[n].address) is not None]
         others = [s.name for s in cause.spots.values() if isinstance(s, NotInCode)]
         origins: set[DriftOrigin] = {d.origin for d in lines if d.origin is not None}
+        logs = self.read.sides.logs.logs
+        people = {d.by for d in lines}
+        alerts = [a for a in (logs.alerts if logs is not None else ()) if people & {*a.by}]
+        raised = [f'GVA raises an alert about the same person: "{a.title}".' for a in alerts[:2]]
         return made.model_copy(
             update={
-                "why": [*made.why, *_told_by_logs(cause, lines)],
+                "why": [*made.why, *_told_by_logs(cause, lines), *raised],
                 "key": cause.key[:512],
                 "origin": None if not origins else origins.pop() if len(origins) == 1 else "both",
                 "resources": sorted(set(named)),
@@ -286,6 +305,39 @@ class _Words:
                 "paths": cause.paths,
             }
         )
+
+    def _weighed(
+        self, made: SecurityProblem, cause: _Cause, lines: Sequence[Difference]
+    ) -> SecurityProblem:
+        """Add who uses the door, what it carries, and the other way in."""
+        spots = [s for s in cause.spots.values() if isinstance(s, Running) and s.internet == "yes"]
+        if not spots or cause.key.startswith(("setting:", "finding:")):
+            return made
+        names = [s.address for s in spots]
+        why = [t for t in (carried(names, self.read.worth),) if t]
+        action = made.action
+        if action in ("soon", "look") and self._was_used(cause, lines):
+            action = "now" if action == "soon" else "soon"
+            why.append("Somebody on the internet has used it already, so it is more pressing.")
+        way = other_way(names, self.read.private)
+        fix = f"{made.fix} {way}" if way is not None and made.fix else made.fix
+        return made.model_copy(update={"why": [*made.why, *why], "action": action, "fix": fix})
+
+    def _was_used(self, cause: _Cause, lines: Sequence[Difference]) -> bool:
+        """Whether a log saw somebody come in on a port that should not be open.
+
+        Traffic on a port that the code opens for everybody is what the port is for, and says
+        nothing. So only the ports count that were opened besides the code, and those for few.
+        """
+        rules = [d.ports or "all" for d in lines if d.kind == "opened" and _is_address(d)]
+        for identifier, spot in cause.spots.items():
+            if spot.internet != "yes":
+                continue
+            wrong = functools.reduce(operator.or_, map(Ports.read, rules), NO_PORT)
+            wrong = (wrong or _FOR_FEW) & Ports.read(spot.ports or "0")
+            if self.read.sides.logs.came_in(identifier, wrong):
+                return True
+        return False
 
     # -- what is open ----------------------------------------------------------------------------
 

@@ -10,6 +10,7 @@ const TAKES = 6_000;
 const PAST: CloudScan = {
   id: "cls_1",
   status: "done",
+  environment: "",
   scheduled: true,
   clouds: ["aws"],
   regions: ["ap-south-1"],
@@ -56,7 +57,9 @@ function withAccepted(map: SecurityMap): SecurityMap {
   const said = settingsOf("prj_7f3a").accepted ?? [];
   const accepted = map.problems.flatMap((problem) => {
     const one = said.find((a) => a.key === problem.key && a.title === problem.title);
-    return one ? [{ problem, reason: one.reason, until: one.until ?? null }] : [];
+    return one
+      ? [{ problem, reason: one.reason, until: one.until ?? null, with_code: one.with_code }]
+      : [];
   });
   const problems = map.problems.filter((p) => !accepted.some((a) => a.problem === p));
   const counted: Record<string, number> = {};
@@ -73,7 +76,10 @@ export const mockSecurity: SecuritySource = {
       scanner_connected: scans.has(projectId),
       scanner_seen_at: scans.has(projectId) ? new Date().toISOString() : null,
       scan: all[0] ?? null,
-      reading: good ? { read_at: good.finished_at ?? good.created_at, scan_id: good.id } : null,
+      reading: good
+        ? { read_at: good.finished_at ?? good.created_at, scan_id: good.id, environment: "" }
+        : null,
+      environment: "",
     });
   },
   scans: (projectId) => delay(current(projectId)),

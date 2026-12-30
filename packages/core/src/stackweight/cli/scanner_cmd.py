@@ -41,6 +41,7 @@ __all__ = ["Scanner", "ScannerClient", "scanner_cmd"]
 ENV_KEYS: Final = "STACKWEIGHT_SCANNER_KEYS"
 ENV_KEYS_FILE: Final = "STACKWEIGHT_SCANNER_KEYS_FILE"
 ENV_CLOUDS: Final = "STACKWEIGHT_SCANNER_CLOUDS"
+ENV_ENVIRONMENT: Final = "STACKWEIGHT_SCANNER_ENVIRONMENT"
 ENV_LOGS: Final = "STACKWEIGHT_SCANNER_LOGS"
 ENV_LOGS_DAYS: Final = "STACKWEIGHT_SCANNER_LOGS_DAYS"
 
@@ -89,9 +90,12 @@ class Job(BaseModel):
 class ScannerClient(AgentClient):
     """What a scanner asks and tells the server, with the key of one project."""
 
-    def claim(self, held: Sequence[str], *, new: bool) -> Job | None:
-        """Take the next scan, or ``None`` when there is nothing to do."""
-        response = self._tell("claim", {"accounts": list(held), "new": new})
+    def claim(self, held: Sequence[str], *, new: bool, environment: str = "") -> Job | None:
+        """Take the next scan of an environment, or ``None`` when there is nothing to do."""
+        body: dict[str, object] = {"accounts": list(held), "new": new}
+        if environment:
+            body["environment"] = environment
+        response = self._tell("claim", body)
         if response == b"":
             return None
         try:
@@ -140,11 +144,13 @@ class Scanner:
         sleep: Callable[[float], None] = time.sleep,
         alive: Path | None = None,
         logs: tuple[str, int] | None = None,
+        environment: str = "",
     ) -> None:
         """Prepare it.
 
         ``alive`` is a file that is touched as long as everything goes on. ``logs`` says where the
         logs of the account are and how many days of them count; the server has no say in it.
+        ``environment`` is the one that it is signed in to; it is given scans of no other.
         """
         self._clients = clients
         self._clouds = clouds
@@ -152,6 +158,7 @@ class Scanner:
         self._sleep = sleep
         self._alive = alive
         self._logs = logs
+        self._environment = environment
         self._new = {id(c) for c in clients}
         self._held: list[str] = []
         self._asked_who = -WHO_EVERY
@@ -169,7 +176,8 @@ class Scanner:
         worked = False
         for client in self._clients:
             try:
-                job = client.claim(self._accounts(), new=id(client) in self._new)
+                new = id(client) in self._new
+                job = client.claim(self._accounts(), new=new, environment=self._environment)
             except AgentError as exc:
                 self._once(f"can't ask for work: {exc}")
                 continue
@@ -332,6 +340,16 @@ def scanner_cmd(
             metavar="LIST",
         ),
     ] = "aws",
+    environment: Annotated[
+        str,
+        typer.Option(
+            "--environment",
+            help="The environment that this machine is signed in to, such as prod. It then reads "
+            "for this one only. Without it: for every environment that has no reading of its own.",
+            envvar=ENV_ENVIRONMENT,
+            metavar="NAME",
+        ),
+    ] = "",
     ca_bundle: Annotated[
         Path | None,
         typer.Option(
@@ -376,6 +394,9 @@ def scanner_cmd(
         if not named or not set(named) <= {"aws", "azure", "gcp"}:
             msg = "--clouds takes aws, azure and gcp"
             raise AgentConfigError(msg)
+        if len(environment) > 100:
+            msg = "--environment takes a name of at most 100 characters"
+            raise AgentConfigError(msg)
         if not url:
             msg = f"no server URL: pass --url or set {ENV_URL}"
             raise AgentConfigError(msg)
@@ -396,6 +417,7 @@ def scanner_cmd(
         say=lambda word: typer.echo(word, err=True),
         alive=alive,
         logs=(logs, logs_days) if logs else None,
+        environment=environment.strip(),
     )
 
     def stop(_number: int, _frame: object) -> None:

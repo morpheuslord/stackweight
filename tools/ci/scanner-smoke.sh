@@ -12,7 +12,7 @@ image="${1:-stackweight-scanner:smoke}"
 name=stackweight-scanner-smoke
 
 inside() {
-  docker run --rm --entrypoint sh "$image" -ec "$1"
+  docker run --rm --read-only --tmpfs /tmp:size=1g,mode=1777 --entrypoint sh "$image" -ec "$1"
 }
 
 cleanup() {
@@ -36,7 +36,7 @@ echo "it says what is missing"
 docker run --rm "$image" 2>&1 | tee /dev/stderr | grep -q "no server URL"
 
 echo "it starts, waits for the server, and stops"
-docker run --detach --name "$name" --cap-drop ALL --security-opt no-new-privileges:true \
+docker run --detach --name "$name" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --tmpfs /tmp:size=2g,mode=1777 --memory 4g --health-interval 2s \
   --env STACKWEIGHT_AGENT_URL=http://server:8000 --env AWS_PROFILE= \
   --env "STACKWEIGHT_SCANNER_KEYS=swk_smoke_$(printf 'k%.0s' $(seq 40))" "$image" >/dev/null

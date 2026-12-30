@@ -60,7 +60,8 @@ The page says what it does and for how long. You can leave the page; the scan go
 - **A scan that fails** says why. You can start another right away.
 - **The last map stays** until a new one is complete: a scan that fails or is cancelled does not take it away.
 
-Everybody who may upload a scan of the code may read the cloud. A project has one scan at a time. Two projects in the same AWS account
+Everybody who may upload a scan of the code may read the cloud. A project has one scan at a time, or one for
+[each environment](#one-scanner-for-each-environment). Two projects in the same AWS account
 wait for each other, so that they do not use up the account's limit on questions together.
 
 A deployment can end with a look at the cloud. A key that may push can also ask for a scan:
@@ -91,6 +92,7 @@ These are for the container, in `.env`:
 | --- | --- | --- |
 | `SCANNER_KEYS` | | One key per project, with commas between them |
 | `SCANNER_CLOUDS` | `aws` | The clouds that it is signed in to: `aws`, `azure`, `gcp`, with commas |
+| `SCANNER_ENVIRONMENT` | | The environment that it is signed in to, such as `prod`, [see below](#one-scanner-for-each-environment). Empty for all of them |
 | `SCANNER_AWS_ACCESS_KEY_ID`, `SCANNER_AWS_SECRET_ACCESS_KEY`, `SCANNER_AWS_SESSION_TOKEN` | | An AWS access key |
 | `SCANNER_AWS_PROFILE` | | A profile of the file `aws-config` |
 | `SCANNER_AZURE_TENANT_ID`, `SCANNER_AZURE_CLIENT_ID`, `SCANNER_AZURE_CLIENT_SECRET`, `SCANNER_AZURE_SUBSCRIPTION_ID` | | An Azure service principal with the role Reader |
@@ -141,6 +143,26 @@ projects. The scanner also runs without a container, on any machine with cloudg 
 STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackweight.example.com
 ```
 
+### One scanner for each environment
+
+When production and staging run in accounts of their own, start one scanner for each. Give each a key of its own, the sign-in to
+its account, and the name of its environment:
+
+```sh
+SCANNER_KEYS=swk_...
+SCANNER_ENVIRONMENT=prod
+```
+
+A scanner with a name gets only the scans of that environment, and what it reads is kept for it. **Read the cloud now** asks for
+the environment that the newest scan of the code was read for, in the regions of that code. The schedule asks every scanner that is
+connected, each for its own environment.
+
+A scanner without a name makes the general reading, which every environment without a reading of its own gets. A name that no
+scanner has can't be read: the server says so and starts nothing. Two scanners can't share a key, because the server tells them
+apart by it.
+
+Over the API, add the name to the address: `.../security/scans?environment=prod`.
+
 ## What it can see, and what it can't
 
 - The scanner has no password of the database, of Redis or of the server, no encryption key, and no port that is open. It is on a
@@ -151,6 +173,12 @@ STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackwe
   identifiers, addresses, firewall rules, the settings that are compared, and findings. No values of variables, no secrets, no
   content of buckets or databases.
 - Between containers of the stack, the scanner talks plain HTTP to the server. To a server anywhere else it insists on HTTPS.
+
+The container can write to two places only: its memory, which is empty again when a scan is over, and the volume `scanner-cache`,
+where Trivy keeps its lists of known holes. You can delete that volume at any time.
+
+A release of Stackweight stops when Trivy finds a critical hole with a fix in this image. One that can wait is listed with a
+reason and a last day in `docker/scanner-holes.toml` of the repository.
 
 ## When something does not work
 
@@ -170,6 +198,6 @@ once more, one time. After that it counts as failed, and you can start another.
 
 ## Switch it off
 
-Turn off **On for this project**, and scans of the project stop. **Delete the reading** deletes what was read. Leave the
-profile out of `docker compose up`, and remove the container with
+Turn off **On for this project**, and scans of the project stop. **Delete the reading** deletes what was read, of every environment. Leave
+the profile out of `docker compose up`, and remove the container with
 `docker compose --profile security-scan rm --stop security-scanner`.

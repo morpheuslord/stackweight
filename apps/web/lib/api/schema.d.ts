@@ -2103,6 +2103,9 @@ export interface paths {
         /**
          * Get the state of the security map
          * @description Return whether the map is on, whether a scanner is connected, and how the last scan went.
+         *
+         *     An environment without a reading of its own gets the general one; ``reading.environment`` says
+         *     which it is.
          */
         get: operations["state_api_v1_projects__project_id__security_get"];
         put?: never;
@@ -2171,13 +2174,15 @@ export interface paths {
          * Send a reading of the running cloud
          * @description Keep a reading made with ``stackweight security``, in place of the one before.
          *
+         *     Each environment keeps one of its own.
+         *
          *     For agent keys with the ``scan.submit`` scope.
          */
         put: operations["store_api_v1_projects__project_id__live_cloud_put"];
         post?: never;
         /**
-         * Delete the reading of the cloud
-         * @description Delete what was read of the running cloud, and cancel a scan of it.
+         * Delete the readings of the cloud
+         * @description Delete what was read of the running cloud, for every environment, and cancel its scans.
          */
         delete: operations["forget_api_v1_projects__project_id__live_cloud_delete"];
         options?: never;
@@ -2195,6 +2200,8 @@ export interface paths {
         /**
          * Get the security map
          * @description Return the running cloud over the code of a scan: what is open, what differs, what to do.
+         *
+         *     It is the reading of the environment that the code was read for, or the general one.
          */
         get: operations["security_api_v1_scans__scan_id__security_get"];
         put?: never;
@@ -3031,6 +3038,7 @@ export interface components {
          *         action: What there was to do about it then.
          *         reason: Why it may stay.
          *         until: The last day on which it may; ``None`` for as long as nothing changes.
+         *         with_code: Whether it is in the file next to the code, where it is taken back too.
          */
         Accepted: {
             /** Key */
@@ -3042,6 +3050,11 @@ export interface components {
             reason: string;
             /** Until */
             until?: string | null;
+            /**
+             * With Code
+             * @default false
+             */
+            with_code: boolean;
         };
         /**
          * AcceptedProblem
@@ -3053,6 +3066,11 @@ export interface components {
             reason: string;
             /** Until */
             until?: string | null;
+            /**
+             * With Code
+             * @default false
+             */
+            with_code: boolean;
         };
         /**
          * AccessMap
@@ -4290,6 +4308,11 @@ export interface components {
              * @default false
              */
             new: boolean;
+            /**
+             * Environment
+             * @default
+             */
+            environment: string;
         };
         /**
          * ClaimOut
@@ -4428,6 +4451,23 @@ export interface components {
             usd: string | null;
         };
         /**
+         * CloudReadingKept
+         * @description What was sent, with what the terminal has to know of the project.
+         */
+        CloudReadingKept: {
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Scan Id */
+            scan_id: string | null;
+            /** Environment */
+            environment: string;
+            /** Accepted */
+            accepted: components["schemas"]["Accepted"][];
+        };
+        /**
          * CloudReadingOut
          * @description The newest good reading, which the map shows.
          */
@@ -4439,6 +4479,8 @@ export interface components {
             read_at: string;
             /** Scan Id */
             scan_id: string | null;
+            /** Environment */
+            environment: string;
         };
         /**
          * CloudScanOut
@@ -4451,6 +4493,8 @@ export interface components {
              */
             id: string;
             status: components["schemas"]["CloudScanStatus"];
+            /** Environment */
+            environment: string;
             /** Scheduled */
             scheduled: boolean;
             /** Clouds */
@@ -7280,6 +7324,31 @@ export interface components {
              * @default []
              */
             failed: string[];
+        };
+        /**
+         * LiveAlert
+         * @description What a rule of GVA's own says about the logs, for everybody it is about together.
+         *
+         *     Attributes:
+         *         code: The rule.
+         *         severity: How bad GVA takes it to be.
+         *         title: What happened, in the words of the rule.
+         *         times: How many different people, machines or sources it is about.
+         *         by: The users and roles among them, by name. Addresses are not kept.
+         */
+        LiveAlert: {
+            /** Code */
+            code: string;
+            severity: components["schemas"]["RiskSeverity"];
+            /** Title */
+            title: string;
+            /** Times */
+            times: number;
+            /**
+             * By
+             * @default []
+             */
+            by: string[];
         };
         /**
          * LoadChangeOut
@@ -10812,6 +10881,11 @@ export interface components {
              */
             not_in_code: components["schemas"]["NotInCode"][];
             /**
+             * Alerts
+             * @default []
+             */
+            alerts: components["schemas"]["LiveAlert"][];
+            /**
              * Gaps
              * @default []
              */
@@ -10909,6 +10983,8 @@ export interface components {
             scanner_seen_at: string | null;
             scan: components["schemas"]["CloudScanOut"] | null;
             reading: components["schemas"]["CloudReadingOut"] | null;
+            /** Environment */
+            environment: string;
         };
         /**
          * SelectorDef
@@ -19316,7 +19392,10 @@ export interface operations {
     };
     state_api_v1_projects__project_id__security_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19432,7 +19511,10 @@ export interface operations {
     };
     start_api_v1_projects__project_id__security_scans_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19558,7 +19640,10 @@ export interface operations {
     };
     store_api_v1_projects__project_id__live_cloud_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -19578,7 +19663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CloudReadingOut"];
+                    "application/json": components["schemas"]["CloudReadingKept"];
                 };
             };
             /** @description Not signed in, or the credentials are not valid */

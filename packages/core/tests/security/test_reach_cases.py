@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from support.running import SHOP
+from support.running import SHOP, code
 
-from stackweight.security import read_cloudg
+from stackweight.security import read_cloudg, security_map
 from stackweight.security.gates import Doors
 from stackweight.security.ports import EVERY_PORT, NO_PORT, Ports
 
@@ -106,3 +106,24 @@ def decide(case: dict[str, Any], account: dict[str, Any], folder: Path) -> None:
     ]
     assert found.internet == case["internet"], f"{found.because}, but {case['why']}"
     assert found.ports == _ports(case["ports"])
+
+
+@pytest.mark.parametrize(
+    ("name", "gone", "older"),
+    [
+        ("26-az-mysql-two-halves", "firewall_rules", True),
+        ("36-gcp-group-behind-balancer", "created_by", True),
+        ("26-az-mysql-two-halves", "nothing", False),
+    ],
+)
+def test_what_an_older_cloudg_leaves_out_is_said(
+    name: str, gone: str, older: bool, tmp_path: Path
+) -> None:
+    case = copy.deepcopy(LATER[name])
+    for one in case["assets"]:
+        one["metadata"].pop(gone, None)
+    (tmp_path / "inventory-map.json").write_text(json.dumps(_whole(case)), encoding="utf-8")
+    live = read_cloudg(tmp_path)
+    assert live.older is older
+    found = security_map(code(tmp_path / "code", ""), live)
+    assert any("cloudg 1.0.2 or older" in g for g in found.gaps) is older

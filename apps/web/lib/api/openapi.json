@@ -9647,7 +9647,7 @@
           "security map"
         ],
         "summary": "Get the state of the security map",
-        "description": "Return whether the map is on, whether a scanner is connected, and how the last scan went.",
+        "description": "Return whether the map is on, whether a scanner is connected, and how the last scan went.\n\nAn environment without a reading of its own gets the general one; ``reading.environment`` says\nwhich it is.",
         "operationId": "state_api_v1_projects__project_id__security_get",
         "parameters": [
           {
@@ -9659,6 +9659,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -9809,6 +9828,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -9965,7 +10003,7 @@
           "security map"
         ],
         "summary": "Send a reading of the running cloud",
-        "description": "Keep a reading made with ``stackweight security``, in place of the one before.\n\nFor agent keys with the ``scan.submit`` scope.",
+        "description": "Keep a reading made with ``stackweight security``, in place of the one before.\n\nEach environment keeps one of its own.\n\nFor agent keys with the ``scan.submit`` scope.",
         "operationId": "store_api_v1_projects__project_id__live_cloud_put",
         "parameters": [
           {
@@ -9977,6 +10015,25 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
           }
         ],
         "responses": {
@@ -9985,7 +10042,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CloudReadingOut"
+                  "$ref": "#/components/schemas/CloudReadingKept"
                 }
               }
             }
@@ -10068,8 +10125,8 @@
         "tags": [
           "security map"
         ],
-        "summary": "Delete the reading of the cloud",
-        "description": "Delete what was read of the running cloud, and cancel a scan of it.",
+        "summary": "Delete the readings of the cloud",
+        "description": "Delete what was read of the running cloud, for every environment, and cancel its scans.",
         "operationId": "forget_api_v1_projects__project_id__live_cloud_delete",
         "parameters": [
           {
@@ -10136,7 +10193,7 @@
           "security map"
         ],
         "summary": "Get the security map",
-        "description": "Return the running cloud over the code of a scan: what is open, what differs, what to do.",
+        "description": "Return the running cloud over the code of a scan: what is open, what differs, what to do.\n\nIt is the reading of the environment that the code was read for, or the general one.",
         "operationId": "security_api_v1_scans__scan_id__security_get",
         "parameters": [
           {
@@ -13922,6 +13979,11 @@
               }
             ],
             "title": "Until"
+          },
+          "with_code": {
+            "type": "boolean",
+            "title": "With Code",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -13933,7 +13995,7 @@
           "reason"
         ],
         "title": "Accepted",
-        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes."
+        "description": "A problem that somebody looked at and leaves as it is.\n\nIt holds for the problem as it was then: with other words, which is what another port or another\nresource makes of it, or when it is more pressing now, it is a problem again.\n\nAttributes:\n    key: The problem's key.\n    title: Its title then.\n    action: What there was to do about it then.\n    reason: Why it may stay.\n    until: The last day on which it may; ``None`` for as long as nothing changes.\n    with_code: Whether it is in the file next to the code, where it is taken back too."
       },
       "AcceptedProblem": {
         "properties": {
@@ -13955,6 +14017,11 @@
               }
             ],
             "title": "Until"
+          },
+          "with_code": {
+            "type": "boolean",
+            "title": "With Code",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -17064,6 +17131,12 @@
             "type": "boolean",
             "title": "New",
             "default": false
+          },
+          "environment": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Environment",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -17430,6 +17503,47 @@
         "title": "CloudCrossing",
         "description": "Data that goes from one cloud to another."
       },
+      "CloudReadingKept": {
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read At"
+          },
+          "scan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/Accepted"
+            },
+            "type": "array",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_at",
+          "scan_id",
+          "environment",
+          "accepted"
+        ],
+        "title": "CloudReadingKept",
+        "description": "What was sent, with what the terminal has to know of the project."
+      },
       "CloudReadingOut": {
         "properties": {
           "read_at": {
@@ -17448,12 +17562,17 @@
               }
             ],
             "title": "Scan Id"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           }
         },
         "type": "object",
         "required": [
           "read_at",
-          "scan_id"
+          "scan_id",
+          "environment"
         ],
         "title": "CloudReadingOut",
         "description": "The newest good reading, which the map shows."
@@ -17467,6 +17586,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/CloudScanStatus"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           },
           "scheduled": {
             "type": "boolean",
@@ -17561,6 +17684,7 @@
         "required": [
           "id",
           "status",
+          "environment",
           "scheduled",
           "clouds",
           "regions",
@@ -23548,6 +23672,46 @@
         ],
         "title": "LiveAccount",
         "description": "An account, a subscription or a project that was read.\n\nAttributes:\n    provider: ``aws``, ``azure`` or ``gcp``.\n    id: Its number or name; ``None`` when cloudg does not say.\n    regions: The regions that were read; empty when all of them were, or nobody says.\n    steps: The steps of the reading that worked, by their name in cloudg. ``None`` when the\n        file does not say, so nothing can be called missing.\n    failed: The steps that did not work, or only in part."
+      },
+      "LiveAlert": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Code"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/RiskSeverity"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Title"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times"
+          },
+          "by": {
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "type": "array",
+            "title": "By",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "title",
+          "times"
+        ],
+        "title": "LiveAlert",
+        "description": "What a rule of GVA's own says about the logs, for everybody it is about together.\n\nAttributes:\n    code: The rule.\n    severity: How bad GVA takes it to be.\n    title: What happened, in the words of the rule.\n    times: How many different people, machines or sources it is about.\n    by: The users and roles among them, by name. Addresses are not kept."
       },
       "LoadChangeOut": {
         "properties": {
@@ -31308,6 +31472,14 @@
             "title": "Not In Code",
             "default": []
           },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/LiveAlert"
+            },
+            "type": "array",
+            "title": "Alerts",
+            "default": []
+          },
           "gaps": {
             "items": {
               "type": "string"
@@ -31491,6 +31663,10 @@
                 "type": "null"
               }
             ]
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
           }
         },
         "type": "object",
@@ -31499,7 +31675,8 @@
           "scanner_connected",
           "scanner_seen_at",
           "scan",
-          "reading"
+          "reading",
+          "environment"
         ],
         "title": "SecurityStateOut",
         "description": "Where a project's security map stands."

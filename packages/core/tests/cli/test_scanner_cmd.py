@@ -123,6 +123,16 @@ def test_it_takes_a_scan_and_sends_what_it_read(
     assert server.last() == ("claim", {"accounts": ["aws:unknown"], "new": False})
 
 
+def test_it_says_which_environment_it_reads(cloudg: Callable[[str], Path]) -> None:
+    cloudg(COPY)
+    server = Server()
+    server.scanner(environment="prod").turn()
+    assert server.told[0] == (
+        "claim",
+        {"accounts": ["aws:unknown"], "new": True, "environment": "prod"},
+    )
+
+
 def test_a_result_waits_for_a_server_that_starts_again(cloudg: Callable[[str], Path]) -> None:
     cloudg(COPY)
     server = Server()

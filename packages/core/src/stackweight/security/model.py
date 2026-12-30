@@ -31,6 +31,7 @@ __all__ = [
     "DriftOrigin",
     "Gate",
     "LiveAccount",
+    "LiveAlert",
     "LiveApplied",
     "LiveChange",
     "LiveCloud",
@@ -378,6 +379,24 @@ class LiveChange(_Model):
     rules: list[LiveRule] = []
 
 
+class LiveAlert(_Model):
+    """What a rule of GVA's own says about the logs, for everybody it is about together.
+
+    Attributes:
+        code: The rule.
+        severity: How bad GVA takes it to be.
+        title: What happened, in the words of the rule.
+        times: How many different people, machines or sources it is about.
+        by: The users and roles among them, by name. Addresses are not kept.
+    """
+
+    code: _Name
+    severity: RiskSeverity
+    title: _Name
+    times: int
+    by: list[_Name] = []
+
+
 class LiveLogs(_Model):
     """What logs add up to. The logs themselves are not kept.
 
@@ -390,6 +409,7 @@ class LiveLogs(_Model):
         watched: From when to when a log looked at each resource, also when nobody came.
         visits: Who got in.
         changes: Who changed what.
+        alerts: What the rules of GVA say.
     """
 
     first: datetime
@@ -400,6 +420,30 @@ class LiveLogs(_Model):
     watched: dict[_Id, tuple[datetime, datetime]] = {}
     visits: list[LiveVisits] = []
     changes: list[LiveChange] = []
+    alerts: list[LiveAlert] = []
+
+
+class Accepted(_Model):
+    """A problem that somebody looked at and leaves as it is.
+
+    It holds for the problem as it was then: with other words, which is what another port or another
+    resource makes of it, or when it is more pressing now, it is a problem again.
+
+    Attributes:
+        key: The problem's key.
+        title: Its title then.
+        action: What there was to do about it then.
+        reason: Why it may stay.
+        until: The last day on which it may; ``None`` for as long as nothing changes.
+        with_code: Whether it is in the file next to the code, where it is taken back too.
+    """
+
+    key: _Name
+    title: _Text
+    action: Action
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    until: date | None = None
+    with_code: bool = False
 
 
 class LiveCloud(_Model):
@@ -421,6 +465,10 @@ class LiveCloud(_Model):
             state said so.
         applied: What the state remembers of each address; ``None`` when no state was given.
         logs: What logs say; ``None`` when none were read.
+        older: Whether it was read by cloudg 1.0.2 or older, which leaves out what decides some of
+            the answers.
+        accepted: The problems that the file next to the code leaves as they are. It is sent with
+            a reading, so that the terminal and the web app go by one list.
     """
 
     format: Literal[1] = LIVE_FORMAT
@@ -437,6 +485,8 @@ class LiveCloud(_Model):
     addresses: dict[_Id, _Id] = {}
     applied: dict[_Id, LiveApplied] | None = None
     logs: LiveLogs | None = None
+    older: bool = False
+    accepted: list[Accepted] = []
 
     def packed(self) -> bytes:
         """Return it as compressed JSON, for sending and keeping, without its defaults."""
@@ -668,33 +718,13 @@ class SecurityProblem(_Model):
     paths: list[int] = []
 
 
-class Accepted(_Model):
-    """A problem that somebody looked at and leaves as it is.
-
-    It holds for the problem as it was then: with other words, which is what another port or another
-    resource makes of it, or when it is more pressing now, it is a problem again.
-
-    Attributes:
-        key: The problem's key.
-        title: Its title then.
-        action: What there was to do about it then.
-        reason: Why it may stay.
-        until: The last day on which it may; ``None`` for as long as nothing changes.
-    """
-
-    key: _Name
-    title: _Text
-    action: Action
-    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
-    until: date | None = None
-
-
 class AcceptedProblem(_Model):
     """A problem that is there and accepted, with why."""
 
     problem: SecurityProblem
     reason: str
     until: date | None = None
+    with_code: bool = False
 
 
 class SecurityCounts(_Model):
@@ -740,6 +770,7 @@ class SecurityMap(_Model):
     paths: list[MapPath] = []
     paths_read: bool = False
     not_in_code: list[NotInCode] = []
+    alerts: list[LiveAlert] = []
     gaps: list[str] = []
 
     def of(self, address: str) -> Running | None:

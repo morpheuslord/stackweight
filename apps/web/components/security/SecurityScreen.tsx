@@ -32,7 +32,8 @@ export const SCANNER_DOCS = "https://morpheuslord.github.io/stackweight/deploy/s
 export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
   const project = useProject(org, slug);
   const p = project.data;
-  const security = useSecurity(p?.id);
+  const environment = p?.latest_scan?.environment ?? "";
+  const security = useSecurity(p?.id, environment);
   const ref = useRef<HTMLElement>(null);
   useSettle(ref, [security.isSuccess]);
   return (
@@ -48,7 +49,11 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
             {p && security.data?.settings.enabled ? (
               <ReadButton
                 project={p}
-                busy={isActive(security.data.scan)}
+                environment={security.data.environment}
+                busy={
+                  isActive(security.data.scan) &&
+                  security.data.scan?.environment === security.data.environment
+                }
                 ready={security.data.scanner_connected}
               />
             ) : null}
@@ -59,7 +64,7 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
         {p && security.data ? (
           security.data.settings.enabled ? (
             <div className="flex flex-col gap-[18px]">
-              <CloudScanStrip project={p} state={security.data} />
+              <CloudScanStrip project={p} state={security.data} environment={environment} />
               <Map
                 org={org}
                 project={p}
@@ -78,7 +83,17 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
   );
 }
 
-function ReadButton({ project, busy, ready }: { project: Project; busy: boolean; ready: boolean }) {
+function ReadButton({
+  project,
+  environment,
+  busy,
+  ready,
+}: {
+  project: Project;
+  environment: string;
+  busy: boolean;
+  ready: boolean;
+}) {
   const start = useStartCloudScan(project.id);
   if (!project.my_permissions.includes("scan.create")) return null;
   return (
@@ -86,7 +101,7 @@ function ReadButton({ project, busy, ready }: { project: Project; busy: boolean;
       variant="primary"
       disabled={busy || start.isPending || !ready}
       onClick={() => {
-        start.mutate(null, {
+        start.mutate(environment, {
           onError: (e) => {
             toast({ title: e.message, tone: "err" });
           },

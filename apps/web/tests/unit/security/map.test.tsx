@@ -36,7 +36,7 @@ async function serious(container: HTMLElement) {
 }
 
 const open = () => renderWithClient(<SecurityScreen org="atlas-team" slug="dating-app" />);
-const DONE = await securitySource.state("prj_7f3a");
+const DONE = await securitySource.state("prj_7f3a", "");
 const scan = DONE.scan;
 if (!scan) throw new Error("the mock has a scan");
 
@@ -69,7 +69,7 @@ describe("the Security page", () => {
     const reached = screen.getByRole("region", { name: "Open to the internet" });
     expect(within(reached).getAllByText("closed in the code").length).toBeGreaterThan(0);
     expect(screen.getByRole("region", { name: "Not known" })).toHaveTextContent(
-      /VPC Block Public Access/,
+      /cloudg 1\.0\.2 or older/,
     );
     expect(await serious(container)).toEqual([]);
   });
@@ -103,6 +103,47 @@ describe("the Security page", () => {
     expect(await screen.findByText(/No scanner is asking for work/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Read the cloud now" })).toBeDisabled();
     expect(screen.queryByRole("region", { name: "Fix now" })).toBeNull();
+  });
+
+  describe("of code that was read for an environment", () => {
+    const project = mockProjects.find((p) => p.id === "prj_7f3a");
+    const reading = DONE.reading;
+    if (!project?.latest_scan || !reading) throw new Error("the mock has both");
+    const forProd = {
+      ...project,
+      latest_scan: { ...project.latest_scan, environment: "prod" },
+    };
+
+    it("names the environment that the reading is of, and reads that one", async () => {
+      vi.spyOn(api, "project").mockResolvedValue(forProd);
+      const state = vi.spyOn(securitySource, "state").mockResolvedValue({
+        ...DONE,
+        environment: "prod",
+        reading: { ...reading, environment: "prod" },
+      });
+      const start = vi.spyOn(securitySource, "start").mockResolvedValue(scan);
+      const user = userEvent.setup();
+      open();
+      const strip = await screen.findByRole("region", { name: "The reading" });
+      expect(within(strip).getByText("prod")).toBeInTheDocument();
+      expect(within(strip).queryByText(/general one/)).toBeNull();
+      expect(state).toHaveBeenCalledWith("prj_7f3a", "prod");
+      await user.click(screen.getByRole("button", { name: "Read the cloud now" }));
+      expect(start).toHaveBeenCalledWith("prj_7f3a", "prod");
+    });
+
+    it("says when it is the general reading, and reads that one again", async () => {
+      vi.spyOn(api, "project").mockResolvedValue(forProd);
+      answer({});
+      const start = vi.spyOn(securitySource, "start").mockResolvedValue(scan);
+      const user = userEvent.setup();
+      open();
+      expect(
+        await screen.findByText(/prod has no reading of its own, so this is the general one\./),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Read the cloud now" }));
+      expect(start).toHaveBeenCalledWith("prj_7f3a", "");
+    });
   });
 
   it("is off until a maintainer switches it on", async () => {
