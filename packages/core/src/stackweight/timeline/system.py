@@ -16,8 +16,10 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache, partial
+from operator import attrgetter
 from typing import Final, NamedTuple
 
+from stackweight.timeline.ahead import Beside
 from stackweight.timeline.apart import Part, Share, by_queue, divide, merge, views
 from stackweight.timeline.awaiting import Reply, asked, awaited_first, reached
 from stackweight.timeline.bursts import ALWAYS, bursts
@@ -51,7 +53,7 @@ from stackweight.timeline.queueing import (
     wait_scv,
 )
 from stackweight.timeline.readers.aws_functions import usual_pace
-from stackweight.timeline.respond import Busy, Conditions, leg_moments, moments
+from stackweight.timeline.respond import Busy, Conditions, at_each, leg_moments, moments
 from stackweight.timeline.sliced import Pauses, Standstill, shorter, standstill
 from stackweight.timeline.spreading import at_rest, by_chance, evens_out
 from stackweight.timeline.unlike import Line, Mix, line_for, longer, split
@@ -167,6 +169,20 @@ class _Place(NamedTuple):
     server: Server
     others: float
     load: float
+
+
+class Left(NamedTuple):
+    """Instances that had a backlog when others were added.
+
+    Attributes:
+        instances: How many they are.
+        present: The requests at each.
+        wobble: How much of these is chance (:class:`Moved`).
+    """
+
+    instances: float
+    present: float
+    wobble: float
 
 
 class _Queue(NamedTuple):
@@ -303,7 +319,7 @@ class System:
         self.crowd = [0.0] * len(pools)
         self.worker_use = [0.0] * len(pools)
         self.occupied = [0.0] * len(pools)
-        self.older: list[list[tuple[float, float]]] = [[] for _ in pools]
+        self.older: list[list[Left]] = [[] for _ in pools]
         self.behind: list[tuple[tuple[float, float], ...]] = [()] * len(pools)
         self.ahead = [0.0] * len(pools)
         self.parts: list[list[Part]] = [[] for _ in pools]
@@ -786,13 +802,27 @@ class System:
             legs.append(replace(leg, share=share))
         return replace(action, legs=legs)
 
-    def leg_times(self, i: int, legs: Sequence[int]) -> list[tuple[float, float]]:
-        """Return the share of an action's answers that had each leg, and its average time."""
+    def leg_times(self, i: int, legs: Sequence[int]) -> list[Beside]:
+        """Return how long the requests of an action take for each of some legs."""
         now, action = self.met, self.seen[i]
-        return [
-            (leg.share, leg_moments(leg, self.model.stations, i, now)[0])
-            for leg in (action.legs[n] for n in legs)
-        ]
+        out = []
+        for leg in (action.legs[n] for n in legs):
+            mean = leg_moments(leg, self.model.stations, i, now)[0]
+            kinds = [mean]
+            if leg.awaits < 0 <= leg.station and now.busy[leg.station].apart:
+                kinds = [
+                    leg_moments(leg, self.model.stations, i, at)[0] for _, at in at_each(leg, now)
+                ]
+            low, high = min(kinds), max(kinds)
+            older = (mean - low) / (high - low) if high > low else 1.0
+            left = self._left_at(leg.station)
+            out.append(Beside(leg.share, mean, older, low, high, left.instances, left.wobble))
+        return out
+
+    def _left_at(self, s: int) -> Left:
+        """Return the older instances of a station's group with the longest queue, if any."""
+        older = self.older[self.model.stations[s].pool] if s >= 0 else []
+        return max(older, key=attrgetter("present"), default=Left(0.0, 0.0, 0.0))
 
     def _gone(self, p: int, flow: list[float], kept: list[float], part: float = 1.0) -> None:
         """Fail what needs a pool that is gone; one with limits does that by its limits.
@@ -1013,8 +1043,9 @@ class System:
         usual = pool.workers or in_system(self.model.stations[cpu].servers, _usual(1.0))
         if there[at] <= usual:
             return
-        newest = before - sum(count for count, _ in self.older[p])
-        self.older[p].append((newest, there[at]))
+        newest = before - sum(one.instances for one in self.older[p])
+        wobble = self.door_wobble[p] if workers else self.wobble[cpu]
+        self.older[p].append(Left(newest, there[at], wobble))
         there[at] = 0.0
         self.level[cpu] = 0.0
 
@@ -1022,8 +1053,8 @@ class System:
         """Forget which instances have the longer queues; each has the average of all."""
         pool, total = self.model.pools[p], self.ready[p]
         there, at = (self.crowd, p) if pool.workers is not None else (self.level, pool.cpu or 0)
-        newest = total - sum(count for count, _ in self.older[p])
-        waiting = sum(count * present for count, present in self.older[p])
+        newest = total - sum(one.instances for one in self.older[p])
+        waiting = sum(one.instances * one.present for one in self.older[p])
         there[at] = (waiting + max(newest, 0.0) * there[at]) / total
         self.older[p] = []
 
@@ -1032,7 +1063,7 @@ class System:
         p: int,
         users: Mapping[int, float],
         kept: list[float],
-        move: Callable[[float], Moved],
+        move: Callable[[float, float], Moved],
         hold: Callable[[float, float], tuple[float, float, float]],
         newest: _Queue,
     ) -> tuple[float, float]:
@@ -1045,7 +1076,7 @@ class System:
             p: The pool.
             users: The chance that a request of each action is in its queue.
             kept: Share of the events that did not fail, by action.
-            move: Moves a queue over the step.
+            move: Moves a queue over the step, given how much of it is chance.
             hold: Applies the limits to its length and what it refused.
             newest: The queue of the newest instances.
 
@@ -1055,17 +1086,17 @@ class System:
         """
         total = self.ready[p]
         self.behind[p] = ()
-        rest = max(total - sum(count for count, _ in self.older[p]), 0.0)
+        rest = max(total - sum(one.instances for one in self.older[p]), 0.0)
         extra = refused = 0.0
         let_in = [(rest * (1 - newest.lost), newest.present)]
-        still: list[tuple[float, float]] = []
-        for count, before in self.older[p]:
-            moved = move(before)
+        still: list[Left] = []
+        for count, before, wobbled in self.older[p]:
+            moved = move(before, wobbled)
             present, lost, failed = hold(moved.present, moved.refused)
             extra += count * (moved.use * newest.full - newest.finished)
             refused += count / total * (failed - newest.failed)
             let_in.append((count * (1 - lost), present))
-            still.append((count, present))
+            still.append(Left(count, present, 1.0 if moved.wobble is None else moved.wobble))
         for a, meets in users.items():
             kept[a] *= max(1 - meets * refused / max(1 - newest.failed, 1e-9), 0.0)
         arrivals = sum(n for n, _ in let_in)
@@ -1077,8 +1108,8 @@ class System:
                 (n / arrivals, (there - newest.present) / newest.full * 1000)
                 for n, there in let_in[1:]
             )
-        apart = max(_ALIKE * max(there for _, there in still), 1.0)
-        self.older[p] = _alike([x for x in still if abs(x[1] - newest.present) > apart], apart)
+        apart = max(_ALIKE * max(one.present for one in still), 1.0)
+        self.older[p] = _alike([x for x in still if abs(x.present - newest.present) > apart], apart)
         return extra, later_ms
 
     # Queues ----------------------------------------------------------------------------------
@@ -2533,9 +2564,10 @@ def _moved(
     length: float,
     room: float,
     present: float,
+    wobbled: float,
 ) -> Moved:
     """Move the queue of one older instance over a step."""
-    return settle(level, present, arriving, full, length, room)
+    return settle(level, present, arriving, full, length, room, wobbled)
 
 
 def _wait_longer(busy: Busy, more_ms: float, each: float) -> Busy:
@@ -2546,31 +2578,40 @@ def _wait_longer(busy: Busy, more_ms: float, each: float) -> Busy:
     return busy
 
 
-def _alike(queues: Sequence[tuple[float, float]], apart: float) -> list[tuple[float, float]]:
+def _alike(queues: Sequence[Left], apart: float) -> list[Left]:
     """Take instances whose queues have about the same length as one, so few are followed.
 
     Args:
-        queues: How many instances, and the length of the queue of each.
+        queues: The instances.
         apart: Queues that differ by no more are the same.
     """
-    out: list[tuple[float, float]] = []
+    out: list[Left] = []
     first = 0.0
-    for count, present in sorted(queues, key=lambda x: x[1]):
-        if out and present - first <= apart:
-            others, theirs = out[-1]
-            both = others + count
-            out[-1] = (both, (others * theirs + count * present) / both)
+    for one in sorted(queues, key=attrgetter("present")):
+        if out and one.present - first <= apart:
+            last = out[-1]
+            both = last.instances + one.instances
+            out[-1] = Left(both, *(
+                (last.instances * a + one.instances * b) / both
+                for a, b in ((last.present, one.present), (last.wobble, one.wobble))
+            ))  # fmt: skip
         else:
-            out.append((count, present))
-            first = present
+            out.append(one)
+            first = one.present
     return out
 
 
 def _let_through(
-    inside: Workers, arriving: float, length: float, room: float, present: float
+    inside: Workers, arriving: float, length: float, room: float, present: float, wobbled: float
 ) -> Moved:
     """Move the requests in and before one older instance with limited workers over a step."""
-    return _moved(lambda x: inside.at(x)[0], arriving, inside.full_rate, length, room, present)
+    level = partial(_present, inside)
+    return _moved(level, arriving, inside.full_rate, length, room, present, wobbled)
+
+
+def _present(inside: Workers, use: float) -> float:
+    """Return the requests in and before an instance with limited workers at a use."""
+    return inside.at(use)[0]
 
 
 def _level_at_once(crowd: Workers, spread: float, use: float) -> float:

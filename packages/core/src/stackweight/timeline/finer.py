@@ -17,6 +17,7 @@ from collections.abc import Callable, Collection, Iterator, Sequence
 from itertools import accumulate
 from typing import TYPE_CHECKING, Any, Final
 
+from stackweight.timeline.ahead import Beside
 from stackweight.timeline.profiles import Curve
 
 if TYPE_CHECKING:
@@ -228,11 +229,11 @@ def _busiest(found: Sequence[Stand]) -> Stand:
     return max(reversed(found), key=lambda s: s.starting + s.draining + s.waiting)
 
 
-def _together(
-    found: Sequence[tuple[float, float]], weights: Sequence[float]
-) -> tuple[float, float]:
+def _together(found: Sequence[Beside], weights: Sequence[float]) -> Beside:
     """Join shares of requests and the times these took."""
-    share = math.fsum(w * s for w, (s, _) in zip(weights, found, strict=True))
+    share = math.fsum(w * one.share for w, one in zip(weights, found, strict=True))
     if share <= 0:
-        return 0.0, 0.0
-    return share, math.fsum(w * s * t for w, (s, t) in zip(weights, found, strict=True)) / share
+        return Beside(0.0, 0.0, 0.0, 0.0, 0.0)
+    parts = [w * one.share / share for w, one in zip(weights, found, strict=True)]
+    _, *others = zip(*found, strict=True)
+    return Beside(share, *(math.sumprod(parts, column) for column in others))

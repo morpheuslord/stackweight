@@ -24,7 +24,7 @@ from stackweight.estimate.serving import (
     idle_instances,
     serving_instances,
 )
-from stackweight.timeline.ahead import look_ahead
+from stackweight.timeline.ahead import Beside, look_ahead
 from stackweight.timeline.apart import Part
 from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
 from stackweight.timeline.capacity_provider import ManagedHosts, TaskShare
@@ -161,8 +161,7 @@ class Series:
         units: The same for the throughput of tables, by station.
         machines: The same for the machines under containers, by the address of their group.
         prepared: The same for the environments a function keeps ready, by pool.
-        beside: By action, for each of its parts that shares a CPU: the share of the answered
-            requests that had it, and how long it took them in milliseconds.
+        beside: By action, for each of its parts that shares a CPU: how long it took.
     """
 
     offered: list[list[float]]
@@ -189,7 +188,7 @@ class Series:
     wobble: list[list[float]]
     door_wobble: list[list[float]]
     watched: dict[int, list[Watch]]
-    beside: dict[int, list[list[tuple[float, float]]]]
+    beside: dict[int, list[list[Beside]]]
     split: dict[int, Split] = field(default_factory=dict)
     whole: list[Shown] | None = None
     uneven: dict[int, list[float]] = field(default_factory=dict)

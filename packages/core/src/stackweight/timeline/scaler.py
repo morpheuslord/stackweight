@@ -680,12 +680,17 @@ class Scaler:
         Who joins at that very moment does not count yet, as nobody has seen it.
         """
         joined = [x for x in self._launching if x[0] < now - _SMALL]
-        ready = self.ready + sum(n for _, _, n in joined)
+        # Some serve from the start of the step though they join in the middle of it.
+        early = [x for x in self._cold if x[0] >= now - _SMALL]
+        ready = self.ready + sum(n for _, _, n in joined) - sum(n for _, _, n in early)
         # Before the first instance serves, what waits is counted as if one had it.
         counted = min(self.wanted, 1.0)
         if self.ready > 0:
             counted = self.warm(rule, now) + sum(
                 n for due, begun, n in joined if self._counts_from(rule, due, begun) <= now + _SMALL
+            )
+            counted -= sum(
+                n for due, begun, n in early if self._counts_from(rule, due, begun) <= now + _SMALL
             )
         asked = rule.target is not None and rule.cooldown_out > 0 and not rule.warm_up
         if asked and not rule.looks_again:

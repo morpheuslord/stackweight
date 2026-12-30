@@ -15,7 +15,14 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from stackweight.pricing.money import Amount
-from stackweight.timeline.certainty import busiest, counted_from, limits_of, on_way, unsure_from
+from stackweight.timeline.certainty import (
+    Crowded,
+    busiest,
+    counted_from,
+    limits_of,
+    on_way,
+    unsure_from,
+)
 from stackweight.timeline.distribution import time_quantiles
 from stackweight.timeline.facts import FACTS
 from stackweight.timeline.infra import NODE_POOL
@@ -52,6 +59,8 @@ MOST_POINTS: Final = 288
 _QUIET_LIMIT: Final = 0.05
 """Limits that never use more than this share are left out of the series."""
 _MOST_LIMITS: Final = 200
+_TAIL: Final = 0.05
+"""The share of the requests that take longer than the 95th percentile."""
 _EVEN: Final = 1.05
 """Instances whose shares differ by less are as good as alike."""
 
@@ -549,9 +558,26 @@ def _with_luck(
             continue
         least, most = (time * end(usual, *others) / usual for end in (min, max))
         # What waits by chance and when it is noticed have nothing to do with each other.
-        low[n] = time - math.hypot(time - low[n], time - least)
+        # Both together make it no shorter than one after the other does.
+        both = low[n] * least / time if time > 0 else 0.0
+        low[n] = max(time - math.hypot(time - low[n], time - least), both)
         high[n] = time + math.hypot(high[n] - time, most - time)
     return [max(x, 0.0) for x in low], high
+
+
+def _worked_off(model: LoadModel, series: Series, i: int, count: int) -> list[Crowded | None]:
+    """Return the queue that old instances still work off at each step, when others have joined.
+
+    The group isn't close to full then, but these are.
+    """
+    out: list[Crowded | None] = [None] * count
+    own = {leg.station for leg in model.actions[i].legs if leg.station >= 0}
+    varies = max((model.stations[s].spread for s in own), default=0.0)
+    for leg in series.beside.get(i, ()):
+        for n, one in enumerate(leg):
+            if one.left > 0 and one.older > _TAIL:
+                out[n] = Crowded(1.0, 1.0, wobble=one.wobble, count=one.left, varies=varies)
+    return out
 
 
 def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[float]] | None:
@@ -567,7 +593,8 @@ def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[
         any(use[n] >= start for (use, _), start in zip(busy, starts, strict=True))
         for n in range(len(times))
     ]
-    if not any(unsure):
+    older = _worked_off(model, series, i, len(times))
+    if not any(unsure) and not any(older):
         return None
     # A profile may be busy from its first step to its last, so its quietest step says nothing.
     rest = System(model)
@@ -575,9 +602,10 @@ def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[
     everyone = range(len(model.pools))
     low, high, changed = list(times), list(times), False
     for n, time in enumerate(times):
-        if not unsure[n]:
+        crowded = older[n]
+        if crowded is None and not unsure[n]:
             continue
-        crowded = busiest(
+        crowded = crowded or busiest(
             on_way(
                 model,
                 i,

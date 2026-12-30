@@ -20,7 +20,7 @@ from stackweight.timeline.queueing import (
     settle,
     wait_scv,
 )
-from stackweight.timeline.system import _alike
+from stackweight.timeline.system import Left, _alike
 from stackweight.timeline.uneven import finished, phases
 
 
@@ -274,12 +274,13 @@ def test_a_queue_that_shrinks_is_as_uncertain_as_it_was() -> None:
 
 def test_queues_of_about_the_same_length_are_followed_as_one() -> None:
     """A group that adds an instance every few seconds would otherwise have hundreds."""
-    each = [(1.0, 100.0 + n) for n in range(400)]
+    each = [Left(1.0, 100.0 + n, 0.1) for n in range(400)]
     found = _alike(each, 25.0)
     assert len(found) == 16
-    assert sum(count for count, _ in found) == 400
-    waiting = sum(count * present for count, present in found)
-    assert waiting == pytest.approx(sum(count * present for count, present in each))
+    assert sum(one.instances for one in found) == 400
+    waiting = sum(one.instances * one.present for one in found)
+    assert waiting == pytest.approx(sum(one.present for one in each))
+    assert all(one.wobble == pytest.approx(0.1) for one in found)
 
 
 def test_many_places_with_long_waits_still_have_rates() -> None:

@@ -28,7 +28,7 @@ from stackweight.timeline.model import ActionModel, Leg, Station
 from stackweight.timeline.sharing import Shared, delay_variance
 from stackweight.timeline.sliced import Pauses
 
-__all__ = ["Busy", "Conditions", "distribution", "leg_moments", "leg_time", "moments"]
+__all__ = ["Busy", "Conditions", "at_each", "distribution", "leg_moments", "leg_time", "moments"]
 
 
 @dataclass(slots=True)
@@ -97,7 +97,7 @@ class Conditions:
     views: Mapping[int, Sequence[tuple[float, Conditions]]] = field(default_factory=dict)
 
 
-def _at_each(leg: Leg, at: Conditions) -> list[tuple[float, Conditions]]:
+def at_each(leg: Leg, at: Conditions) -> list[tuple[float, Conditions]]:
     """Return what a leg meets at each kind of the instances it goes to."""
     out = []
     for share, busy in at.busy[leg.station].apart:
@@ -114,7 +114,7 @@ def leg_time(
     """Return a leg's average, its variance and its distribution, when a request takes it."""
     if leg.awaits < 0 <= leg.station and at.busy[leg.station].apart:
         whole = OneOf(
-            tuple((n, leg_time(leg, stations, action, one)[2]) for n, one in _at_each(leg, at))
+            tuple((n, leg_time(leg, stations, action, one)[2]) for n, one in at_each(leg, at))
         )
         return *leg_moments(leg, stations, action, at), whole
     if (reply := at.replies.get(leg.awaits)) is not None:
@@ -168,7 +168,7 @@ def leg_moments(
     A simulation asks for them for every leg at every step.
     """
     if leg.awaits < 0 <= leg.station and at.busy[leg.station].apart:
-        each = [(n, *leg_moments(leg, stations, action, one)) for n, one in _at_each(leg, at)]
+        each = [(n, *leg_moments(leg, stations, action, one)) for n, one in at_each(leg, at)]
         return _either(each)
     if (reply := at.replies.get(leg.awaits)) is not None:
         waited = max(leg.base_ms + leg.visits * (reply.mean - reply.rest), 0.0)

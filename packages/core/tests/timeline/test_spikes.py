@@ -7,6 +7,7 @@ looks at its metrics. The referee plays each spike with many such moments, reque
 
 from __future__ import annotations
 
+import random
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import lru_cache, partial
@@ -27,6 +28,7 @@ from support.shape_simulator import Counted, World
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.result import Timeline, series_of
 from stackweight.timeline.rules import hpa_defaults
+from stackweight.timeline.scaling import Scaling, Step
 from stackweight.timeline.simulate import Luck, Run, simulate
 from stackweight.timeline.tracker import Standing, Tracker
 
@@ -96,6 +98,37 @@ def test_a_control_loop_notices_a_rise_after_the_same_time_whenever_it_comes(ris
     pytest.fail("it never asks for more")
 
 
+@pytest.mark.parametrize("before", [25.0, 40.0])
+@pytest.mark.parametrize("rises", [600.0, 615.0, 630.0, 645.0])
+def test_an_alarm_goes_off_after_the_same_time_whenever_the_load_comes(
+    before: float, rises: float
+) -> None:
+    """The first minute whose average is over 60% has enough of the higher load in it.
+
+    With 40% before and all of the CPU after, that is a third of a minute. A minute that has less of
+    it when it ends says nothing, and the next one ends a minute later.
+    """
+    rule = Scaling(name="alarm", min=2, max=9, steps=(Step(60, add=1),), points_out=2, delay=120)
+    tracker, now = Tracker(rule, phase=0.5), 0.0
+    dice = random.Random(5)
+    real = []
+    for _ in range(4000):
+        ends = 60 * dice.random()  # this long after the rise the first minute ends
+        while before + (100 - before) * min(ends / 60, 1.0) <= 60:
+            ends += 60
+        real.append(ends + 60 + 120)
+    while now < 1200:
+        now += 15.0
+        tracker.take(now, 15.0, before if now <= rises else 100.0, 0.0, 2)
+        while tracker.due <= now:
+            due = tracker.due
+            tracker.read(Standing(counted=2, ready=2, wanted=2))
+            if tracker.over == 2:
+                assert due - rises == pytest.approx(fmean(real), abs=2)
+                return
+    pytest.fail("it never goes off")
+
+
 @pytest.mark.parametrize("times", [5.0, 7.0])
 def test_new_instances_come_when_they_do_on_average(times: float) -> None:
     real = fmean(played(times, seed)[2] for seed in range(RUNS))
@@ -127,6 +160,19 @@ def test_new_instances_leave_the_queue_where_it_is(order: str) -> None:
     old = 2 / series.ready[0][n]
     assert old <= 0.5
     assert series.p95[0][n] > 0.9 * series.mean[0][n] / old
+
+
+def test_a_queue_that_is_worked_off_has_a_range() -> None:
+    """The group has room again when others join, but the old instances are still full."""
+    run, timeline = said(6.0, "shared")
+    action, part = timeline.actions[0], run.series.beside[0][0]
+    here = [n for n, one in enumerate(part) if one.left > 0 and one.older > 0.1]
+    assert here
+    assert action.p95_low_ms is not None
+    assert action.p95_high_ms is not None
+    for n in here:
+        assert action.p95_low_ms[n] < 0.9 * action.p95_ms[n]
+        assert action.p95_high_ms[n] > 1.1 * action.p95_ms[n]
 
 
 def test_the_percentiles_after_a_spike_are_those_of_a_run() -> None:
