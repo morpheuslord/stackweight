@@ -88,6 +88,10 @@ more often, the longer it is and the more there are. So most requests are not he
 and a few stand still for many periods; the percentiles come from the three together. Work that runs
 through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
+A crowd that an overload has left is another matter. The threads in the container share the CPU time, so work that
+needs three times as much of it is there three times as long beside the same others. Only a program that does one
+thing at a time lets everybody wait the same.
+
 A balancer that goes round or looks for the fewest requests saves containers more than it saves
 ordinary servers. A container with CPU time left is ahead of a CPU as slow as the limit, by all the
 CPU time of a period when it begins and by none at its end. Only a longer line stands still, and of
@@ -298,7 +302,9 @@ should fall between them. Six things make a measurement differ from the figure:
   more, with readings that come as early as one of ten times and as late as one of ten. An alarm reads its
   metric once a period, which makes 0.4 periods before or after the middle. A control loop as the
   HorizontalPodAutoscaler looks by a clock of its own at what another one has read, which makes 0.55. The ends
-  hold the shorter and the longer queue, also after the new instances are there.
+  hold the shorter and the longer queue, also after the new instances are there. In a spike fewer than eight of
+  ten measurements fall between them, above all once the new instances serve: the
+  [benchmarks](../benchmarks/index.md#answers-during-a-sudden-spike) have the figures.
 
 The time spent queueing is taken to vary like a gamma time with these together, so a range of few
 requests is not even: most measurements are shorter than the figure, a few much longer. The 95th

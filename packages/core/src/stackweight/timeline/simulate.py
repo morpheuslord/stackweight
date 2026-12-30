@@ -1249,8 +1249,19 @@ class _Simulation:
             mean, variance = outcome.mean[i], outcome.variance[i]
             if not action.external or i in self.system.shed or variance <= 0:
                 continue
+            if mean + 8 * math.sqrt(variance) >= limit and any(self.system.behind):
+                # The queue at old instances gets shorter while somebody waits there, so nearly
+                # nobody outlasts it who would with a queue that stays. Its average alone counts.
+                at = self._all_alike(self.system.met)
+                mean, variance, *_ = moments(self.system.seen[i], i, self.model.stations, at)
             if mean + 8 * math.sqrt(variance) >= limit:
                 outcome.kept[i] *= gamma_share(mean, variance, limit)
+
+    def _all_alike(self, at: Conditions) -> Conditions:
+        """Return the conditions with the average queue at old and new instances."""
+        busy = [replace(one, apart=()) if one.apart else one for one in at.busy]
+        views = {p: found for p, found in at.views.items() if self.system.parts[p]}
+        return replace(at, busy=busy, views=views)
 
     # Recording ---------------------------------------------------------------------------------
 

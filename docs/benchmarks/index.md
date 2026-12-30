@@ -378,6 +378,41 @@ The last three shapes were added after the first comparison.
 Two plays of a jump differ a lot too. Measured on 100 systems of each kind, for nine in ten: 60% for pods, and 135% for
 an emptied cache.
 
+### Answers during a sudden spike
+
+On 30 December 60 random groups got a load that jumps to between 2 and 6 times the usual within two minutes and stays there: 27
+groups of pods, 18 of EC2, 7 of ECS, 6 of Azure and 2 of Google Cloud, with rules of their own. Each was played 20 times, every
+time with other moments at which the platform looks at its metrics. None of them had been used for the work. Before is commit
+`6da728c1`, now is the change that this page came with, and the simulator is the same in both columns.
+
+A play is cut into half minutes, and those in which Stackweight says the same are taken together, up to ten minutes. Counted are
+the moments with a queue, in the plays or in what Stackweight says. The queue is there in 52 of the 60 groups.
+
+| 95th percentile while there is a queue | Before | Now |
+| --- | ---: | ---: |
+| Plays inside the range, on average | 32% | 55% |
+| Moments with at least half of the plays inside | 160 of 480 | 260 of 460 |
+| Moments with at least eight of ten inside, which is the aim | 114 of 480 | 165 of 460 |
+| The figure itself is within 15% of the middle play | 148 of 480 | 189 of 460 |
+| Off by, half of the moments | 29% | 20% |
+| Half minutes up to 90% load that are within 15% | 4,190 of 4,310 | 4,229 of 4,310 |
+
+The same by the part of the spike, half minute by half minute:
+
+| Plays inside the range | Before | Now |
+| --- | ---: | ---: |
+| While the load waits for new instances | 62% | 75% |
+| In the minutes in which the first ones join | 17% | 66% |
+| After that, while more are added or the queue is worked off | 27% | 49% |
+
+What still misses, the largest first:
+
+- **After the first new instances.** The model and the plays add the next ones at other moments, and soon their queues differ.
+- **The first minute of a steep rise with room for thousands of waiting requests.** A long request that comes then shares the CPU with all
+  who come later, so it takes longer than the queue it finds. In the worst group Stackweight says a thirtieth of it at first.
+- **Groups that had grown by chance before the spike** in some plays and not in others. Then there are two kinds of plays, and the range
+  holds one of them. In 7 groups the model stays under 85% load, so there is no range at all.
+
 ### Six matrices of named combinations
 
 The matrices make sure that nothing is forgotten: every kind of load at every level, every shape of system, every
@@ -613,6 +648,8 @@ Load and scaling:
 - **Containers with a CPU limit**: in 16 of 58 cases under steady load the response times were off, mostly too long, the
   95th percentile by up to 87%. With only 2 to 5 requests at once, three were said to break 11 to 32% sooner than they do.
 - **Response times on Kubernetes while the load jumps**, as measured above.
+- **Response times in a spike once the first new instances serve**: about half of the plays are inside the range. [The
+  figures](#answers-during-a-sudden-spike).
 - **Clients that stay with their instance**, when there are only a few of them: which instance gets most is luck.
 - **What you don't describe isn't there**: locks, garbage collection, slow neighbours.
 
