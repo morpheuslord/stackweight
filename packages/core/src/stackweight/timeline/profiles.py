@@ -94,6 +94,11 @@ class Curve:
         values = [v / total for v in self.values]
         return replace(self, values=values, inside=inside, absolute=False)
 
+    def until(self, second: float) -> Curve:
+        """Return its steps that begin before a second."""
+        count = max(math.ceil(second / self.step_s), 1)
+        return replace(self, values=self.values[:count], inside=self.inside[:count])
+
     def halved(self) -> Curve:
         """Return the curve with two steps, of an even number, in one."""
         first, second = self.values[::2], self.values[1::2]
