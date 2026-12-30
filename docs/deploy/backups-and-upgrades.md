@@ -140,12 +140,15 @@ No new setting is needed. The compose file has a new optional container, [the cl
 only with the profile `security-scan`. Put the new file in place, with your own edits, if you want to use it.
 
 The newest scan of each open branch and the live one are computed again in the background, and the history of the project
-says so on the scan. Two things can change:
+says so on the scan. Three things can change:
 
 - **What it costs**, where a usage figure was missing. 1.0.2 left such a charge out; 1.1.0
   [works the figure out](../getting-started/estimate.md#figures-nobody-gave), and the total says how much of it that is. With a
   load definition or your own figures the cost mostly stays the same. New prices come with the next price pull.
 - **How many users it holds**, which can go up, because work that is always there and idle functions are counted as they are.
+- **A project that was counted twice.** When a zip was uploaded and the same code was then sent from a terminal, 1.0.2 took
+  them for two deployments and added both up. The upgrade leaves the project as it is. Run `stackweight push` once with
+  the new command in that repository: one deployment stays, and the total goes down by what the second copy added.
 
 ### From PostgreSQL 16 to 19
 

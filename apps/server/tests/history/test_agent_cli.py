@@ -508,6 +508,52 @@ async def test_the_same_code_uploaded_first(world: World) -> None:
     assert Decimal(scans[0]["total_usd"]) == Decimal("7.3") * 2 + Decimal("14.6")
 
 
+async def test_code_that_was_counted_twice(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """1.0.2 made an upload and a clone of the same code two deployments. A push makes it one."""
+    ana, ben = world.machine("ana"), world.machine("repo", await _personal(world))
+    parts = "".join(code(server(name)) for name in ("api", "worker", "feed"))
+    ana.write("shop-main/main.tf", parts)
+    await world.do(ana.run, "push", "-m", "As it was uploaded")
+    (ben.folder / ".stackweight/project").unlink()
+    ben.write("main.tf", parts)
+    slug = world.repo.project.slug
+    with monkeypatch.context() as before:
+        before.setattr("stackweight.repo.reading._found_here", lambda *_: {})
+        await world.do(ben.run_in, "clone", slug, "--server", world.url, "--allow-http")
+        await world.do(ben.run, "push", "-m", "Twice")
+    scans = await world.repo.get("scans")
+    assert [d["name"] for d in scans[0]["deployments"]] == ["base", "shop"]
+    assert Decimal(scans[0]["total_usd"]) == Decimal("7.3") * 6
+    ben.write("main.tf", parts.replace("t3.micro", "t3.small", 1))
+    pushed = await world.do(ben.run, "push", "-m", "Once")
+    assert "Sent as #3 on main." in pushed.output
+    scans = await world.repo.get("scans")
+    assert [d["name"] for d in scans[0]["deployments"]] == ["shop"]
+    assert Decimal(scans[0]["total_usd"]) == Decimal("7.3") * 2 + Decimal("14.6")
+
+
+async def test_two_environments_of_the_same_code(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each is in a folder of its own, with sizes of its own. A push from one keeps the other."""
+    ana, ben = world.machine("ana"), world.machine("repo", await _personal(world))
+    names = ("api", "worker", "feed")
+    ana.write("live/main.tf", "".join(code(server(name)) for name in names))
+    await world.do(ana.run, "push", "-m", "Live")
+    (ben.folder / ".stackweight/project").unlink()
+    ben.write("main.tf", "".join(code(server(name, "t3.small")) for name in names))
+    slug = world.repo.project.slug
+    with monkeypatch.context() as before:
+        before.setattr("stackweight.repo.reading._found_here", lambda *_: {})
+        await world.do(ben.run_in, "clone", slug, "--server", world.url, "--allow-http")
+        await world.do(ben.run, "push", "-m", "And a test one")
+    ben.write("more.tf", code(server("mail", "t3.small")))
+    await world.do(ben.run, "push", "-m", "One more")
+    scans = await world.repo.get("scans")
+    assert scans[0]["number"] == 3
+    assert [d["name"] for d in scans[0]["deployments"]] == ["base", "shop"]
+
+
 async def test_when_the_server_is_away(world: World) -> None:
     ana = world.machine("ana")
     ana.write("infra/main.tf", code(server()))

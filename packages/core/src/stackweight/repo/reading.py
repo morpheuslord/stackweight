@@ -27,6 +27,7 @@ from stackweight.history.system import (
     arrange,
     deployment_stack,
     joined_stack,
+    unprefixed,
 )
 from stackweight.ingest.inventory import StackInventory, detect_stack
 from stackweight.kubernetes.choice import ClusterChoice
@@ -55,6 +56,8 @@ _ALIKE: Final = 0.5
 """Share of resource types two deployments have in common when one replaced the other."""
 _SAME: Final = 0.6
 """Share of resources two deployments have in common when they are one, in two folders."""
+_COPY: Final = 0.8
+"""Share of resources with the same settings when one deployment is a second copy of another."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,6 +255,44 @@ def _own(stack: ParsedStack, name: str) -> set[str]:
     }
 
 
+def _settings(stack: ParsedStack, name: str) -> dict[str, tuple[str, object]]:
+    """Return what one deployment sets on each resource, under the address in its own code."""
+    alone = unprefixed(
+        deployment_stack(stack, name), next(d for d in stack.deployments if d.name == name)
+    )
+    return {
+        local_address(r.address): (r.type, {k: v.value for k, v in r.attributes.items()})
+        for r in alone.resources
+        if r.mode == "managed"
+    }
+
+
+def _copies(stack: ParsedStack, one: str, other: str) -> bool:
+    """Whether most resources of two deployments are the same, down to their settings."""
+    a, b = _settings(stack, one), _settings(stack, other)
+    same = sum(b.get(address) == settings for address, settings in a.items())
+    return bool(a) and same / len(a.keys() | b.keys()) >= _COPY
+
+
+def _counted_twice(stack: ParsedStack, before: ParsedStack, elsewhere: Sequence[str]) -> list[str]:
+    """Return the deployments kept elsewhere that one in this folder was a second copy of.
+
+    Before 1.1.0 an archive and a clone of the same code became two deployments. The one in this
+    folder stays. Two environments made from the same code have settings of their own, so both
+    stay.
+    """
+    now = {(d.name, d.framework) for d in stack.deployments}
+    here = [
+        d for d in before.deployments if (d.name, d.framework) in now and d.name not in elsewhere
+    ]
+    return [
+        old.name
+        for old in before.deployments
+        if old.name in elsewhere
+        and any(d.framework == old.framework and _copies(before, old.name, d.name) for d in here)
+    ]
+
+
 def _found_here(
     stack: ParsedStack, before: ParsedStack, elsewhere: Sequence[str]
 ) -> dict[str, str]:
@@ -259,15 +300,17 @@ def _found_here(
 
     An archive that was uploaded has its code in a folder of its own, and so has a clone that
     somebody started the project from. Most resources are the same then. Counting it as one more
-    deployment would add everything up twice.
+    deployment would add everything up twice. One that was recorded under a name of its own is a
+    deployment of its own.
     """
+    known = {d.name for d in before.deployments}
     scored: list[tuple[float, str, str]] = []
     for old in before.deployments:
         if old.name not in elsewhere:
             continue
         had = _own(before, old.name)
         for new in stack.deployments:
-            if new.framework != old.framework:
+            if new.framework != old.framework or new.name in known:
                 continue
             has = _own(stack, new.name)
             alike = len(had & has) / len(had | has) if had | has else 0.0
@@ -553,7 +596,10 @@ def read_system(
     here: dict[str, str] = {}
     if stack is not None and project.elsewhere:
         stack = _own_names(repo, stack, project.elsewhere)
-        here = _found_here(stack, before, project.elsewhere) if before is not None else {}
+        if before is not None:
+            twice = _counted_twice(stack, before, project.elsewhere)
+            project.elsewhere = [n for n in project.elsewhere if n not in twice]
+            here = _found_here(stack, before, project.elsewhere)
         if here:
             stack = renamed(stack, here)
             project.elsewhere = [n for n in project.elsewhere if n not in here.values()]
