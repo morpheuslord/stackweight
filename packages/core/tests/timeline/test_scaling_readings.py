@@ -207,6 +207,25 @@ def test_a_limit_is_passed_at_any_moment_of_a_period() -> None:
         assert tracker.value == pytest.approx(100)
 
 
+def test_the_length_of_a_queue_is_read_and_not_averaged() -> None:
+    """It is over its limit from the moment it passes it, half a minute before the next reading."""
+    rule = Scaling(name="workers", min=2, max=9, metric="queue", target=20.0, period=60)
+    for quiet in (300, 320, 340, 355):
+        tracker, now = Tracker(rule, phase=0.5), 0.0
+        while now < quiet + 60:
+            now += 5.0
+            tracker.take(now, 5.0, 0.0 if now <= quiet else 2.0 * (now - quiet), 0.0, 2)
+            while tracker.due <= now:
+                due = tracker.due
+                tracker.read(Standing(counted=2, ready=2, wanted=2))
+                if tracker.over:
+                    assert due - quiet == pytest.approx(10 + 30, abs=5)
+                    break
+            if tracker.over:
+                break
+        assert tracker.over, "it reads the queue within a minute"
+
+
 def test_an_alarm_that_stays_on_acts_each_minute_after_its_cooldown() -> None:
     """Three high minutes are needed once, not again for every step (an ECS service)."""
     rule = Scaling(

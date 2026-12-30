@@ -29,6 +29,8 @@ came before it are summed up in its entry.
 - At a CPU that requests share, a slow request also meets those that come after it. It was given the time of the crowd that an average
   request meets, so the slowest answers in the first minutes of a steep spike were too fast. It also stays at its instance: a crowd there gets
   no smaller when others join.
+- Workers that follow the length of a queue were added up to half a minute too late in 1.1.0.dev1, so the longest wait came out
+  too long, by 40% in one system. The length is read at one moment, and not averaged over a minute like the use of a CPU.
 - An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next
   instances by minutes.
 
