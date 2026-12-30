@@ -159,7 +159,7 @@ const shots: { name: string; path: string; ready: (page: Page) => Promise<void> 
     path: WORKSPACE,
     ready: async (p) => {
       await workspaceReady(p);
-      await p.getByRole("button", { name: /items to review/ }).click();
+      await p.getByRole("button", { name: /items? to review|nothing to review/ }).click();
       await expect(p.getByRole("heading", { name: "Coverage and unknowns" })).toBeVisible();
       await p.waitForTimeout(400);
     },

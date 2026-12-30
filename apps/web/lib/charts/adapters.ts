@@ -58,8 +58,10 @@ export const NO_LOAD =
 
 type Labels = Pick<GraphView, "resources">;
 
+/** A resource's name on a chart; a copy that comes with it reads "primary standby". */
 export function labelOf(view: Labels, address: string): string {
-  return view.resources.find((r) => r.address === address)?.label ?? address;
+  const label = view.resources.find((r) => r.address === address)?.label ?? address;
+  return label.replace("#", " ");
 }
 
 const color = (p: ChartPalette, i: number): string => p.series[i % p.series.length] ?? p.ink;
