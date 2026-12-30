@@ -380,38 +380,49 @@ an emptied cache.
 
 ### Answers during a sudden spike
 
-On 30 December 60 random groups got a load that jumps to between 2 and 6 times the usual within two minutes and stays there: 27
-groups of pods, 18 of EC2, 7 of ECS, 6 of Azure and 2 of Google Cloud, with rules of their own. Each was played 20 times, every
-time with other moments at which the platform looks at its metrics. None of them had been used for the work. Before is commit
-`6da728c1`, now is the change that this page came with, and the simulator is the same in both columns.
+On 30 December 60 random groups got a load that jumps to between 2 and 6 times the usual within two minutes and stays there: 30
+groups of pods, 9 of EC2, 6 of ECS, 9 of Azure and 6 of Google Cloud, with rules of their own. Each was played 20 times, every
+time with other moments at which the platform looks at its metrics. None of them had been used for the work. The first column is
+commit `6da728c1`, the second `c98247b3`, which holds a first round of this work, and the third the change that this page came with. The
+simulator is the same in all of them.
 
 A play is cut into half minutes, and those in which Stackweight says the same are taken together, up to ten minutes. Counted are
-the moments with a queue, in the plays or in what Stackweight says. The queue is there in 52 of the 60 groups.
+the moments with a queue, in the plays or in what Stackweight says. The queue is there in 44 of the 60 groups.
 
-| 95th percentile while there is a queue | Before | Now |
-| --- | ---: | ---: |
-| Plays inside the range, on average | 32% | 55% |
-| Moments with at least half of the plays inside | 160 of 480 | 263 of 460 |
-| Moments with at least eight of ten inside, which is the aim | 114 of 480 | 173 of 460 |
-| The figure itself is within 15% of the middle play | 148 of 480 | 189 of 460 |
-| Off by, half of the moments | 29% | 20% |
-| Half minutes up to 90% load that are within 15% | 4,190 of 4,310 | 4,229 of 4,310 |
+| 95th percentile while there is a queue | `6da728c1` | `c98247b3` | Now |
+| --- | ---: | ---: | ---: |
+| Plays inside the range, on average | 28% | 62% | 77% |
+| Moments with at least half of the plays inside | 109 of 383 | 254 of 375 | 311 of 361 |
+| Moments with at least eight of ten inside, which is the aim | 73 of 383 | 153 of 375 | 220 of 361 |
+| High end of the range over its low end, median | 1.7 | 1.9 | 2.1 |
+| The same for eight of ten plays | 1.7 | 1.8 | 1.8 |
+| The figure itself is within 15% of the middle play | 105 of 383 | 162 of 375 | 214 of 361 |
+| Off by, half of the moments | 34% | 19% | 11% |
+| Half minutes up to 90% load that are within 15% | 4,222 of 4,473 | 4,298 of 4,473 | 4,330 of 4,473 |
 
-The same by the part of the spike, half minute by half minute:
+The same by the part of the spike:
 
-| Plays inside the range | Before | Now |
-| --- | ---: | ---: |
-| While the load waits for new instances | 62% | 75% |
-| In the minutes in which the first ones join | 17% | 66% |
-| After that, while more are added or the queue is worked off | 27% | 49% |
+| Plays inside the range | `6da728c1` | `c98247b3` | Now | Width now | Width of the plays |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In the first minute | 50% | 65% | 78% | 1.9 | 1.5 |
+| While the load waits for new instances | 45% | 51% | 82% | 1.8 | 1.6 |
+| In the minutes in which the first ones join | 15% | 65% | 74% | 2.5 | 2.2 |
+| After that, while more are added or the queue is worked off | 21% | 64% | 76% | 2.5 | 2.0 |
+
+In 37 moments the high end is more than ten times the low end. A queue comes to its end then, and whether that is half a minute
+earlier or later is the difference between a second and a minute. Without these moments 77% of the plays are inside as well.
+
+An earlier version of this page had a lower figure for the time after the first new instances. Its plays ended with the load, and requests
+that were still running then were left out, which are the slowest ones. The load goes on for 5 to 30 minutes now after the last moment that
+counts.
 
 What still misses, the largest first:
 
-- **After the first new instances.** The model and the plays add the next ones at other moments, and soon their queues differ.
-- **The first minute of a steep rise with room for thousands of waiting requests.** A long request that comes then shares the CPU with all
-  who come later, so it takes longer than the queue it finds. In the worst group Stackweight says a thirtieth of it at first.
 - **Groups that had grown by chance before the spike** in some plays and not in others. Then there are two kinds of plays, and the range
-  holds one of them. In 7 groups the model stays under 85% load, so there is no range at all.
+  holds one of them. In the worst group Stackweight says a hundredth of the middle play in the first minute.
+- **The end of a queue.** The fullest of the old instances is done last, and the model follows an average one, so its queue ends up to half
+  a minute early.
+- **Pods in the minute in which the first new ones join.** Which of them are ready, and in which order, differs from play to play.
 
 ### Six matrices of named combinations
 

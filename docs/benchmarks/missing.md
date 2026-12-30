@@ -536,7 +536,7 @@ figures. On 29 December the 22 were played again: all are still off, by the same
 | What is wrong | What you see | What you can do |
 | --- | --- | --- |
 | Two services in a row that each limit their requests, before a full database | Too few failed requests: 7% where a simulator had 28% | In an overload, trust what breaks first and not the share that fails |
-| Response times in a sudden spike, above all after the first new instances serve | A range that holds about half of a simulator's plays, where eight of ten are the aim. [Figures](index.md#answers-during-a-sudden-spike) | Take the range as the least that it can vary |
+| Response times in a sudden spike, above all in groups that had grown by chance before it | A range that holds 77% of a simulator's plays on average, where eight of ten are the aim for each moment. [Figures](index.md#answers-during-a-sudden-spike) | Take the range as the least that it can vary |
 | Queue workers that grow in one jump after a spike | Too many workers, and a queue that looks too long | Take it as a warning that the queue builds up, not as its length |
 | Database replicas that follow a target | 11 of 38 random RDS clusters were off, with a cost up to 37% too low | Look at the cost at your highest number of replicas too |
 | Pods whose CPU stays just under the target of their autoscaler | They are added late or not at all | Lower the target a little in a scenario and see when they come |

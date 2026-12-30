@@ -13,7 +13,7 @@ came before it are summed up in its entry.
 
 - The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
   holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
-  had not been used before, 55% of a simulator's figures fall into the range, up from 32%.
+  had not been used before, 77% of a simulator's figures fall into the range, up from 28%.
 - An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
   takes the average time now, whatever the second.
 
@@ -24,6 +24,13 @@ came before it are summed up in its entry.
   it is 113 now.
 - When instances join while others have a long queue, a request that comes to an old one waits for all of it and the others don't
   wait. The average was right, but the 95th percentile showed about the average.
+- An alarm of an EC2 group or an ECS service went off up to 40 seconds too early in a spike. The first minute over its
+  limit needs enough of the higher load in it, and one that has too little is followed by another.
+- At a CPU that requests share, a slow request also meets those that come after it. It was given the time of the crowd that an average
+  request meets, so the slowest answers in the first minutes of a steep spike were too fast. It also stays at its instance: a crowd there gets
+  no smaller when others join.
+- An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next
+  instances by minutes.
 
 ## [1.1.0.dev1] - 2026-12-30
 

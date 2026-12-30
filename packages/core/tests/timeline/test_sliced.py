@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import math
 import statistics
 from functools import cache
 
 import pytest
 from support.shape_simulator import Cpu, Program, World
 
-from stackweight.timeline.ahead import _in_turn, _sharing
+from stackweight.timeline.ahead import Beside, _in_turn, _on_shared, _sharing
 from stackweight.timeline.distribution import percentiles
 from stackweight.timeline.sliced import Pauses, standstill
 
@@ -102,7 +103,31 @@ def test_a_crowd_that_thins_out_lets_a_shared_request_go_earlier() -> None:
     steady = _sharing([60_000.0] * 20, 10.0)
     assert steady[0] == pytest.approx(1.0)
     thinning = _sharing([60_000.0] * 2 + [5000.0] * 18, 10.0)
-    assert thinning[0] < 0.4
+    # A quarter of it is done until 0:20, and 10 * ln(12) / 55 while the crowd falls from 60 to 5.
+    rest = 1 - 15 / 60 - 10 * math.log(12) / 55
+    assert thinning[0] == pytest.approx((5 + 10 + 10 + 5 * rest) / 60)
+
+
+def test_longer_work_meets_more_of_those_that_come_later() -> None:
+    growing = [1000.0 * n for n in range(1, 41)]  # by a tenth of a second each second
+    for size in (1.0, 3.0):
+        found = _sharing(growing, 10.0, [size] * 40)[10]
+        # It comes when the crowd takes 10.5 s a request, which grows as fast as what is left.
+        assert found == pytest.approx(10.5 * math.expm1(size / 10) * 10 / (11 * size))
+    assert _sharing(growing[::-1], 10.0, [3.0] * 40)[10] < 1
+
+
+def test_a_request_stays_in_the_queue_of_its_instance_when_others_join() -> None:
+    """Two instances take a minute a request; two more join them, where one takes a second."""
+    alone = Beside(1.0, 60_000.0, 1.0, 60_000.0, 60_000.0)
+    joined = Beside(1.0, 30_500.0, 0.5, 1000.0, 60_000.0, left=2.0)
+    leg = [alone] * 3 + [joined] * 37
+    usual = [one.mean for one in leg]
+    slow = _on_shared(leg, usual, [3 * m for m in usual], 0.05, 10.0)
+    assert slow[0] == pytest.approx(180_000), "it came before they did"
+    assert slow[20] == pytest.approx(3 * 30_500), "the slowest are still those at the old ones"
+    new = [one._replace(older=0.0, mean=1000.0) for one in leg[3:]]
+    assert _on_shared(new, [1000.0] * 37, [3000.0] * 37, 0.05, 10.0)[20] == pytest.approx(3000)
 
 
 @pytest.mark.parametrize("work", [0.005, 0.03, 0.2])

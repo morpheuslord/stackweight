@@ -289,7 +289,8 @@ should fall between them. Six things make a measurement differ from the figure:
   requests, they all meet about the same queue, and the measurement varies as much as
   [the part of the queue that is chance](#a-queue-that-is-nearly-full). In between, the variation
   falls as the queue is replaced by others. Several instances with a queue each even it out;
-- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows;
+- the model's own error against simulated systems this busy: 8%, or 20% while a backlog grows or old instances work
+  one off;
 - counting: the 95th percentile of `n` requests has a relative standard deviation of `sqrt(19 / n) / 3`
   and their average one of `1 / sqrt(n)`;
 - the draw of the clients: where `clients` is known and they are given to an instance by a key, or keep
@@ -486,9 +487,10 @@ launch and are paid for from the launch. For target tracking the wanted count is
 cooldown or the warm-up says whether that adds anything. While the cooldown of Application Auto Scaling
 lasts, what was added counts as part of what is asked for next, so only a larger change goes through. A
 SageMaker endpoint and an ElastiCache cluster take the next change when the last one is done. Nobody lines up the periods of a metric with the
-load, so a limit that is passed is taken to be passed in the middle of one. A control loop looks at the
-average of the last period again and again, so there it is that average that passes the limit half a period
-before the next look. A CPU cannot be more than 100% busy, so with a target of 50% one
+load, so a limit that is passed is taken to be passed in the middle of one. The first period whose average is over
+the limit also needs enough of the higher load in it: with 45% before, 100% after and a limit of 60% that is 27% of a minute,
+so its reading comes half a minute and 27% of a minute after the load. An alarm over several periods has its limit passed in the
+middle of one of them. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 
 A group may have several rules, each with its own metric, period and delay. It grows to the largest count that
@@ -631,7 +633,13 @@ When instances join a group that has a backlog, every one gets as many of the ne
 requests that already wait stay where they are, as behind a load balancer. So the first ones stay
 full and may go on refusing while the new ones have room: their queues are followed apart until both
 are as long. Some answers then take as long as the queue at an old instance and the others no time, and the
-percentiles are those of this mix. Work from a queue is taken by whoever is free.
+percentiles are those of this mix. Old instances that still work a backlog off are full though the group is not, so there
+is a [range](#a-range-near-the-limit) until they are done.
+
+On a CPU that requests share, a crowd that would make a usual request take `m` seconds does `1 / m` of it each second. A
+request is followed until these parts add up to its own work, along the crowd of the instance it came to: it meets those
+that come later too, and one with three times the work meets more of them. When the crowd changes within a step, the slow
+answers are those of the requests that come close to its longest, so a 95th percentile is followed from 78% of the way there. Work from a queue is taken by whoever is free.
 
 **Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
 hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on

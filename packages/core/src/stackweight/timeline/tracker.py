@@ -173,9 +173,9 @@ class Tracker:
             # period is over then, wherever the last one began.
             until = self._sum / self._seconds if self._seconds > 0 else before
             self._seconds = rule.period / 2
-            if rule.looks_again:
-                # A control loop asks again and again, and the first average that is over the limit
-                # is one that has enough of the higher load in it.
+            if rule.looks_again or rule.average_out <= rule.period:
+                # The first average that is over the limit is one that has enough of the higher load
+                # in it.
                 self._seconds *= 1 - min(2 * (self._limit - until) / (metric - until), 1.0)
             self._sum = until * self._seconds
             self._moved = True  # only once, or a metric around its limit would never be read
@@ -191,9 +191,12 @@ class Tracker:
             late = not self.practised and each
             holds = rule.scale_in_ratio < 1 and each
             fewer = self._counted > count > 0 and (not self.whole or holds)
-            if (late and count > self._counted > 0) or fewer:
-                self._sum *= self._counted / count
-            self._counted = count
+            joined = count > self._counted > 0
+            # Who joins does so in the middle of a step on average, when this period may be over.
+            if not joined or part > step / 2 or part == left:
+                if (late and joined) or fewer:
+                    self._sum *= self._counted / count
+                self._counted = count
             self._sum += metric * part
             self._seconds += part
             if self._seconds + _SMALL < rule.period:

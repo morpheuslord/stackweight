@@ -68,7 +68,9 @@ def test_an_instance_that_leaves_is_seen_draining() -> None:
 
 def test_the_most_instances_are_told_at_the_event_that_reaches_them() -> None:
     api = track(shop().timeline, "aws_autoscaling_group.api")
-    assert [e.after for e in api.events if e.at_most] == [8]
+    told = [e for e in api.events if e.at_most]
+    assert told
+    assert told == [e for e in api.events if e.after == 8 > e.before]
 
 
 def test_a_change_says_what_it_adds_to_an_hour() -> None:
