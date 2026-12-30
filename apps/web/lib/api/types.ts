@@ -191,6 +191,8 @@ export interface LineItem {
   tier_pool?: { quantity: number; lines: number } | null;
   /** Set when somebody entered this price for the project; what they said of it. */
   own_price?: OwnPriceUsed | null;
+  /** Where the data goes that a charge for traffic is for: an address, or "internet". */
+  flow_target?: string | null;
 }
 
 /** A price that somebody entered for a project, as the server takes it. Decimals are strings. */

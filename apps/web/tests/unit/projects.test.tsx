@@ -59,7 +59,7 @@ describe("upload", () => {
     renderWithClient(<UploadDropzone projectId="prj_7f3a" current={null} />);
     await userEvent.upload(screen.getByLabelText("Choose a .zip file to upload"), zip(4_000_000));
     expect(await screen.findByText("Scan 23 is ready.")).toBeInTheDocument();
-    expect(screen.getByText(/4\.0 of 4\.0 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/^4 MB, Scan 23/)).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText("Evaluating").closest("li")).toHaveTextContent("done");
   });

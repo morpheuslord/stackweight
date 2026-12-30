@@ -89,7 +89,9 @@ export function ProjectStats({
   const total = costTotal(baseline.monthly, baseline.unpriced);
   const fb = baseline.first_bottleneck;
   const band = fb ? bottleneckBand(fb.util) : null;
-  const items = baseline.unpriced + baseline.assumed;
+  // A range says something only when there is a total and usage moves it.
+  const ranged =
+    total.text !== "Unknown" && money(baseline.range.low) !== money(baseline.range.high);
   return (
     <section
       aria-label="Baseline"
@@ -126,17 +128,21 @@ export function ProjectStats({
             {pricesNote}
           </p>
         ) : null}
-        <RangeRule
-          low={baseline.range.low}
-          expected={baseline.monthly}
-          high={baseline.range.high}
-          bare
-          className="mt-4 max-w-[370px]"
-        />
-        <p className="rr-labels max-w-[370px]">
-          <span>{money(baseline.range.low)} if usage runs low</span>
-          <span>{money(baseline.range.high)} at the high estimate</span>
-        </p>
+        {ranged ? (
+          <>
+            <RangeRule
+              low={baseline.range.low}
+              expected={baseline.monthly}
+              high={baseline.range.high}
+              bare
+              className="mt-4 max-w-[370px]"
+            />
+            <p className="rr-labels max-w-[370px]">
+              <span>{money(baseline.range.low)} if usage runs low</span>
+              <span>{money(baseline.range.high)} at the high estimate</span>
+            </p>
+          </>
+        ) : null}
       </div>
       <HiddenCosts baseline={baseline} />
       <div className="border-t border-line px-6 py-5 lg:border-t-0 lg:border-r">
@@ -154,9 +160,9 @@ export function ProjectStats({
           {baseline.unpriced ? <Badge tone="mid">{baseline.unpriced} unpriced</Badge> : null}
           {baseline.assumed ? <Badge>{baseline.assumed} assumed</Badge> : null}
         </div>
-        {coverageHref && items > 0 ? (
+        {coverageHref && baseline.unpriced + baseline.assumed > 0 ? (
           <Link href={coverageHref} className="link mt-2 inline-block text-caption">
-            Review {items} {items === 1 ? "item" : "items"}
+            See what to fill in
           </Link>
         ) : null}
       </div>
@@ -181,8 +187,10 @@ export function ProjectStats({
           </>
         ) : (
           <>
-            <p className="readout-v mt-1">None</p>
-            <p className="mt-1 text-caption text-ink-3">Nothing passes 90% at this load.</p>
+            <p className="readout-v mt-1">Not known</p>
+            <p className="mt-1 text-caption text-ink-3">
+              The load reaches no part with a known limit yet. Describe the load under Definitions.
+            </p>
           </>
         )}
       </div>

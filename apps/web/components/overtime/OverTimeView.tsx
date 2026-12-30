@@ -535,7 +535,9 @@ function Latency({ evaluation }: { evaluation: Evaluation }) {
                       : part
                         ? `${part.name}, ${percent(part.share)}`
                         : ""}
-                    {l.complete ? "" : ". The wait for other services isn't in it"}
+                    {l.complete
+                      ? ""
+                      : `${l.limited_by.length || part ? ". " : ""}The wait for other services isn't in it`}
                   </td>
                 </tr>
               );

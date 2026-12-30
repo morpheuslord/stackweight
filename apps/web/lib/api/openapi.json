@@ -20584,6 +20584,15 @@
             "type": "array",
             "title": "Unpriced",
             "default": []
+          },
+          "rule_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Rule Titles",
+            "description": "What each rule is called that added a cost the code does not name, by its id.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -20595,7 +20604,8 @@
           "estimate",
           "load",
           "sweep",
-          "notes"
+          "notes",
+          "rule_titles"
         ],
         "title": "EvaluationOut",
         "description": "An evaluation result. ``evaluation_id`` is set when the result is stored."
@@ -32957,6 +32967,15 @@
             "type": "array",
             "title": "Unpriced",
             "default": []
+          },
+          "rule_titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Rule Titles",
+            "description": "What each rule is called that added a cost the code does not name, by its id.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -32969,7 +32988,8 @@
           "estimate",
           "load",
           "sweep",
-          "notes"
+          "notes",
+          "rule_titles"
         ],
         "title": "StoredEvaluationOut",
         "description": "A stored evaluation, including the sweep once it is computed."

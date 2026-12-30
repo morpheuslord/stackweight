@@ -152,5 +152,8 @@ describe("prices still downloading", () => {
       ]),
     ).toBe("AWS prices are still downloading. The totals update by themselves when they finish.");
     expect(downloadingNote([{ provider: "aws", active: snap("active"), latest: null }])).toBeNull();
+    const azure = [{ provider: "azure" as const, active: null, latest: snap("building") }];
+    expect(downloadingNote(azure, ["aws"])).toBeNull();
+    expect(downloadingNote(azure, ["aws", "azure"])).toMatch(/^Azure prices/);
   });
 });

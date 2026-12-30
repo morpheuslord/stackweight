@@ -601,7 +601,7 @@ in standard support, each with what it would save. Those savings are not in the 
 ## The organisation
 
 An organisation holds projects and people. Its tabs are in the bar at the top when no project is
-open.
+open. Members see **Projects**, **Members** and **Teams**; the others are for owners and admins.
 
 | Tab | What to do there |
 | --- | --- |
@@ -698,7 +698,7 @@ buttons are greyed out and the server refuses too.
 | --- | --- |
 | Prices read "Unknown", or everything is unpriced | The server has no price list for that provider or region. An administrator looks at [Prices](#prices): a failed pull says why. |
 | "Partial: 14 items not priced" | Open [Coverage](#coverage). Most often a usage figure is missing, which a [load definition](#the-load-definition) gives. |
-| "None assessable" as the first bottleneck, or no load on the diagram | The project has no load definition, or it reaches no resource with a known limit. |
+| "None assessable" or "Not known" as the first bottleneck, or no load on the diagram | The project has no load definition, or it reaches no resource with a known limit. |
 | A limit in the inspector has no figure | None is published for it, or none is known. Nothing is guessed. Import a test of your own under [Benchmarks](#benchmarks). |
 | A scan was not read | The history says why on its row. Fix the file and send it again. |
 | **Edit files** says the server has no files | Uploads are deleted after parsing unless the project keeps them. See [Managing scans](#managing-scans). |

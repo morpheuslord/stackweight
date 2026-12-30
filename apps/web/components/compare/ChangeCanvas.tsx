@@ -94,7 +94,7 @@ function ResourceFace({ id, data }: NodeProps<ResourceNode>) {
             </span>
           </>
         ) : (
-          <span className="q">no limit near</span>
+          <span className="q">limit not known</span>
         )}
         {f.fixes.length ? (
           <span className="hx-bullets">

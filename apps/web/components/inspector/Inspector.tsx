@@ -173,6 +173,9 @@ export const Inspector = forwardRef<HTMLHeadingElement, InspectorProps>(
   },
 );
 
+const tabOf = (lens: LensId | undefined): Tab =>
+  lens === "security" || lens === "cost" || lens === "access" ? lens : "load";
+
 /** The selected resource: attributes with sources, include toggle, load, cost and the why tree. */
 const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(function ResourceInspector(
   {
@@ -195,7 +198,14 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
   headingRef,
 ) {
   const [dimension, setDimension] = useState<string | null>(null);
-  const [picked, setTab] = useState<Tab>(lenses[0] === "security" ? "security" : "load");
+  // The part of the map being looked at is the part of the resource asked about, until a tab
+  // is picked.
+  const lens = lenses[0];
+  const [chosen, setChosen] = useState<{ lens: LensId | undefined; tab: Tab } | null>(null);
+  const picked = chosen && chosen.lens === lens ? chosen.tab : tabOf(lens);
+  const setTab = (next: Tab) => {
+    setChosen({ lens, tab: next });
+  };
   const tab = picked === "security" && !view.security ? "load" : picked;
   const r = view.resources.find((x) => x.address === address);
   if (!r) {
@@ -318,7 +328,7 @@ const ResourceInspector = forwardRef<HTMLHeadingElement, InspectorProps>(functio
         value={tab}
         onChange={setTab}
         variant="underline"
-        className="mt-4"
+        className="mt-4 gap-3.5"
       />
       <div role="tabpanel" id={panelId("inspector", tab)} aria-labelledby={tabId("inspector", tab)}>
         {tab === "load" ? <PartScaling parts={scaling} play={play} handed={handed} /> : null}

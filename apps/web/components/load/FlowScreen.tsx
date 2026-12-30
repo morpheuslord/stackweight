@@ -340,7 +340,7 @@ function Hop({ base, hop: h, first }: { base: string; hop: FlowHop; first: boole
         <span className="text-caption text-ink-3">/s</span>
       </span>
       {p === null || h.used === null ? (
-        <span className="text-caption text-ink-3">no limit near</span>
+        <span className="text-caption text-ink-3">limit not known</span>
       ) : (
         <span className="hx-load" title={h.limit?.title}>
           <span className="hx-track" aria-hidden>

@@ -92,7 +92,7 @@ def _head(change: Change) -> list[str]:
 
 def _what(step: Step) -> str:
     many = step.count > 1 and not step.label.startswith(str(step.count))
-    return f"{step.count} {step.label}" if many else step.label
+    return f"{step.label} and {step.count - 1} more" if many else step.label
 
 
 def _why(step: Step, steps: Sequence[Step]) -> str:

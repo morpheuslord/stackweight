@@ -4,11 +4,15 @@ import { providerLabel } from "./providers";
 /**
  * A sentence when some provider has no prices yet because its first download is running,
  * so an "Unknown" total reads as temporary. Null when every provider that is downloading
- * already has prices to answer from.
+ * already has prices to answer from, or no provider in `used` is downloading.
  */
-export function downloadingNote(status: ProviderStatus[] | undefined): string | null {
+export function downloadingNote(
+  status: ProviderStatus[] | undefined,
+  used?: readonly string[],
+): string | null {
   const names = (status ?? [])
     .filter((s) => s.active === null && s.latest?.status === "building")
+    .filter((s) => !used?.length || used.includes(s.provider))
     .map((s) => providerLabel(s.provider));
   if (!names.length) return null;
   const who =

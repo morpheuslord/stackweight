@@ -31,6 +31,24 @@ function names(view: GraphView, addresses: string[]): Point[] {
   return points;
 }
 
+type Check = Evaluation["access"][number];
+
+/**
+ * Steps refused for the same reason on the way to the same target, one entry for each kind of
+ * resource they start from: four servers behind one rule are one thing to fix.
+ */
+function alike(view: GraphView, checks: Check[]): { first: Check; others: number }[] {
+  const types = new Map(view.resources.map((r) => [r.address, r.type]));
+  const out = new Map<string, { first: Check; from: Set<string> }>();
+  for (const c of checks) {
+    const key = JSON.stringify([types.get(c.source) ?? c.source, c.target, c.reason]);
+    const known = out.get(key);
+    if (known) known.from.add(c.source);
+    else out.set(key, { first: c, from: new Set([c.source]) });
+  }
+  return [...out.values()].map((g) => ({ first: g.first, others: g.from.size - 1 }));
+}
+
 /**
  * The Access view in words: what anyone can reach, what only an edge network can, the steps of
  * the load the rules refuse, and what is worth a look. Everything comes from the code's own
@@ -76,10 +94,11 @@ export function accessSummary(view: GraphView, evaluation: Evaluation): Summary 
   if (blocked.length)
     sections.push({
       title: "Steps the rules block",
-      points: blocked.map((c) => ({
+      points: alike(view, blocked).map(({ first: c, others }) => ({
         tone: "error" as const,
         text: [
           ...subject(view, c.source),
+          others ? ` and ${plural(others, "more")} like it` : "",
           " cannot reach ",
           refTo(view, c.target),
           c.reason ? `: ${c.reason.replace(/\.$/, "")}.` : ".",

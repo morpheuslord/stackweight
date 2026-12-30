@@ -13,7 +13,7 @@ export function DefinitionsScreen({ org, slug }: { org: string; slug: string }) 
   const scenarios = useScenarios(scan?.id ?? "");
   return (
     <main id="main" className="page max-w-[1480px]">
-      <QueryState query={set} what="the definition set">
+      <QueryState query={project.isError ? project : set} what="the definition set">
         {set.data && project.data ? (
           <DefinitionsEditor
             key={set.data.id}

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -15,7 +14,7 @@ from pydantic import BaseModel
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import Name, Slug, StrictModel
 from stackweight_server.db.models import Project, ProjectGrant
-from stackweight_server.jobs.runtime import builtin_catalog
+from stackweight_server.evaluation.hidden import rule_title
 from stackweight_server.project_settings import ProjectSettings
 from stackweight_server.rbac.authorizer import ProjectAccess
 from stackweight_server.rbac.permissions import Permission, ProjectRole, SubjectType
@@ -68,19 +67,6 @@ class HiddenCostOut(BaseModel):
     """How many resources its line items are on."""
 
 
-@functools.cache
-def _rule_titles() -> Mapping[str, str]:
-    return {r.id: r.title for r in builtin_catalog().hidden_rules() if r.title}
-
-
-def _title(rule_id: str) -> str:
-    found = _rule_titles().get(rule_id)
-    if found:
-        return found
-    words = rule_id.split(".", 1)[-1].replace("_", " ").strip()
-    return words[:1].upper() + words[1:] if words else rule_id
-
-
 def _decimal(value: object) -> Decimal | None:
     if value is None or isinstance(value, bool):
         return None
@@ -116,7 +102,7 @@ def hidden_costs(items: Sequence[Mapping[str, Any]]) -> list[HiddenCostOut]:
     out = [
         HiddenCostOut(
             rule_id=rule,
-            title=_title(rule),
+            title=rule_title(rule),
             monthly_usd=total,
             partial=priced > 0 and unpriced > 0,
             resources=len(addresses),

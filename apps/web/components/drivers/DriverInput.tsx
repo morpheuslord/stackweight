@@ -44,10 +44,12 @@ export function DriverInput({ driver, value, perSecond, onChange }: DriverInputP
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <span aria-hidden className="min-w-0 flex-1 truncate">
-          <span className="font-mono text-[13px] font-medium text-ink">{driver.name}</span>
-          <span className="ml-1.5 text-caption text-ink-3">
-            {driver.kind === "rate" ? "/s" : "count"}
+        <span aria-hidden className="min-w-0 flex-1">
+          <span className="font-mono text-[13px] font-medium break-words text-ink">
+            {driver.name}
+          </span>{" "}
+          <span className="text-caption whitespace-nowrap text-ink-3">
+            {driver.kind === "rate" ? `a ${driver.every ?? "second"}` : "count"}
           </span>
         </span>
         <NumberField

@@ -5,7 +5,9 @@ const two = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFr
 
 export function money(n: number | null | undefined, opts: { cents?: boolean } = {}): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "unknown";
-  return `$${opts.cents ? two.format(n) : whole.format(Math.round(n))}`;
+  // Adding zero takes the minus off a zero.
+  const shown = (opts.cents ? Math.round(n * 100) / 100 : Math.round(n)) + 0;
+  return `$${opts.cents ? two.format(shown) : whole.format(shown)}`;
 }
 
 /** An amount already converted to another currency, whole, such as "₹108,000". */

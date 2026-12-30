@@ -24,7 +24,9 @@ const str = (v: JSONValue): string | null => (typeof v === "string" && v ? v : n
 export function divisionSummary(view: GraphView, evaluation: Evaluation): Summary {
   const costs = evaluation.estimate.resources;
   const traffic = trafficByResource(evaluation.load);
-  const total = evaluation.estimate.total_monthly;
+  // Free allowances are taken off the whole bill, not off one resource, so shares are of what
+  // the resources cost before them.
+  const total = view.resources.reduce((s, r) => s + (costs[r.address]?.monthly ?? 0), 0);
   const allTraffic = [...traffic.values()].reduce((s, n) => s + n, 0);
   const label = (v: string) => view.labels[v] ?? v;
 
@@ -37,9 +39,12 @@ export function divisionSummary(view: GraphView, evaluation: Evaluation): Summar
       const key = keyOf(r);
       if (key === null) continue;
       const s = out.get(key) ?? { label: key, one: oneOf(r), members: 0, monthly: 0, traffic: 0 };
-      s.members += 1;
-      s.monthly += costs[r.address]?.monthly ?? 0;
-      s.traffic += traffic.get(r.address) ?? 0;
+      const monthly = costs[r.address]?.monthly ?? 0;
+      const load = traffic.get(r.address) ?? 0;
+      // Parts that only configure another one, such as a listener, aren't one more of its kind.
+      if (monthly > 0 || load > 0) s.members += 1;
+      s.monthly += monthly;
+      s.traffic += load;
       out.set(key, s);
     }
     return [...out.values()]

@@ -1,7 +1,7 @@
 import { Meter } from "@/components/ui/Meter";
 import type { DimensionLoad } from "@/lib/api/types";
-import { dimensionName } from "@/lib/dimensions";
-import { count, percent } from "@/lib/format";
+import { amount, dimensionName } from "@/lib/dimensions";
+import { percent } from "@/lib/format";
 import { bandOf } from "@/lib/lenses/bands";
 
 interface LoadTableProps {
@@ -49,9 +49,9 @@ export function LoadTable({ dimensions, selected, onSelect }: LoadTableProps) {
                 {dimensionName(d.dimension)}
               </button>
             </th>
-            <td className="fig py-2.5 text-right">{count(d.demand_peak)}</td>
+            <td className="fig py-2.5 text-right">{amount(d.demand_peak, d.unit)}</td>
             <td className="fig py-2.5 pl-3 text-right text-ink-3">
-              {d.capacity === null ? "n/a" : count(d.capacity)}
+              {d.capacity === null ? "n/a" : amount(d.capacity, d.unit)}
             </td>
             <td className="py-2.5 pl-3">
               {d.utilisation === null ? (
