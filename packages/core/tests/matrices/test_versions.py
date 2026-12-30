@@ -513,7 +513,11 @@ def test_a_deployment_leaves_and_comes_back(desk: Desk) -> None:
     for path in kept:
         path.unlink()
     (desk.folder / "site").rmdir()
-    assert desk.push("Gone") == desk.evaluated() == both - small.CLOUDS["azure"].at_rest
+    # The load reaches nothing on Azure, so its storage account is counted at a light use: 10 GB,
+    # 100,000 reads and 10,000 writes a month.
+    light_use = 10 * Decimal("0.0208") + 10 * Decimal("0.004") + Decimal("0.05")
+    without = both - small.CLOUDS["azure"].at_rest - light_use
+    assert desk.push("Gone") == desk.evaluated() == without
     (desk.folder / "site").mkdir()
     for path, data in kept.items():
         path.write_bytes(data)
