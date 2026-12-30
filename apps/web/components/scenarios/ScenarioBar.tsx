@@ -161,7 +161,9 @@ export function ScenarioBar(p: ScenarioBarProps) {
             {est ? percent(est.coverage.score) : "…"}
           </span>
           <span className="block text-micro text-ink-3 underline decoration-line-strong underline-offset-2">
-            {p.unknownCount} {p.unknownCount === 1 ? "item" : "items"} to review
+            {p.unknownCount === 0
+              ? "nothing to review"
+              : `${String(p.unknownCount)} ${p.unknownCount === 1 ? "item" : "items"} to review`}
           </span>
         </span>
       </button>

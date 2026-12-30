@@ -269,13 +269,13 @@ export function valueText(v: JSONValue): string {
     if (!v.length) return "none";
     if (v.every((x) => typeof x === "string" || typeof x === "number"))
       return v.map(String).join(", ");
-    return `${String(v.length)} entries`;
+    return v.length === 1 ? "1 entry" : `${String(v.length)} entries`;
   }
   const keys = Object.keys(v);
   if (!keys.length) return "none";
   if (keys.length <= 3 && keys.every((k) => typeof v[k] !== "object" || v[k] === null))
     return keys.map((k) => `${humanise(k)}: ${valueText(v[k] ?? null)}`).join(", ");
-  return `${String(keys.length)} settings`;
+  return keys.length === 1 ? "1 setting" : `${String(keys.length)} settings`;
 }
 
 /** Where a resource sits: "in private a, az a", "in vpc main, …", or "not tied to one region". */

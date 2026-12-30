@@ -117,6 +117,8 @@ where a usage figure was missing: the total says how much of it is worked out, a
 
 ### Changed
 
+- Smaller wording fixes in the web app: a chart says "primary standby" for the copy of a database, a single block reads "1
+  entry", a full coverage says "nothing to review", and pointing at the source of a value says what the word means.
 - The list of projects takes a third of the time with 300 projects and 30,000 scans, and no longer holds up everybody
   else: with 25 people at once, half of the pages are there in 0.6 seconds and not in 3.5. The
   [figures and the method](https://morpheuslord.github.io/stackweight/benchmarks/speed/) are on the docs site, and
