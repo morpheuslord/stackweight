@@ -16,6 +16,9 @@ from stackweight.models.parsed_stack import StackWarning
 LABELS: Final = "__labels__"
 """The key under which a nested block's body keeps its labels."""
 
+MARKER: Final = "__is_block__"
+"""The key that marks the body of a block, next to the value of an argument."""
+
 if TYPE_CHECKING:
     from stackweight.parsers.terraform.loader import RawBlock
 
@@ -48,13 +51,21 @@ def apply_overrides(
 
 def merge_bodies(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
     """Return ``base`` with every argument and block type of ``over`` replacing its own."""
-    made = {_made_by(spec) for spec in over.get("dynamic", [])}
+    made = {_made_by(spec) for spec in blocks_of(over, "dynamic")}
     merged = {k: v for k, v in base.items() if k not in made and k != "dynamic"}
     merged.update(over)
-    kept = [d for d in base.get("dynamic", []) if _made_by(d) not in made | set(over)]
+    kept = [d for d in blocks_of(base, "dynamic") if _made_by(d) not in made | set(over)]
     if kept:
-        merged["dynamic"] = [*kept, *over.get("dynamic", [])]
+        merged["dynamic"] = [*kept, *blocks_of(over, "dynamic")]
     return merged
+
+
+def blocks_of(body: dict[str, Any], name: str) -> list[dict[str, Any]]:
+    """Return the blocks called ``name``. An argument with that name, ``dynamic = 0``, is none."""
+    found = body.get(name)
+    if not isinstance(found, list):
+        return []
+    return [b for b in found if isinstance(b, dict) and b.get(MARKER) is True]
 
 
 def _made_by(spec: dict[str, Any]) -> object:

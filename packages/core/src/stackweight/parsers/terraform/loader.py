@@ -31,11 +31,16 @@ from stackweight.characters import load_json
 from stackweight.ingest.tree import MAX_TEMPLATE_BYTES
 from stackweight.models.parsed_stack import StackWarning
 from stackweight.models.values import Origin
-from stackweight.parsers.terraform.overrides import LABELS, apply_overrides, is_override_file
+from stackweight.parsers.terraform.overrides import (
+    LABELS,
+    MARKER,
+    apply_overrides,
+    is_override_file,
+)
 from stackweight.parsers.terraform.textscan import quote_template, quoted_heredocs
 from stackweight.parsers.terraform.transforming import bind_rules
 
-BLOCK_MARKER = "__is_block__"
+BLOCK_MARKER = MARKER
 LABELS_KEY = LABELS
 _META_KEYS = frozenset({"__is_block__", "__start_line__", "__end_line__", "__comments__"})
 _HCL_OPTIONS = SerializationOptions(with_meta=True, with_comments=False, preserve_heredocs=True)
@@ -233,6 +238,8 @@ def _blocks_from_hcl(data: dict[str, Any], rel: str) -> list[RawBlock]:
             continue
         kind = BlockKind(key)
         for entry in entries:
+            if not isinstance(entry, dict):
+                continue
             labels, body = _flatten(entry)
             if len(labels) != _LABEL_COUNT[kind]:
                 continue

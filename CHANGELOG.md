@@ -126,6 +126,8 @@ where a usage figure was missing: the total says how much of it is worked out, a
 
 ### Fixed
 
+- A Terraform file with a block name used as an argument, such as `dynamic = 0`, stopped the whole scan with an error. The
+  rest of the file is read now.
 - A stack that was uploaded as a zip and later sent from a terminal in its repository was counted twice, as two
   deployments. The terminal now finds the uploaded one and goes on from it. Where 1.0.2 already counted a project twice, the
   next push from that repository makes it one again.

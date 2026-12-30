@@ -56,3 +56,30 @@ def test_deeply_nested_file_is_a_warning(tmp_path):
     (tmp_path / "ok.tf").write_text('variable "a" {\n  default = 1\n}\n')
     stack = TerraformParser().parse(tmp_path, ParseOptions())
     assert [w.code for w in stack.warnings] == ["hcl_syntax"]
+
+
+_AWS = 'resource "aws_instance" "a" {\n  instance_type = "t3.micro"\n  %s\n}\n'
+
+
+@pytest.mark.parametrize("value", ["0", "null", "true", '"x"', "[1]", "{ a = 1 }"])
+@pytest.mark.parametrize("name", ["dynamic", "lifecycle"])
+def test_a_block_written_as_an_argument(tmp_path, name, value):
+    (tmp_path / "main.tf").write_text(_AWS % f"{name} = {value}")
+    (tmp_path / "more_override.tf").write_text(_AWS % f"{name} = {value}")
+    stack = TerraformParser().parse(tmp_path, ParseOptions())
+    assert [r.address for r in stack.resources] == ["aws_instance.a"]
+
+
+def test_the_content_of_a_dynamic_block_written_as_an_argument(tmp_path):
+    body = 'dynamic "ebs_block_device" {\n    for_each = [1]\n    content = 0\n  }'
+    (tmp_path / "main.tf").write_text(_AWS % body)
+    stack = TerraformParser().parse(tmp_path, ParseOptions())
+    assert [r.address for r in stack.resources] == ["aws_instance.a"]
+
+
+@pytest.mark.parametrize("name", ["resource", "variable", "module", "data"])
+def test_a_top_level_block_written_as_an_argument(tmp_path, name):
+    (tmp_path / "other.tf").write_text(f"{name} = [1]\n")
+    (tmp_path / "main.tf").write_text(_AWS % "")
+    stack = TerraformParser().parse(tmp_path, ParseOptions())
+    assert [r.address for r in stack.resources] == ["aws_instance.a"]
