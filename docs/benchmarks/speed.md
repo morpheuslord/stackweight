@@ -7,8 +7,8 @@ same time. For the time that one command or one request takes, see [Performance]
 
 - **10 people at once, on the settings a new installation has:** half of the pages take
   0.04 to 0.6 seconds, and 95% are there within 0.9.
-- **25 people:** half of the pages take under 0.6 seconds, and 95% under 1.4 seconds. With 1.1.0.dev1 it was
-  3.5 seconds, because the list of projects took nearly all of the server's time.
+- **25 people:** half of the pages take under 0.6 seconds, and 95% under 1.4 seconds. It was
+  3.5 seconds as long as the list of projects took nearly all of the server's time.
 - **50 people:** set `API_WORKERS=2`. Half of the pages are then there in about a second, and it takes about 600 MB
   more memory. With one process they take 2 seconds.
 - Nothing failed in any round, and a new scan had its price in about 2 seconds while 25 people were working.
@@ -18,7 +18,7 @@ These people are busier than real ones: each opens a new page every 2 to 8 secon
 ## Before and now
 
 Milliseconds until the last answer of a page is there: half of the pages are faster than the first figure, 95% faster than
-the second. **Before** is 1.1.0.dev1 (`22edf2cd`), **now** is the version after it, both on 30 December 2026.
+the second. **Before** is main at `22edf2cd`, **now** is 1.1.0.dev1, both on 30 December 2026.
 
 | Page | 10 people, before | 10 people, now | 25 people, before | 25 people, now |
 | --- | ---: | ---: | ---: | ---: |
