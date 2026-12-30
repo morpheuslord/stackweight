@@ -64,7 +64,7 @@ from stackweight.estimate.inputs import (
     with_resources,
 )
 from stackweight.estimate.machine import machine_spec
-from stackweight.estimate.memo import PricedResource, PricingMemo, usage_key
+from stackweight.estimate.memo import PricedResource, PricingMemo, UsageKey, usage_key
 from stackweight.estimate.model import (
     ZERO,
     Estimate,
@@ -318,7 +318,9 @@ class EstimateEngine:
             return _Figures(usage, {"mid": derived.usage}, assumed, {})
         if memo.stack_facts is None:
             links = usage_links(graph, targets, context.month)
-            memo.stack_facts = StackFacts(graph, self._catalog, self._prices, excluded, links)
+            memo.stack_facts = StackFacts(
+                graph, self._catalog, self._prices, excluded, links, memo.facts_of
+            )
         out = work_out(
             memo.stack_facts,
             derived.usage,
@@ -365,6 +367,7 @@ class EstimateEngine:
                     usage[address][CREDITS_KEY] = hours
                     assumed[address] = assumed.get(address, _NONE_ASSUMED) - {CREDITS_KEY}
         components: list[PricedComponent] = []
+        keys: dict[str, UsageKey] = {}
         states: dict[str, ResourceState] = {}
         reasons: dict[str, str] = {}
         partly: list[str] = []
@@ -374,14 +377,10 @@ class EstimateEngine:
         if on_resource is not None:
             on_resource(0, total)
         for done, address in enumerate(addresses, start=1):
+            mine = assumed.get(address, _NONE_ASSUMED)
+            key = keys[address] = usage_key(address, usage.get(address, {}), mine)
             state, reason, priced = self._memo_resource(
-                graph.resources[address],
-                graph,
-                usage,
-                excluded,
-                memo,
-                assumed.get(address, _NONE_ASSUMED),
-                month_hours,
+                key, graph.resources[address], graph, usage, excluded, memo, mine, month_hours
             )
             if adjustments.own_prices:
                 state, reason, priced = with_own_prices(
@@ -410,6 +409,7 @@ class EstimateEngine:
                 memo,
                 assumed,
                 month_hours,
+                keys,
             )
         )
         if memo.whole is None:
@@ -491,6 +491,7 @@ class EstimateEngine:
 
     def _memo_resource(
         self,
+        key: UsageKey,
         resource: Resource,
         graph: EstimateGraph,
         usage: UsageMap,
@@ -499,7 +500,6 @@ class EstimateEngine:
         assumed: frozenset[str],
         month_hours: int,
     ) -> PricedResource:
-        key = usage_key(resource.address, usage.get(resource.address, {}), assumed)
         found = memo.resources.get(key)
         if found is None:
             found = self._resource(resource, graph, usage, excluded, memo, assumed, month_hours)

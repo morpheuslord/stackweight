@@ -38,6 +38,8 @@ __all__ = ["ENDS", "Finding", "Link", "StackFacts", "WorkedOut", "work_out"]
 
 ENDS: Final = ("mid", "low", "high")
 """The three figures worked out: the expected one, the lowest and the highest."""
+_LOAD: Final = frozenset({"requests_per_month", "bytes_out_per_month"})
+"""What rules read of ``stack`` that follows the load; the rest of it is the same at any load."""
 _USUAL_VCPUS: Final = 2.0
 """vCPUs counted for a machine whose published size is not known."""
 _NAMED_TYPES: Final = re.compile(r"stack\.types\[\s*['\"]([a-z0-9_]+)['\"]\s*\]")
@@ -116,6 +118,14 @@ class WorkedOut:
     found: dict[tuple[str, str], Finding]
 
 
+@dataclass(frozen=True, slots=True)
+class Settled:
+    """What the rules give that read neither usage nor load, for resources without a figure."""
+
+    usage: dict[str, dict[str, dict[str, float]]]
+    found: dict[tuple[str, str], Finding]
+
+
 class StackFacts:
     """What the rules read of a stack, and which rule applies to which resource.
 
@@ -127,6 +137,7 @@ class StackFacts:
         prices: Gives the size of the machines.
         excluded: Addresses switched off, which nothing counts.
         links: What follows the links between resources, after the rules of each round.
+        facts_of: Reads a resource, or returns what was read of it before.
     """
 
     def __init__(
@@ -136,6 +147,7 @@ class StackFacts:
         prices: PriceSource,
         excluded: frozenset[str],
         links: Sequence[Link] = (),
+        facts_of: Callable[[Resource, EstimateGraph], ResourceFacts] = ResourceFacts,
     ) -> None:
         """Go through the graph's resources."""
         self.links = links
@@ -145,6 +157,7 @@ class StackFacts:
         self.waiting: list[list[tuple[str, UsageAssumption]]] = []
         """Rules that test for a figure, in the order of the file, each with its resources."""
         self.values: dict[tuple[object, ...], float | None] = {}
+        self._settled: dict[tuple[str, ...], Settled] = {}
         self.fixed: dict[tuple[str, int, int], Finding | None] = {}
         """What the rules give that read neither usage nor load, which no point changes, by the
         resource, the rule and how many ends were worked out."""
@@ -174,8 +187,9 @@ class StackFacts:
             rules = catalog.usage_assumptions(resource.type)
             if not rules and resource.type not in _MACHINES:
                 continue
-            facts = ResourceFacts(resource, graph)
+            facts = facts_of(resource, graph)
             if resource.type in _PARTS:
+                facts = ResourceFacts(resource, graph)  # one of its own, as it is changed
                 part, name, attribute = _PARTS[resource.type]
                 facts.attrs[attribute] = _enabled(graph, part, name, facts.region)
             if resource.type in _MACHINES:
@@ -192,9 +206,26 @@ class StackFacts:
                     waiting.setdefault(id(rule), []).append((address, rule))
                 else:
                     self.rules.append((address, rule))
+        self._divide()
         for located in catalog.content.usage_assumptions:
             if (applied := waiting.pop(id(located.item), None)) is not None:
                 self.waiting.append(applied)
+
+    def _divide(self) -> None:
+        """Take the resources whose rules read neither usage nor load out of ``rules``."""
+        read = ((address, _references(rule)) for address, rule in self.rules)
+        varying = {a for a, names in read if names["usage"] or not _LOAD.isdisjoint(names["stack"])}
+        self.steady: dict[str, list[UsageAssumption]] = {}
+        for address, rule in self.rules:
+            if address not in varying:
+                self.steady.setdefault(address, []).append(rule)
+        self.rules = [(address, rule) for address, rule in self.rules if address in varying]
+
+    def settled(self, ends: tuple[str, ...], work: Callable[[], Settled]) -> Settled:
+        """Return what the rules in ``steady`` give, worked out once for the same ends."""
+        if ends not in self._settled:
+            self._settled[ends] = work()
+        return self._settled[ends]
 
     def places(self, rules: Sequence[tuple[str, UsageAssumption]]) -> Mapping[str, list[int]]:
         """Return where the rules of each resource are in one of the lists here."""
@@ -233,6 +264,7 @@ def work_out(
     given = {"requests_per_month": requests_per_month, "bytes_out_per_month": bytes_out_per_month}
     load = {name: value for name, value in given.items() if value is not None}
     run = _Run(facts, at, load, month_hours)
+    run.steady()
     # Every round but the last finds a figure, and no figure is found twice.
     while True:
         new = run.rules(facts.rules)
@@ -255,6 +287,38 @@ class _Run:
     found: dict[tuple[str, str], Finding] = field(default_factory=dict)
     seen: dict[int, int] = field(default_factory=dict)
     """For each list of rules, how many figures there were when it was last gone through."""
+
+    def steady(self) -> None:
+        """Add what follows from the stack alone, which a sweep needs at every point."""
+        steady, usage = self.facts.steady, self.at["mid"]
+        known = [address for address, figures in usage.items() if figures and address in steady]
+        settled = self.facts.settled(tuple(self.at), self._settle)
+        self.found.update(settled.found)
+        for end, figures in self.at.items():
+            given = {address: figures[address] for address in known}
+            figures.update({a: dict(worked) for a, worked in settled.usage[end].items()})
+            figures.update(given)
+        for address in known:
+            for rule in steady[address]:
+                self.found.pop((address, rule.usage_key), None)
+            for rule in steady[address]:
+                if not _known(usage, address, rule.usage_key):
+                    finding = self._finding(address, rule)
+                    self.add([finding] if finding is not None else [])
+
+    def _settle(self) -> Settled:
+        """Work out what the rules that read neither usage nor load give without any figure."""
+        apart = _Run(self.facts, {end: {} for end in self.at}, self.load, self.month_hours)
+        for address, rules in self.facts.steady.items():
+            for rule in rules:
+                if not _known(apart.at["mid"], address, rule.usage_key):
+                    finding = self._finding(address, rule)
+                    apart.add([finding] if finding is not None else [])
+        usage: dict[str, dict[str, dict[str, float]]] = {
+            end: {a: {k: apart.found[a, k].at(end) for k in figures} for a, figures in at.items()}
+            for end, at in apart.at.items()
+        }
+        return Settled(usage, apart.found)
 
     def rules(self, rules: Sequence[tuple[str, UsageAssumption]]) -> int:
         """Try rules on the figures that are missing; return how many gave one."""
