@@ -270,7 +270,7 @@ describe("sankey labels", () => {
   const division: Division = {
     drivers: [],
     actions: ["view_page", "place_order", "upload_image"],
-    resources: ["cache", "primary", "primary#standby", "uploads"],
+    resources: ["cache", "primary", "primary standby", "uploads"],
     links: [
       {
         driver: null,
@@ -296,7 +296,7 @@ describe("sankey labels", () => {
       {
         driver: null,
         action: "place_order",
-        resource: "primary#standby",
+        resource: "primary standby",
         ops_per_second: 1.9,
         monthly_cost: 0,
       },
@@ -316,10 +316,10 @@ describe("sankey labels", () => {
   it("puts name and rate on one line, cut with an ellipsis, with room for the rate", () => {
     const label = series.label as { formatter: (x: { name: string }) => string; overflow: string };
     expect(label.formatter({ name: "place_order" })).toBe("place_order  5.55/s");
-    expect(label.formatter({ name: "primary#standby" })).toBe("primary#standby  1.9/s");
+    expect(label.formatter({ name: "primary standby" })).toBe("primary standby  1.9/s");
     expect(label.overflow).toBe("truncate");
     // The right margin fits the longest resource label.
-    expect(series.right as number).toBeGreaterThanOrEqual("primary#standby  1.9/s".length * 6);
+    expect(series.right as number).toBeGreaterThanOrEqual("primary standby  1.9/s".length * 6);
   });
 
   it("asks for more height when a column holds many nodes", () => {

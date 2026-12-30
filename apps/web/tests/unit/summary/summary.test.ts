@@ -46,6 +46,7 @@ describe("names", () => {
     expect(valueText(true)).toBe("Yes");
     expect(valueText(null)).toBe("not set");
     expect(valueText(["a", "b"])).toBe("a, b");
+    expect(valueText([{ size: 1 }])).toBe("1 entry");
     expect(valueText({ Name: "api", env: "prod" })).toBe("Name: api, env: prod");
     expect(valueText([{ a: 1 }, { a: 2 }])).toBe("2 entries");
   });
