@@ -100,9 +100,9 @@ describe("a member's tabs", () => {
 
 describe("summaries", () => {
   it("say once what one rule blocks for several servers", () => {
-    const servers = graph.resources.filter((r) => r.type === "aws_instance").slice(0, 2);
+    const servers = graph.resources.filter((r) => r.type === "aws_instance").slice(0, 3);
     const base = evaluation.access[0];
-    if (!base || servers.length < 2) throw new Error("the fixture has too few servers");
+    if (!base || servers.length < 3) throw new Error("the fixture has too few servers");
     const access = servers.map((s) => ({
       ...base,
       source: s.address,
@@ -113,7 +113,7 @@ describe("summaries", () => {
       (s) => s.title === "Steps the rules block",
     );
     expect(blocked?.points).toHaveLength(1);
-    expect(plain(blocked?.points[0]?.text ?? [])).toMatch(/and 1 more like it cannot reach/);
+    expect(plain(blocked?.points[0]?.text ?? [])).toMatch(/and 2 more like it cannot reach/);
   });
 
   it("share out the cost before free allowances, so no share passes 100%", () => {

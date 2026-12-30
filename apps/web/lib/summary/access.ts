@@ -98,7 +98,7 @@ export function accessSummary(view: GraphView, evaluation: Evaluation): Summary 
         tone: "error" as const,
         text: [
           ...subject(view, c.source),
-          others ? ` and ${plural(others, "more")} like it` : "",
+          others ? ` and ${String(others)} more like it` : "",
           " cannot reach ",
           refTo(view, c.target),
           c.reason ? `: ${c.reason.replace(/\.$/, "")}.` : ".",

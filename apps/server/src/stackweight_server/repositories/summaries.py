@@ -7,15 +7,45 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Integer, Text, cast, func, literal, literal_column, select
+from sqlalchemy import (
+    ColumnElement,
+    Integer,
+    Text,
+    cast,
+    func,
+    literal,
+    literal_column,
+    select,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from stackweight_server.db.models import EvaluationRecord, Scan, ScenarioRecord
+from stackweight_server.db.models import EvaluationRecord, Project, Scan, ScenarioRecord
 
-_HIDDEN_ITEMS: Final[ColumnElement[Any]] = literal_column(
-    """'$.line_items[*] ? (@.category == "hidden")'::jsonpath"""
-)
+_HIDDEN: Final = """(
+    SELECT jsonb_agg(jsonb_build_object(
+        'rule_id', g.rule, 'monthly_usd', g.usd::text, 'priced', g.priced,
+        'unpriced', g.items - g.priced, 'resources', g.resources))
+    FROM (
+        SELECT i.rule, sum(i.usd) AS usd, count(i.usd) AS priced, count(*) AS items,
+            count(DISTINCT i.address) AS resources
+        FROM (
+            SELECT coalesce(nullif(item ->> 'rule_id', ''), item ->> 'component_id') AS rule,
+                item ->> 'address' AS address,
+                CASE WHEN item -> 'priced' = 'true'::jsonb
+                    AND item ->> 'monthly_usd' ~ '^-?[0-9]+([.][0-9]+)?([eE][-+]?[0-9]{1,3})?$'
+                    THEN (item ->> 'monthly_usd')::numeric END AS usd
+            FROM jsonb_array_elements(evaluations.estimate -> 'line_items') AS item
+            WHERE item ->> 'category' = 'hidden'
+        ) AS i WHERE i.rule <> '' GROUP BY i.rule
+    ) AS g
+)"""
+"""The hidden costs of an estimate, added up by rule in the database.
+
+A stack of 43 resources has 38 KB of hidden line items. Reading them for every project of a
+list took longer than everything else it does.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +69,10 @@ class BaselineSummary:
     top_dimension: str | None
     top_util_peak: str | None
     top_saturation_scale: str | None = None
-    hidden_items: list[dict[str, Any]] = field(default_factory=list)
-    """The estimate's hidden-cost line items, as stored (only these leave the database)."""
+    hidden: list[dict[str, Any]] = field(default_factory=list)
+    """The hidden costs, one for each rule: ``rule_id``, ``monthly_usd`` as text (``None`` when no
+    item is priced), and how many items are ``priced``, ``unpriced`` and on how many ``resources``.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,10 +88,6 @@ class ScanFigures:
     top_saturation_scale: str | None
     unpriced: str | None = None
     """What the total leaves out: see :func:`without_price`."""
-
-
-def _hidden_items() -> ColumnElement[Any]:
-    return func.jsonb_path_query_array(EvaluationRecord.estimate, _HIDDEN_ITEMS, type_=JSONB)
 
 
 def without_price() -> ColumnElement[str | None]:
@@ -94,17 +122,22 @@ class SummaryRepository:
         """
         if not project_ids:
             return {}
-        # The latest evaluation of each project is picked first, so the hidden-cost items are
-        # read out of one estimate per project and not out of every estimate it ever had.
+        # The latest evaluation of each project is picked first, from its newest scan back. So the
+        # time depends on how many projects there are and not on how many scans they have.
+        newest = (
+            select(Scan.id.label("scan_id"), EvaluationRecord.id.label("evaluation"))
+            .join(ScenarioRecord, ScenarioRecord.scan_id == Scan.id)
+            .join(EvaluationRecord, EvaluationRecord.scenario_id == ScenarioRecord.id)
+            .where(Scan.project_id == Project.id, ScenarioRecord.is_baseline.is_(True))
+            .order_by(Scan.created_at.desc(), EvaluationRecord.computed_at.desc())
+            .limit(1)
+            .correlate(Project)
+            .lateral()
+        )
         latest = (
-            select(
-                Scan.project_id, Scan.id.label("scan_id"), EvaluationRecord.id.label("evaluation")
-            )
-            .join(ScenarioRecord, ScenarioRecord.id == EvaluationRecord.scenario_id)
-            .join(Scan, Scan.id == ScenarioRecord.scan_id)
-            .where(Scan.project_id.in_(project_ids), ScenarioRecord.is_baseline.is_(True))
-            .ext(distinct_on(Scan.project_id))
-            .order_by(Scan.project_id, Scan.created_at.desc(), EvaluationRecord.computed_at.desc())
+            select(Project.id.label("project_id"), newest.c.scan_id, newest.c.evaluation)
+            .join(newest, true())
+            .where(Project.id.in_(project_ids))
             .subquery()
         )
         ev = EvaluationRecord
@@ -123,13 +156,11 @@ class SummaryRepository:
             ev.top_bottleneck["dimension"].astext,
             ev.top_bottleneck["util_peak"].astext,
             ev.top_bottleneck["saturation_scale"].astext,
-            _hidden_items(),
+            literal_column(_HIDDEN, JSONB).label("hidden"),
         ).join(latest, latest.c.evaluation == ev.id)
         rows = (await self.session.execute(query)).all()
         out: dict[uuid.UUID, BaselineSummary] = {}
         for row in rows:
-            items = row[-1]
-            hidden = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
             figures: tuple[Any, ...] = row[1:-1]  # each has a type of its own
             (
                 scan_id,
@@ -160,7 +191,7 @@ class SummaryRepository:
                 top_dimension=top_dimension,
                 top_util_peak=top_util,
                 top_saturation_scale=top_scale,
-                hidden_items=hidden,
+                hidden=row[-1] or [],
             )
         return out
 

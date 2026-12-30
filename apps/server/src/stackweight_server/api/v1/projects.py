@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Body, Response
@@ -67,47 +67,20 @@ class HiddenCostOut(BaseModel):
     """How many resources its line items are on."""
 
 
-def _decimal(value: object) -> Decimal | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = Decimal(str(value))
-    except InvalidOperation:
-        return None
-    return number if number.is_finite() else None
+def hidden_costs(rules: Sequence[Mapping[str, Any]]) -> list[HiddenCostOut]:
+    """Name the hidden costs of a baseline: largest first, unknown amounts last.
 
-
-def hidden_costs(items: Sequence[Mapping[str, Any]]) -> list[HiddenCostOut]:
-    """Sum hidden-cost line items per rule: largest first, unknown amounts last.
-
-    An item counts as priced when it says so and has a monthly figure; a rule with no priced
-    item has no amount rather than zero.
+    A rule with no priced item has no amount rather than zero.
     """
-    by_rule: dict[str, tuple[Decimal | None, int, int, set[str]]] = {}
-    for item in items:
-        rule = item.get("rule_id") or item.get("component_id")
-        if not isinstance(rule, str) or not rule:
-            continue
-        total, priced, unpriced, addresses = by_rule.get(rule, (None, 0, 0, set()))
-        monthly = _decimal(item.get("monthly_usd")) if item.get("priced") else None
-        if monthly is None:
-            unpriced += 1
-        else:
-            total = (total or Decimal(0)) + monthly
-            priced += 1
-        address = item.get("address")
-        if isinstance(address, str):
-            addresses.add(address)
-        by_rule[rule] = (total, priced, unpriced, addresses)
     out = [
         HiddenCostOut(
-            rule_id=rule,
-            title=rule_title(rule),
-            monthly_usd=total,
-            partial=priced > 0 and unpriced > 0,
-            resources=len(addresses),
+            rule_id=rule["rule_id"],
+            title=rule_title(rule["rule_id"]),
+            monthly_usd=Decimal(rule["monthly_usd"]) if rule["priced"] else None,
+            partial=rule["priced"] > 0 and rule["unpriced"] > 0,
+            resources=rule["resources"],
         )
-        for rule, (total, priced, unpriced, addresses) in by_rule.items()
+        for rule in rules
     ]
     out.sort(
         key=lambda h: (h.monthly_usd is None, -(h.monthly_usd or Decimal(0)), h.title, h.rule_id)
@@ -157,7 +130,7 @@ class BaselineSummaryOut(BaseModel):
                     else None
                 ),
             )
-        hidden = hidden_costs(row.hidden_items)
+        hidden = hidden_costs(row.hidden)
         return cls(
             scan_id=row.scan_id,
             evaluated_at=row.evaluated_at,
