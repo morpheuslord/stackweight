@@ -57,7 +57,7 @@ from stackweight.estimate.inputs import (
     usage_activation,
 )
 from stackweight.estimate.machine import machine_spec
-from stackweight.estimate.memo import FlowFacts, FlowRule, PricingMemo, usage_key
+from stackweight.estimate.memo import FlowFacts, FlowRule, PricingMemo, UsageKey, usage_key
 from stackweight.estimate.model import Flow, LineItem, UnpricedReason, UsageMap
 from stackweight.expr import ExpressionError
 from stackweight.graph.hosting import Hosting, hosting_of
@@ -100,24 +100,30 @@ def hidden_components(
     memo: PricingMemo | None = None,
     assumed: Mapping[str, frozenset[str]] | None = None,
     month_hours: int = HOURS_PER_MONTH,
+    keys: Mapping[str, UsageKey] | None = None,
 ) -> list[PricedComponent]:
     """Like :func:`hidden_line_items`, keeping what the engine needs for totals and range.
 
     ``memo`` keeps items between estimates of the same graph (see
     :class:`~stackweight.estimate.memo.PricingMemo`); ``assumed`` names the usage figures of
     each address that the engine derived from an assumption; ``month_hours`` is the length of
-    the month hourly charges run for.
+    the month hourly charges run for; ``keys`` are the :func:`usage_key` of every resource that
+    is no data source, sorted by address, for a caller that has them already.
     """
     memo = memo if memo is not None else PricingMemo()
     out: list[PricedComponent] = []
-    for address in sorted(graph.resources):
-        resource = graph.resources[address]
-        if resource.mode == "data" or address in excluded:
+    assumed = assumed if assumed is not None else {}
+    if keys is None:
+        keys = {
+            address: usage_key(address, usage.get(address, {}), assumed.get(address, ()))
+            for address in sorted(a for a, r in graph.resources.items() if r.mode != "data")
+        }
+    for address, key in keys.items():
+        if address in excluded:
             continue
-        mine = (assumed or {}).get(address, frozenset())
-        key = usage_key(address, usage.get(address, {}), mine)
         found = memo.hidden.get(key)
         if found is None:
+            resource, mine = graph.resources[address], assumed.get(address, frozenset())
             found = memo.hidden[key] = (
                 resource_hidden_components(
                     resource, graph, usage, catalog, prices, month_hours, memo, mine
