@@ -489,7 +489,8 @@ lasts, what was added counts as part of what is asked for next, so only a larger
 SageMaker endpoint and an ElastiCache cluster take the next change when the last one is done. Nobody lines up the periods of a metric with the
 load, so a limit that is passed is taken to be passed in the middle of one. The first period whose average is over
 the limit also needs enough of the higher load in it: with 45% before, 100% after and a limit of 60% that is 27% of a minute,
-so its reading comes half a minute and 27% of a minute after the load. An alarm over several periods has its limit passed in the
+so its reading comes half a minute and 27% of a minute after the load. The length of a queue is read at one moment and not
+averaged, so there it is half a period. An alarm over several periods has its limit passed in the
 middle of one of them. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 

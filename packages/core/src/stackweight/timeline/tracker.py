@@ -173,7 +173,8 @@ class Tracker:
             # period is over then, wherever the last one began.
             until = self._sum / self._seconds if self._seconds > 0 else before
             self._seconds = rule.period / 2
-            if rule.looks_again or rule.average_out <= rule.period:
+            averaged = rule.metric not in _AT_THE_MOMENT and rule.average_out <= rule.period
+            if rule.looks_again or averaged:
                 # The first average that is over the limit is one that has enough of the higher load
                 # in it.
                 self._seconds *= 1 - min(2 * (self._limit - until) / (metric - until), 1.0)
