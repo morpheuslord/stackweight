@@ -7,27 +7,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html), written as PEP 
 for Python packaging. 1.0.0 is the first stable release; the 1.0.0.devN pre-releases that
 came before it are summed up in its entry.
 
-## [Unreleased]
-
-### Added
-
-- Reports of a [wrong or missing price](https://morpheuslord.github.io/stackweight/catalog/report-a-price/). An issue form asks
-  for what decides the price; a program works it out again, compares it with the provider's official list, and answers on
-  the issue. `stackweight report price` fills the form in from your stack and leaves out names, accounts and secrets.
-- [Fixes for a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/) come with a file that proves them and
-  stays as a test. `stackweight report fix` checks it, and so does every pull request: without the change the wrong amount has
-  to come out, with it the right one, also with the whole official list.
-- A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
-  a real load, and `stackweight report bill`, which writes the lines for it.
-
-## [1.1.0.dev1] - 2026-12-29
+## [1.1.0.dev1] - 2026-12-30
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
 Homebrew starts with 1.1.0.
 
-Brings Stackweight to the Mac with Homebrew, and to a pull request in one step. Counts work that is always there as
-it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 needs the new version and a backup, because
-1.0.2 can't open the database afterwards. See
+Prices nearly every type of AWS, Azure and Google Cloud, works out the usage figures that nobody gave, and takes your own
+prices. Shows what of your running cloud is open to the internet, as an option. Comes to the Mac with Homebrew, and to a pull
+request in one step. Counts work that is always there as it is, and says in one line what is wrong with a file.
+
+An upgrade from 1.0.2 needs the new version and a backup, because 1.0.2 can't open the database afterwards. Costs can change
+where a usage figure was missing: the total says how much of it is worked out, and `worked_out_usage: false` leaves it out. See
 [From 1.0.2 to 1.1.0](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#from-102-to-110).
 
 ### Added
@@ -42,6 +32,14 @@ it is, and says in one line what is wrong with a file. An upgrade from 1.0.2 nee
   `owner`, `env=prod|staging`, or `backup=daily for aws_db_*` for some types. It works for every format, counts the default
   tags of a provider, takes labels on Google Cloud and Kubernetes, and needs no server and no prices. The comment names each
   resource with its file and line.
+- Reports of a [wrong or missing price](https://morpheuslord.github.io/stackweight/catalog/report-a-price/). An issue form asks
+  for what decides the price; a program works it out again, compares it with the provider's official list, and answers on
+  the issue. `stackweight report price` fills the form in from your stack and leaves out names, accounts and secrets.
+- [Fixes for a price](https://morpheuslord.github.io/stackweight/catalog/fix-a-price/) come with a file that proves them and
+  stays as a test. `stackweight report fix` checks it, and so does every pull request: without the change the wrong amount has
+  to come out, with it the right one, also with the whole official list.
+- A form and a [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) to compare Stackweight with a real bill or
+  a real load, and `stackweight report bill`, which writes the lines for it.
 - An early version of the [security map](https://morpheuslord.github.io/stackweight/getting-started/security-map/), an optional
   step after a deployment that is off by default. Nothing else in Stackweight uses it or needs access to an account:
   [cloudg](https://github.com/morpheuslord/cloudg) reads your account, and `stackweight security` shows what runs over your

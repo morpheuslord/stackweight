@@ -139,9 +139,13 @@ Leave `COMPOSE_PROFILES=postgres-upgrade` out.
 No new setting is needed. The compose file has a new optional container, [the cloud scanner](security-scan.md), which starts
 only with the profile `security-scan`. Put the new file in place, with your own edits, if you want to use it.
 
-The newest scan of each open branch and the live one are computed again in the background, because 1.1.0 fixes how
-work that is always there and idle functions are counted. How many users a system holds can go up, and what it costs can
-change. The history of the project says so on the scan.
+The newest scan of each open branch and the live one are computed again in the background, and the history of the project
+says so on the scan. Two things can change:
+
+- **What it costs**, where a usage figure was missing. 1.0.2 left such a charge out; 1.1.0
+  [works the figure out](../getting-started/estimate.md#figures-nobody-gave), and the total says how much of it that is. With a
+  load definition or your own figures the cost mostly stays the same. New prices come with the next price pull.
+- **How many users it holds**, which can go up, because work that is always there and idle functions are counted as they are.
 
 ### From PostgreSQL 16 to 19
 
