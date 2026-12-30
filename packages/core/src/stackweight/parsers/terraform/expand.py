@@ -29,6 +29,7 @@ from stackweight.parsers.terraform.hclvalues import (
     type_name,
 )
 from stackweight.parsers.terraform.loader import BLOCK_MARKER, LABELS_KEY, BlockKind, RawBlock
+from stackweight.parsers.terraform.overrides import blocks_of
 from stackweight.parsers.terraform.pointing import pointed_at
 from stackweight.parsers.terraform.scope import Preevaluated, Scope
 
@@ -135,7 +136,8 @@ def _single(
 ) -> list[ExpandedInstance]:
     """Return the one instance, or none where OpenTofu's ``lifecycle.enabled`` is false."""
     lifecycle = body.get("lifecycle")
-    switch = lifecycle[0].get("enabled") if isinstance(lifecycle, list) and lifecycle else None
+    first = lifecycle[0] if isinstance(lifecycle, list) and lifecycle else None
+    switch = first.get("enabled") if isinstance(first, dict) else None
     if switch is None:
         return [_instance(address, None, scope, body, evaluator)]
     on = evaluator.evaluate(switch, scope)
@@ -200,8 +202,8 @@ def expand_dynamic(
             out[key] = [expand_dynamic(v, scope, evaluator) for v in value]
         else:
             out[key] = value
-    for spec in body.get("dynamic", []):
-        if not _is_block(spec) or not spec.get(LABELS_KEY):
+    for spec in blocks_of(body, "dynamic"):
+        if not spec.get(LABELS_KEY):
             continue
         name = spec[LABELS_KEY][0]
         generated = _generate(spec, scope, evaluator)
@@ -226,7 +228,7 @@ def _generate(
         pairs = Unknown.of(f"dynamic {name}: {exc}")
     if isinstance(pairs, Unknown):
         return Preevaluated(pairs, detail.provenance, spec)
-    contents = [c for c in spec.get("content", []) if _is_block(c)]
+    contents = blocks_of(spec, "content")
     template = contents[0] if contents else {}
     generated: list[Preevaluated] = []
     for key, item in pairs:

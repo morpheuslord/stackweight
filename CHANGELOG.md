@@ -7,13 +7,6 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html), written as PEP 
 for Python packaging. 1.0.0 is the first stable release; the 1.0.0.devN pre-releases that
 came before it are summed up in its entry.
 
-## [Unreleased]
-
-### Changed
-
-- Smaller wording fixes in the web app: a chart says "primary standby" for the copy of a database, a single block reads "1
-  entry", a full coverage says "nothing to review", and pointing at the source of a value says what the word means.
-
 ## [1.1.0.dev1] - 2026-12-30
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
@@ -124,6 +117,8 @@ where a usage figure was missing: the total says how much of it is worked out, a
 
 ### Changed
 
+- Smaller wording fixes in the web app: a chart says "primary standby" for the copy of a database, a single block reads "1
+  entry", a full coverage says "nothing to review", and pointing at the source of a value says what the word means.
 - The list of projects takes a third of the time with 300 projects and 30,000 scans, and no longer holds up everybody
   else: with 25 people at once, half of the pages are there in 0.6 seconds and not in 3.5. The
   [figures and the method](https://morpheuslord.github.io/stackweight/benchmarks/speed/) are on the docs site, and
@@ -133,6 +128,8 @@ where a usage figure was missing: the total says how much of it is worked out, a
 
 ### Fixed
 
+- A Terraform file with a block name used as an argument, such as `dynamic = 0`, stopped the whole scan with an error. The
+  rest of the file is read now.
 - A stack that was uploaded as a zip and later sent from a terminal in its repository was counted twice, as two
   deployments. The terminal now finds the uploaded one and goes on from it. Where 1.0.2 already counted a project twice, the
   next push from that repository makes it one again.
