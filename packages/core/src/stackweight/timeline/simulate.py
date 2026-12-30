@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import accumulate
-from typing import Final
+from typing import Final, NamedTuple
 
 from stackweight.estimate.serving import (
     BY_REQUEST,
@@ -29,6 +29,7 @@ from stackweight.timeline.apart import Part
 from stackweight.timeline.calendar import MONDAY, Agenda, Clock, agenda_of
 from stackweight.timeline.capacity_provider import ManagedHosts, TaskShare
 from stackweight.timeline.carried import needed_containers
+from stackweight.timeline.certainty import CERTAIN_BELOW
 from stackweight.timeline.distribution import (
     gamma_quantiles,
     gamma_share,
@@ -58,7 +59,7 @@ from stackweight.timeline.parts import Division, Shown, Split, parts_of, shown
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.readers.aws_functions import Kept
 from stackweight.timeline.refill import Refill
-from stackweight.timeline.respond import distribution, moments
+from stackweight.timeline.respond import Busy, Conditions, distribution, moments
 from stackweight.timeline.retrying import Retries
 from stackweight.timeline.scaler import Hosts, Room, Scaler, Watch
 from stackweight.timeline.scaling import Scaling
@@ -324,6 +325,20 @@ def _changes(model: LoadModel, station: int) -> bool:
     return found.autoscale is not None or found.grows is not None
 
 
+class Luck(NamedTuple):
+    """Three plays of a load, maybe with longer steps than the run they belong to.
+
+    Attributes:
+        usual: Scaling notices a rise after the average time.
+        early: Before nine of ten times.
+        late: After nine of ten.
+    """
+
+    usual: Series
+    early: Series
+    late: Series
+
+
 @dataclass(slots=True)
 class Run:
     """The outcome of a simulation.
@@ -339,6 +354,8 @@ class Run:
         happenings: What goes wrong on the way.
         healed: When a group had other instances for those an event took, by pool and event.
         machine_changes: Changes of the machines under containers, by the address of their group.
+        luck: The figures of the same load when scaling notices it early, and when late, where that
+            makes a difference.
     """
 
     step_s: float
@@ -351,6 +368,27 @@ class Run:
     happenings: Sequence[Happening] = ()
     machine_changes: dict[str, list[Change]] = field(default_factory=dict)
     healed: dict[tuple[int, Happening], float] = field(default_factory=dict)
+    luck: Luck | None = None
+
+    def wait_for_scaling(self, model: LoadModel) -> set[int]:
+        """Return the pools with a limit close to full where instances are added for it.
+
+        How long requests wait then depends on when that is noticed.
+        """
+        series, full = self.series, CERTAIN_BELOW
+        grows = {p for p, changes in self.changes.items() if any(map(_notices, changes))}
+        tables = {s for s, changes in self.table_changes.items() if any(map(_notices, changes))}
+        near = {
+            at.pool for s, at in enumerate(model.stations)
+            if (at.pool in grows or s in tables) and max(series.use[s], default=0.0) >= full
+        }  # fmt: skip
+        doors = {p for p, use in series.worker_use.items() if max(use, default=0.0) >= full}
+        return near | (doors & grows)
+
+
+def _notices(change: Change) -> bool:
+    """Whether instances were added because a metric asked for them."""
+    return change.after > change.before and change.why not in ("plan", "forecast")
 
 
 @dataclass(slots=True)
@@ -395,12 +433,16 @@ def _joined(parts: Sequence[tuple[float, Outcome]]) -> Outcome:
 
 @dataclass(frozen=True, slots=True)
 class _Timing:
-    """When the simulation takes place: its clock, its first and last second, and its period."""
+    """When the simulation takes place: its clock, its first and last second, and its period.
+
+    ``luck`` is that of the scaling: how much later than on average it looks.
+    """
 
     clock: Clock
     begin: float
     end: float
     repeats: float
+    luck: float = 0.0
 
     def agenda(self, rule: Scaling) -> Agenda:
         """Lay a group's plans over it."""
@@ -448,6 +490,7 @@ class _Simulation:
                     drain=dispatch.drain if dispatch is not None else 0.0,
                     agenda=timing.agenda(rule), repeats=timing.repeats,
                     admits=_admitted(pool), phase=0.5, whole=rule.jobs is None,
+                    luck=timing.luck,
                 )  # fmt: skip
                 self.scalers[p] = scaler
                 self.system.ready[p] = scaler.ready
@@ -492,7 +535,7 @@ class _Simulation:
                 )  # fmt: skip
                 table = TableScaler(
                     rule, apply, start, whole=False, agenda=timing.agenda(rule), phase=0.5,
-                    decreases=shared,
+                    decreases=shared, luck=timing.luck,
                 )  # fmt: skip
                 self.tables[s] = table
                 self.system.capacity[s] = table.ready
@@ -544,7 +587,7 @@ class _Simulation:
             [i for i, a in enumerate(model.actions) if a.handler == p or i in at_work]
             for p, at_work in enumerate(_at_work(model))
         ]
-        self.shapes: dict[tuple[int, int, int], list[float]] = {}
+        self.shapes: dict[tuple[int, ...], list[float]] = {}
 
     def _room(self, p: int, pool: Pool) -> Room | None:
         """Return the machines a pool's instances need: its own, or a cluster's nodes."""
@@ -1206,8 +1249,19 @@ class _Simulation:
             mean, variance = outcome.mean[i], outcome.variance[i]
             if not action.external or i in self.system.shed or variance <= 0:
                 continue
+            if mean + 8 * math.sqrt(variance) >= limit and any(self.system.behind):
+                # The queue at old instances gets shorter while somebody waits there, so nearly
+                # nobody outlasts it who would with a queue that stays. Its average alone counts.
+                at = self._all_alike(self.system.met)
+                mean, variance, *_ = moments(self.system.seen[i], i, self.model.stations, at)
             if mean + 8 * math.sqrt(variance) >= limit:
                 outcome.kept[i] *= gamma_share(mean, variance, limit)
+
+    def _all_alike(self, at: Conditions) -> Conditions:
+        """Return the conditions with the average queue at old and new instances."""
+        busy = [replace(one, apart=()) if one.apart else one for one in at.busy]
+        views = {p: found for p, found in at.views.items() if self.system.parts[p]}
+        return replace(at, busy=busy, views=views)
 
     # Recording ---------------------------------------------------------------------------------
 
@@ -1320,27 +1374,25 @@ class _Simulation:
         if spread <= 0:
             return found
         system, action = self.system, self.system.seen[i]
-        odd = any(
-            leg.station >= 0
-            and (system.busy[leg.station].pauses or system.busy[leg.station].wait_shape)
-            for leg in action.legs
-        )
-        unlike = action.handler >= 0 and bool(system.parts[action.handler])
-        if not odd and not unlike:
+        busy = {leg.station: system.busy[leg.station] for leg in action.legs if leg.station >= 0}
+        odd = any(one.pauses or one.wait_shape for one in busy.values())
+        unlike = system.met.views.get(action.handler, ())
+        behind = () if unlike else _where_queues_differ(busy, system.met)
+        kinds = unlike or behind
+        if not odd and not kinds:
             halves = halves_of(action, i, self.model.stations, system.met)
             return found if halves is None else halves.quantiles(mean, _LEVELS)
         # The more kinds of instances there are, the longer one distribution takes to work out.
         near = 5 if unlike else 10
-        like = (i, round(near * math.log(mean)), round(near * math.log(spread)))
+        like = (i, round(near * math.log(mean)), round(near * math.log(spread)), *(
+            round(near * share) for share, _ in behind
+        ))  # fmt: skip
         off = self.shapes.get(like)
         if off is None and not odd:
-            now = system.met
-            kinds = [
-                (share, *moments(action, i, self.model.stations, one)[:2])
-                for share, one in now.views.get(action.handler, ())
-            ]
-            real = mixed_quantiles(kinds, _LEVELS)
-            known = gamma_quantiles(*moments(action, i, self.model.stations, now)[:2], _LEVELS)
+            each = [(n, *moments(action, i, self.model.stations, one)[:2]) for n, one in kinds]
+            real = mixed_quantiles(each, _LEVELS)
+            whole_time = moments(action, i, self.model.stations, system.met)[:2]
+            known = gamma_quantiles(*whole_time, _LEVELS)
             off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
         elif off is None:
             whole = distribution(action, i, self.model.stations, system.met)
@@ -1348,6 +1400,22 @@ class _Simulation:
             real = percentiles(whole, _LEVELS)
             off = self.shapes[like] = [a / max(b, 1e-9) for a, b in zip(real, known, strict=True)]
         return list(accumulate((a * b for a, b in zip(found, off, strict=True)), max))
+
+
+def _where_queues_differ(
+    busy: Mapping[int, Busy], at: Conditions
+) -> tuple[tuple[float, Conditions], ...]:
+    """Return the conditions at each kind of instance of the group whose queues are least alike."""
+    longest = max(busy, key=lambda s: max((b.backlog_ms for _, b in busy[s].apart), default=0.0),
+                  default=-1)  # fmt: skip
+    if longest < 0 or not busy[longest].apart:
+        return ()
+    out = []
+    for share, there in busy[longest].apart:
+        every = list(at.busy)
+        every[longest] = there
+        out.append((share, replace(at, busy=every)))
+    return tuple(out)
 
 
 def _turns(before: Sequence[float], rows: Rows) -> bool:
@@ -1410,6 +1478,7 @@ def simulate(
     clock: Clock = MONDAY,
     pace: Pace | None = None,
     others: Others | None = None,
+    luck: float = 0.0,
 ) -> Run:
     """Run ``model`` through ``curve``.
 
@@ -1422,6 +1491,8 @@ def simulate(
         clock: The date and time of its first second, which plans go by.
         pace: Takes down how long the steps are, for parts of the stack to be played by themselves.
         others: The rest of the stack, when the model is such a part.
+        luck: How much later than on average scaling notices what happens, from -1 to 1
+            (:class:`~stackweight.timeline.tracker.Tracker`).
     """
     curves = [(per_action or {}).get(i, curve) for i in range(len(model.actions))]
     step, count = curve.step_s, len(curve.values)
@@ -1433,7 +1504,7 @@ def simulate(
         pace.rounds = before
     begin = -before * count * step if turns else -_SETTLE_S
     repeats = curve.duration_s if turns and curve.duration_s % 3600 < 1 else 0.0
-    timing = _Timing(clock, begin, curve.duration_s, repeats)
+    timing = _Timing(clock, begin, curve.duration_s, repeats, luck)
     run = _Simulation(model, curves, happenings, cold_cache, timing, pace, others)
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:

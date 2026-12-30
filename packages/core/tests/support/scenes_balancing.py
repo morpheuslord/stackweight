@@ -152,7 +152,9 @@ spec:
                 code.deployment(), code.service(), code.hpa(), code.deployment("next"),
                 code.service("next"), code.hpa(name="next"), route))},
             split, 4.0, PODS, (workload(), workload(address=beta)),
-            flows=(Flow("go", ((0, 0.8), (1, 0.2))),), reading=30,
+            # Only chance adds a third pod to the second group: in 24 runs after 12 to 25 minutes,
+            # and in a third of them never. Three runs say nothing about when.
+            flows=(Flow("go", ((0, 0.8), (1, 0.2))),), reading=30, runs=12,
         ),
     ]  # fmt: skip
 

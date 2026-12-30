@@ -39,7 +39,7 @@ class Busy:
         use: Share of its servers in use.
         chance: The chance that an arrival waits.
         wait_ms: The average wait of those that wait, first come, first served.
-        backlog_ms: The time a queue left over from an overload adds. It is the same for
+        backlog_ms: The time a queue left over from an overload adds. In a line it is the same for
             everyone who arrives now, so it moves the response time without spreading it.
         stretch: For shared stations: the average extra time, as a multiple of the
             request's own work.
@@ -141,7 +141,8 @@ def leg_time(
     if busy.pauses is not None:
         held: Part = busy.pauses.part(base, _units(leg, station, action), leg.spread, visits)
         if busy.backlog_ms > 0:
-            held = Sum((held, Fixed(visits * busy.backlog_ms)))
+            behind = visits * busy.backlog_ms
+            held = Sum((held, Gamma(behind, _uneven(leg, station) * behind * behind)))
         return *leg_moments(leg, stations, action, at), held
     wait = Delayed(busy.chance, busy.wait_ms, busy.wait_scv, busy.wait_shape)
     base += visits * busy.backlog_ms
@@ -192,7 +193,8 @@ def leg_moments(
         return mean, leg.spread * mean * mean + delay
     if busy.pauses is not None:
         held = busy.pauses.part(base, _units(leg, station, action), leg.spread, visits)
-        return held.mean + visits * busy.backlog_ms, held.variance
+        behind = visits * busy.backlog_ms
+        return held.mean + behind, held.variance + _uneven(leg, station) * behind * behind
     if_waiting = busy.wait_ms
     wait = chance * if_waiting
     wait_variance = (1 + busy.wait_scv) * chance * if_waiting * if_waiting - wait**2
@@ -201,6 +203,15 @@ def leg_moments(
         wait_variance = visits * (wait_variance + wait * wait) - (visits * wait) ** 2
         return mean, own_variance + wait_variance
     return mean, own_variance + visits * wait_variance
+
+
+def _uneven(leg: Leg, station: Station) -> float:
+    """Return how much the wait for a crowd varies, squared and over its average.
+
+    Where a CPU is shared, twice the work takes twice as long beside the same others. In a line
+    everybody waits for all who came before.
+    """
+    return leg.spread if station.order in ("shared", "sliced") else 0.0
 
 
 def _either(each: Sequence[tuple[float, float, float]]) -> tuple[float, float]:

@@ -7,6 +7,24 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html), written as PEP 
 for Python packaging. 1.0.0 is the first stable release; the 1.0.0.devN pre-releases that
 came before it are summed up in its entry.
 
+## [Unreleased]
+
+### Changed
+
+- The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
+  holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
+  had not been used before, 55% of a simulator's figures fall into the range, up from 32%.
+- An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
+  takes the average time now, whatever the second.
+
+### Fixed
+
+- The slowest answers of an overloaded container with a CPU limit were far too fast. Its threads share the CPU time, so work that is
+  three times as long also waits three times as long. In one spike the 95th percentile was 46 seconds where a simulator has 126;
+  it is 113 now.
+- When instances join while others have a long queue, a request that comes to an old one waits for all of it and the others don't
+  wait. The average was right, but the 95th percentile showed about the average.
+
 ## [1.1.0.dev1] - 2026-12-30
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and

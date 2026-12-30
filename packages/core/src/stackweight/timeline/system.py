@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache, partial
 from typing import Final, NamedTuple
 
-from stackweight.timeline.apart import Part, Share, divide, merge, views
+from stackweight.timeline.apart import Part, Share, by_queue, divide, merge, views
 from stackweight.timeline.awaiting import Reply, asked, awaited_first, reached
 from stackweight.timeline.bursts import ALWAYS, bursts
 from stackweight.timeline.facts import value_of
@@ -250,6 +250,8 @@ class System:
         older: Instances that had a backlog when others were added, by pool: how many, and the
             requests in and before each. New instances take new requests; those that already wait
             stay where they are, so the queues differ until both are as long.
+        behind: What waiting there means for a request, by pool: the chance of coming to such
+            instances, and how much longer it takes than at the newest, in milliseconds.
         ahead: What those instances finish more of than as many new ones, in units a second of the
             CPU, by pool.
         wobble: How much of the queue at each station is chance (:class:`Moved`); the rest is there
@@ -302,6 +304,7 @@ class System:
         self.worker_use = [0.0] * len(pools)
         self.occupied = [0.0] * len(pools)
         self.older: list[list[tuple[float, float]]] = [[] for _ in pools]
+        self.behind: list[tuple[tuple[float, float], ...]] = [()] * len(pools)
         self.ahead = [0.0] * len(pools)
         self.parts: list[list[Part]] = [[] for _ in pools]
         self.blind = [0.0] * len(pools)
@@ -359,6 +362,9 @@ class System:
             self.busy, self.waiting, self.slower, self.cold, self.door_scv, self.replies
         )
         found = {p: views(now, p, parts) for p, parts in enumerate(self.parts) if parts}
+        for p, behind in enumerate(self.behind):
+            if behind and p not in found and self.model.pools[p].workers is not None:
+                found[p] = by_queue(now, p, behind)
         if found:
             now.views = found
         return now
@@ -1048,6 +1054,7 @@ class System:
             an average arrival waits, in milliseconds.
         """
         total = self.ready[p]
+        self.behind[p] = ()
         rest = max(total - sum(count for count, _ in self.older[p]), 0.0)
         extra = refused = 0.0
         let_in = [(rest * (1 - newest.lost), newest.present)]
@@ -1066,6 +1073,10 @@ class System:
         if arrivals > 0:
             average = sum(n * there for n, there in let_in) / arrivals
             later_ms = (average - newest.present) / newest.full * 1000
+            self.behind[p] = tuple(
+                (n / arrivals, (there - newest.present) / newest.full * 1000)
+                for n, there in let_in[1:]
+            )
         apart = max(_ALIKE * max(there for _, there in still), 1.0)
         self.older[p] = _alike([x for x in still if abs(x[1] - newest.present) > apart], apart)
         return extra, later_ms
@@ -1321,15 +1332,20 @@ class System:
             extra = 0.0
             if index == pool.cpu:
                 self.ahead[station.pool] = 0.0
+                self.behind[station.pool] = busy.apart = ()
             if index == pool.cpu and self.older[station.pool] and full > 0:
                 move = partial(_moved, level, arriving, full, length, room)
                 newest = _Queue(present, finished, full, dropped, failed)
                 extra, ahead = self._work_off(station.pool, met, kept, move, hold, newest)
                 self.used[index] += extra * mean
                 self.ahead[station.pool] = extra * mean
-                busy.backlog_ms += ahead
-                busy.stretch += ahead * full / 1000 / servers
-                busy.certain += ahead * full / 1000 / servers
+                fresh, each = replace(busy), full / 1000 / servers
+                _wait_longer(busy, ahead, each)
+                if found := self.behind[station.pool]:
+                    rest = 1 - math.fsum(share for share, _ in found)
+                    busy.apart = ((rest, fresh), *(
+                        (share, _wait_longer(replace(fresh), ms, each)) for share, ms in found
+                    ))  # fmt: skip
             self._spend(index, station, count, self.used[index] / count, lasting, length)
             # More than arrives passes while a backlog is worked off.
             passed = finished / arriving if arriving > 0 else 1.0
@@ -1780,6 +1796,7 @@ class System:
             self.wobble[cpu] = self.door_wobble[p]
         self.occupied[p] = 1.0 if over else min(within / places, 1.0)
         extra = ahead = 0.0
+        self.behind[p] = ()
         if self.older[p] and full > 0 and length is not None and hold is not None:
             room = _room(pool, places)
             move = partial(_let_through, inside, arriving, length, room)
@@ -2519,6 +2536,14 @@ def _moved(
 ) -> Moved:
     """Move the queue of one older instance over a step."""
     return settle(level, present, arriving, full, length, room)
+
+
+def _wait_longer(busy: Busy, more_ms: float, each: float) -> Busy:
+    """Let everybody wait for more requests first, of which ``each`` are done in a millisecond."""
+    busy.backlog_ms += more_ms
+    busy.stretch += more_ms * each
+    busy.certain += more_ms * each
+    return busy
 
 
 def _alike(queues: Sequence[tuple[float, float]], apart: float) -> list[tuple[float, float]]:

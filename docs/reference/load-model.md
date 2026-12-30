@@ -88,6 +88,10 @@ more often, the longer it is and the more there are. So most requests are not he
 and a few stand still for many periods; the percentiles come from the three together. Work that runs
 through many periods is never delayed more than by a CPU as slow as the limit, which is the upper bound.
 
+A crowd that an overload has left is another matter. The threads in the container share the CPU time, so work that
+needs three times as much of it is there three times as long beside the same others. Only a program that does one
+thing at a time lets everybody wait the same.
+
 A balancer that goes round or looks for the fewest requests saves containers more than it saves
 ordinary servers. A container with CPU time left is ahead of a CPU as slow as the limit, by all the
 CPU time of a period when it begins and by none at its end. Only a longer line stands still, and of
@@ -276,7 +280,7 @@ what fails until then, only a load profile shows.
 Close to full, a queue lives from chance. Two measurements of the same system at 95% can differ by
 half. Where something on an action's way is more than 85% busy, the result therefore says
 `certain: false` and gives a low and a high end as well. Eight of ten measurements of ten minutes
-should fall between them. Five things make a measurement differ from the figure:
+should fall between them. Six things make a measurement differ from the figure:
 
 - chance over a long time: a relative standard deviation of `2 sqrt((Ca² + Cs²) / 2) / ((1 - p) sqrt(n))`
   for `n` requests at one instance (Whitt, 1989, "Planning queueing simulations"), which grows with
@@ -292,7 +296,15 @@ should fall between them. Five things make a measurement differ from the figure:
   their connection, chance decides once which instance has most of them. The ends then also hold what
   one of ten draws stays under and what one of ten is above. A draw that takes the fullest instance
   over its limit makes a queue that grows for all of the ten minutes, so the high end can be many
-  times the figure. The range is given from the load on at which such a draw is more than 85% busy.
+  times the figure. The range is given from the load on at which such a draw is more than 85% busy;
+- the moment at which scaling notices: a load doesn't rise when a platform looks at its metrics. While a
+  load waits for new instances, every second more makes the queue longer, so the same load is played twice
+  more, with readings that come as early as one of ten times and as late as one of ten. An alarm reads its
+  metric once a period, which makes 0.4 periods before or after the middle. A control loop as the
+  HorizontalPodAutoscaler looks by a clock of its own at what another one has read, which makes 0.55. The ends
+  hold the shorter and the longer queue, also after the new instances are there. In a spike fewer than eight of
+  ten measurements fall between them, above all once the new instances serve: the
+  [benchmarks](../benchmarks/index.md#answers-during-a-sudden-spike) have the figures.
 
 The time spent queueing is taken to vary like a gamma time with these together, so a range of few
 requests is not even: most measurements are shorter than the figure, a few much longer. The 95th
@@ -473,7 +485,9 @@ launch and are paid for from the launch. For target tracking the wanted count is
 cooldown or the warm-up says whether that adds anything. While the cooldown of Application Auto Scaling
 lasts, what was added counts as part of what is asked for next, so only a larger change goes through. A
 SageMaker endpoint and an ElastiCache cluster take the next change when the last one is done. Nobody lines up the periods of a metric with the
-load, so a limit that is passed is taken to be passed in the middle of one. A CPU cannot be more than 100% busy, so with a target of 50% one
+load, so a limit that is passed is taken to be passed in the middle of one. A control loop looks at the
+average of the last period again and again, so there it is that average that passes the limit half a period
+before the next look. A CPU cannot be more than 100% busy, so with a target of 50% one
 decision at most doubles a group, however large the load is. That is why spikes outrun it.
 
 A group may have several rules, each with its own metric, period and delay. It grows to the largest count that
@@ -615,7 +629,8 @@ changes, node pools that AKS or GKE make themselves, a MachineAutoscaler of Open
 When instances join a group that has a backlog, every one gets as many of the new requests, but
 requests that already wait stay where they are, as behind a load balancer. So the first ones stay
 full and may go on refusing while the new ones have room: their queues are followed apart until both
-are as long. Work from a queue is taken by whoever is free.
+are as long. Some answers then take as long as the queue at an old instance and the others no time, and the
+percentiles are those of this mix. Work from a queue is taken by whoever is free.
 
 **Chance adds instances too.** With few requests the CPU use of a quarter of a minute is not that of the
 hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
@@ -968,7 +983,7 @@ result lists the ones it used under `assumptions`.
 | `gp2.iops_per_gib` | Baseline of a gp2 volume (at least 100) | 3 IOPS/GiB | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp3.iops` | Included with a gp3 volume; it never bursts | 3000 IOPS | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
 | `gp3.throughput_mib` | Included with a gp3 volume | 125 MiB/s | [documented](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html), read 2026-12-25 |
-| `hpa.metric_delay_s` | Age of the CPU figure it reads | 15 s | [derived](https://github.com/kubernetes-sigs/metrics-server/blob/master/FAQ.md#how-often-metrics-are-scraped), read 2026-12-25. metrics-server asks every 15 seconds for what the kubelet works out as often; on average half of each has passed |
+| `hpa.metric_delay_s` | Age of the CPU figure it reads | 15 s | [derived](https://github.com/kubernetes-sigs/metrics-server/blob/master/FAQ.md#how-often-metrics-are-scraped), read 2026-12-25. metrics-server asks every 15 seconds for what the kubelet works out every 10 to 20 (defaultHousekeepingInterval, and as much again by chance); on average half of each has passed |
 | `hpa.metric_window_s` | Time a new pod has to be ready before its CPU counts: one window of the metric | 15 s | [documented](https://github.com/kubernetes-sigs/metrics-server/blob/master/FAQ.md#how-often-metrics-are-scraped), read 2026-12-26. the controller leaves out figures from before one window after the pod became ready |
 | `hpa.period_s` | How often a HorizontalPodAutoscaler looks at its metric | 15 s | [documented](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25 |
 | `hpa.pod_metric_delay_s` | Age of a figure that the pods count themselves, such as requests a second | 7.5 s | [assumed](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), read 2026-12-25. an adapter that asks the pods every 15 seconds is assumed; on average half has passed, and the kubelet has no part in it |

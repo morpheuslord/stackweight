@@ -34,6 +34,10 @@ _LIKE_A_QUEUE: Final[frozenset[ScalingMetric]] = frozenset(
 _NOT_WAKING: Final[frozenset[ScalingMetric]] = frozenset({"cpu", "memory"})
 """What cannot start the first instance, because without one there is nothing to measure."""
 _SMALL: Final = 1e-9
+_ONE_CLOCK: Final = 0.4
+_TWO_CLOCKS: Final = 1 - math.sqrt(0.2)
+"""What nine of ten moments are before, as a share of a period from the middle: any moment of one
+period, and the sum of two such."""
 _NORMAL: Final = NormalDist()
 
 
@@ -68,6 +72,8 @@ class Tracker:
         phase: The share of a period that has passed when it starts; 0 when the moments of its
             readings are known.
         practised: New instances have worked for a while when their figures begin to count.
+        luck: By how much its readings come later than on average, from -1 to 1: the earliest that
+            one of ten times beats, and the latest.
     """
 
     rule: Scaling
@@ -80,6 +86,7 @@ class Tracker:
     blind: bool = False
     phase: float = 0.0
     practised: bool = False
+    luck: float = 0.0
     _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
@@ -102,6 +109,21 @@ class Tracker:
     def due(self) -> float:
         """When the next reading can be used."""
         return self._pending[0][0] if self._pending else math.inf
+
+    @property
+    def _delay(self) -> float:
+        """Seconds after which a reading can be used.
+
+        A load doesn't rise when a platform looks. A metric is read once a period, so the reading
+        that shows a rise comes at any moment of one, 0.4 of it before or after the middle in eight
+        of ten cases. A control loop looks by a clock of its own at what another one has read. Eight
+        of ten sums of two such moments are within 0.55 of a period.
+        """
+        rule = self.rule
+        if not self.luck or self.phase <= 0:
+            return rule.delay
+        apart = _TWO_CLOCKS if rule.looks_again else _ONE_CLOCK
+        return max(rule.delay + self.luck * apart * rule.period, 0.0)
 
     @property
     def is_shared(self) -> bool:
@@ -138,11 +160,17 @@ class Tracker:
         self._before = metric
         seen, self._seen = self._seen, self._shows(metric, step)
         passes = seen <= self._limit < self._seen and self.over == 0 and not self._moved
-        if passes and self.phase > 0 and step < rule.period and not rule.looks_again:
+        # What a control loop reads at one moment is there or not when it looks, whenever it came.
+        by_moments = rule.looks_again and rule.metric in _AT_THE_MOMENT
+        if passes and self.phase > 0 and step < rule.period and not by_moments:
             # Nobody knows where in a period the metric passes its limit. On average half of the
             # period is over then, wherever the last one began.
             until = self._sum / self._seconds if self._seconds > 0 else before
             self._seconds = rule.period / 2
+            if rule.looks_again:
+                # A control loop asks again and again, and the first average that is over the limit
+                # is one that has enough of the higher load in it.
+                self._seconds *= 1 - min(2 * (self._limit - until) / (metric - until), 1.0)
             self._sum = until * self._seconds
             self._moved = True  # only once, or a metric around its limit would never be read
         while left > _SMALL:
@@ -172,7 +200,7 @@ class Tracker:
             wobble = math.sqrt(uneven / max(rule.period, rule.window))
             # A pod counts once a whole window of its CPU is there: it served when this one began.
             told = min(count, self._at_first) if rule.settles and rule.metric == "cpu" else count
-            self._pending.append((now - left + rule.delay, value, wobble, told))
+            self._pending.append((now - left + self._delay, value, wobble, told))
             self._sum = self._seconds = self._counted = 0.0
             self._moved = False
 

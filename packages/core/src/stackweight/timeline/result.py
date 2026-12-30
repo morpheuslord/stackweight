@@ -526,6 +526,34 @@ def _ranges(
     return low, high
 
 
+def _with_luck(
+    action: Shown, ends: tuple[list[float], list[float]] | None, luck: Sequence[Shown]
+) -> tuple[list[float], list[float]] | None:
+    """Widen the ends by what it makes when scaling notices a load early, or late.
+
+    Args:
+        action: The action.
+        ends: Its ends without that; None when nothing is close to full.
+        luck: The same action in the usual, the early and the late case; nothing when that makes no
+            difference.
+    """
+    if not luck:
+        return ends
+    p95 = action.figures[6]
+    low, high = ends if ends is not None else (list(p95), list(p95))
+    plays = list(zip(*(play.figures[6] for play in luck), strict=True))
+    joined = max(round(len(p95) / len(plays)), 1)
+    for n, time in enumerate(p95):
+        usual, *others = plays[min(n // joined, len(plays) - 1)]
+        if usual <= 0:
+            continue
+        least, most = (time * end(usual, *others) / usual for end in (min, max))
+        # What waits by chance and when it is noticed have nothing to do with each other.
+        low[n] = time - math.hypot(time - low[n], time - least)
+        high[n] = time + math.hypot(high[n] - time, most - time)
+    return [max(x, 0.0) for x in low], high
+
+
 def _range(model: LoadModel, series: Series, i: int) -> tuple[list[float], list[float]] | None:
     """Return the low and the high end of the 95th percentile of one of the model's actions."""
     times = series.p95[i]
@@ -574,8 +602,17 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
     size = max(1, math.ceil(count / MOST_POINTS))
     seen = series.shown(model)
     actions = [
-        _action(action, _ranges(model, series, action), size, _routes(model, series, action, size))
-        for action in seen
+        _action(
+            action,
+            _with_luck(
+                action,
+                _ranges(model, series, action),
+                [play.shown(model)[n] for play in run.luck or ()],
+            ),
+            size,
+            _routes(model, series, action, size),
+        )
+        for n, action in enumerate(seen)
     ]
     peaks = sorted(((max(u, default=0.0), s) for s, u in enumerate(series.use)), reverse=True)
     limits = []

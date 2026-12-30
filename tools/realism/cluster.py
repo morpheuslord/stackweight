@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import bisect
 import json
 import math
 import shutil
@@ -25,7 +26,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -77,6 +78,10 @@ _OOM_SCORE: Final = """version = 3
 hosts that don't let a container lower it; such a pod only has less protection when memory runs out.
 https://github.com/containerd/containerd/blob/main/docs/cri/config.md"""
 CPU_MS: Final = 10
+PATIENCE_S: Final = 20.0
+"""Seconds after which a client gives up."""
+FAILS: Final = 0.01
+"""Share of failed requests from which on a spike counts as too high."""
 LIMIT, REQUEST = 0.3, 0.2
 """CPUs a pod may use and asks for: eight of them fit beside k3s on three cores."""
 SLOT_S: Final = 10
@@ -86,6 +91,10 @@ CHANCES: Final = 12
 TARGET: Final = 60
 READY_S: Final = 4.0
 """Time from the wish for a pod to its first request, used until it has been measured."""
+MEMORY_KB: Final = 40.0
+"""Memory of a request that waits, used where it can't be measured."""
+AT_ONCE: Final = 400
+"""Requests sent within a moment to measure that."""
 SERVICE_PORT, INGRESS_PORT = 30080, 30081
 
 _POD: Final = """
@@ -335,16 +344,31 @@ class Cluster:
         for name in names:
             self.kubectl("-n", "shop", "rollout", "status", f"deployment/{name}", "--timeout=120s")
 
+    def held_kb(self, name: str) -> float:
+        """Return the memory that the programs of a Deployment's pods hold, in KiB."""
+        total = 0.0
+        for uid in self._pods(name):
+            script = (
+                f"cat $(find /sys/fs/cgroup -path '*pod{uid}/memory.stat' | head -1)"
+                " | grep -E '^(total_rss|anon) '"
+            )
+            total += float(docker("exec", self.id, "sh", "-c", script).split()[1]) / 1024
+        return total
+
+    def _pods(self, name: str) -> list[str]:
+        form = "jsonpath={.items[*].metadata.uid}"
+        return self.kubectl(
+            "-n", "shop", "get", "pods", "-l", f"app={name}", "-o", form
+        ).split()  # fmt: skip
+
     def cpu_ms(self, name: str) -> float:
         """Return the CPU time that the pods of a Deployment have used, in milliseconds."""
         return math.fsum(self.cpu_by_pod(name).values())
 
     def cpu_by_pod(self, name: str) -> dict[str, float]:
         """Return the same for each of its pods, by its ID."""
-        pods = self.kubectl("-n", "shop", "get", "pods", "-l", f"app={name}", "-o",
-                            "jsonpath={.items[*].metadata.uid}").split()  # fmt: skip
         used: dict[str, float] = {}
-        for uid in pods:
+        for uid in self._pods(name):
             script = (
                 f"cat $(find /sys/fs/cgroup -path '*pod{uid}/cpuacct.usage' | head -1) 2>/dev/null"
                 f" || cat $(find /sys/fs/cgroup -path '*pod{uid}/cpu.stat' | head -1)"
@@ -453,6 +477,8 @@ class Slot:
         median: What half of them stayed under.
         p95: What 95% of them stayed under.
         cpus: The CPUs that the pods used, where that was measured.
+        low: The low end of the range that is given for the 95%.
+        high: The high end of it.
     """
 
     begin: float
@@ -461,6 +487,8 @@ class Slot:
     median: float
     p95: float
     cpus: float = math.nan
+    low: float = math.nan
+    high: float = math.nan
 
 
 def slots(started: Sequence[float], took: Sequence[float], lasts: float) -> list[Slot]:
@@ -490,16 +518,36 @@ class Told:
 
 @dataclass
 class Result:
-    """One case."""
+    """One case.
+
+    Attributes:
+        case: Its name.
+        rate: Requests a second of the usual load.
+        cost_ms: CPU time of a request, measured before.
+        wait_ms: What it takes beside that.
+        ready_s: How long a pod takes to start.
+        memory_kb: Memory of a request that waits.
+        measured: What happened, a run each.
+        simulated: The simulator with loads and autoscalers of its own, before the run.
+        replayed: The simulator with the very requests of each run.
+        predicted: What Stackweight says before the run.
+        costs: The CPU time of a request in each run.
+        afterwards: What Stackweight says with that cost.
+        disturbed: What else went on.
+    """
 
     case: str
     rate: float
     cost_ms: float
     wait_ms: float
     ready_s: float
+    memory_kb: float = MEMORY_KB
     measured: list[Told] = field(default_factory=list)
     simulated: list[Told] = field(default_factory=list)
+    replayed: list[list[Told]] = field(default_factory=list)
     predicted: Told | None = None
+    costs: list[float] = field(default_factory=list)
+    afterwards: list[Told] = field(default_factory=list)
     disturbed: list[str] = field(default_factory=list)
 
 
@@ -511,7 +559,8 @@ def objects(case: Case) -> str:
     return f"{web}---{scaler}"
 
 
-def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: float) -> str:
+def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: float,
+               memory_kb: float = MEMORY_KB) -> str:  # fmt: skip
     """Describe what a request does and the load over time, as a user would."""
     at = "kubernetes.kubernetes_deployment.shop/web"
     return yaml.safe_dump(
@@ -520,14 +569,16 @@ def definition(case: Case, rate: float, cost: tuple[float, float], ready_s: floa
             "drivers": {"rate": {"kind": "count", "value": rate}},
             "services": {"network": {"kind": "api", "description": "The way and the client"}},
             "actions": {"request": {"rate": "drivers.rate", "request": {
-                "at": at, "memory": "1MiB", "steps": [
+                "at": at, "memory": f"{memory_kb:.0f}KiB", "steps": [
                 {"do": "compute", "time": f"{cost[0]:.4f}ms"},
                 {"do": "call", "to": "service.network", "wait": f"{cost[1]:.4f}ms"}]}}},
             # An event loop does one thing at a time. While a request waits for the network it takes
             # the next, so nothing limits how many are there at once.
             "runtime": [{"target": at, "order": "in_order",
                          "variability": round(_varies(cost[0]), 3), "ready_after": ready_s}],
-            "clients": {"timeout": "20s", "waits": 0.3},
+            "clients": {"timeout": f"{PATIENCE_S:.0f}s", "waits": 0.3,
+                        # The program never learns that a caller has gone, and does the work.
+                        "abandoned_work": True},
             "load_profile": {"kind": "points", "points": [list(p) for p in case.points],
                              "duration": case.lasts, "step": 5, "repeats": False},
         },
@@ -561,8 +612,10 @@ def predict(case: Case, text: str) -> Told:
     served = action["served_per_s"]
     whole = sum(served)
     by_slot: dict[int, list[tuple[float, ...]]] = {}
-    for t, *one in zip(times, action["offered_per_s"], action["mean_ms"], action["p50_ms"],
-                       action["p95_ms"], strict=True):  # fmt: skip
+    p95 = action["p95_ms"]
+    for t, *one in zip(times, action["offered_per_s"], action["mean_ms"], action["p50_ms"], p95,
+                       [math.nan] * len(times), action["p95_low_ms"] or p95,
+                       action["p95_high_ms"] or p95, strict=True):  # fmt: skip
         by_slot.setdefault(int(t / SLOT_S), []).append(tuple(one))
     seen = [
         Slot(n * SLOT_S, *(statistics.fmean(column) for column in zip(*rows, strict=True)))
@@ -597,24 +650,44 @@ def _changes(series: Sequence[tuple[float, float]]) -> list[tuple[float, float]]
     return out
 
 
-def simulate(case: Case, rate: float, cost: tuple[float, float], ready_s: float,
-             seed: int) -> Told:  # fmt: skip
-    """Play the case with the simulator of the test matrix."""
+def simulate(case: Case, rate: float, cost: tuple[float, float], ready_s: float, seed: int,
+             due: Sequence[float] = ()) -> Told:  # fmt: skip
+    """Play the case with the simulator of the test matrix.
+
+    ``due`` are the moments at which requests come; without them they are random as well.
+    """
     world = World(seed)
     fleet = Fleet(world, count=2, cores=1, quota=LIMIT, host_cores=1, work=cost[0] / 1000,
                   wait=cost[1] / 1000, waiting=100_000, ready_after=ready_s,
                   spread=_varies(cost[0]), balancer=Balancer(drain=10.0),
                   in_order=True)  # fmt: skip
-    PodAutoscaler(fleet, 2, 8, (PodMetric("cpu", TARGET, REQUEST),), case.up, case.down).begin()
+    PodAutoscaler(
+        fleet,
+        2,
+        8,
+        (PodMetric("cpu", TARGET, REQUEST),),
+        case.up,
+        case.down,
+    ).begin()
     counted = Counted(begun=0.0)
     most = rate * max(m for _, m in case.points)
-    world.arrivals(lambda t: rate * case.level(t), most, case.lasts,
-                   lambda: world.start(fleet.request(counted)))  # fmt: skip
-    world.run(case.lasts)
-    took = [1000 * t for t in counted.times]
-    seen = slots(counted.started, took, case.lasts)
-    return Told(fleet.served.counts, statistics.fmean(took), 1000 * counted.quantile(0.95),
-                counted.failed / counted.offered, max(s.mean for s in seen), seen)  # fmt: skip
+
+    def comes() -> None:
+        world.start(fleet.request(counted))
+
+    for moment in due:
+        world.at(moment, comes)
+    if not due:
+        world.arrivals(lambda t: rate * case.level(t), most, case.lasts, comes)
+    world.run(case.lasts + PATIENCE_S)
+    # A client that has waited for so long is gone.
+    pairs = [(at, 1000 * t) for at, t in zip(counted.started, counted.times, strict=True)
+             if t < PATIENCE_S]  # fmt: skip
+    took = [t for _, t in pairs]
+    seen = slots([at for at, _ in pairs], took, case.lasts)
+    return Told(fleet.served.counts, statistics.fmean(took),
+                sorted(took)[int(0.95 * len(took))], 1 - len(took) / counted.offered,
+                max(s.mean for s in seen), seen)  # fmt: skip
 
 
 def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Watch) -> Result:
@@ -626,7 +699,7 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
 
     def send(rate: Callable[[float], float], most: float, seconds: float, seed: int) -> Sample:
         return asyncio.run(run(cluster.host, SERVICE_PORT, "/cpu", rate, most, seconds, skip=0,
-                               seed=seed, timeout=20, fresh=True))  # fmt: skip
+                               seed=seed, timeout=PATIENCE_S, fresh=True))  # fmt: skip
 
     send(lambda _: 5.0, 5.0, 5, 1)
     # What the pods use without a request, their probes included, is no part of a request's cost.
@@ -641,13 +714,14 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
     used = cluster.cpu_ms("web") - before - idle * (time.monotonic() - begun)
     cost = used / max(low.sent + many.sent, 1)
     wait = max(low.quantile(0.5) - 0.92 * cost, 0.1)
+    memory_kb = _holds(cluster, lambda n: send(lambda _: 4.0 * n, 4.0 * n, 0.25, 4))
     ready_s = _starts(cluster)
     rate = USUAL_USE * 2 * REQUEST * 1000 / cost
-    result = Result(case.name, rate, cost, wait, ready_s)
+    result = Result(case.name, rate, cost, wait, ready_s, memory_kb)
     # Both say what will happen before the load is sent.
     costs = (cost, wait)
     result.simulated = [simulate(case, rate, costs, ready_s, seed) for seed in range(CHANCES)]
-    result.predicted = predict(case, definition(case, rate, costs, ready_s))
+    result.predicted = predict(case, definition(case, rate, costs, ready_s, memory_kb))
     for n in range(options.repeats):
         cluster.apply(parts[-1])
         # The autoscaler needs a first reading of both pods.
@@ -673,10 +747,51 @@ def measure(case: Case, cluster: Cluster, options: argparse.Namespace, watch: Wa
                  sample.failed / max(len(sample.took) + sample.failed, 1),
                  max(s.mean for s in found), found)
         )  # fmt: skip
+        same = _cost_within(sample, use, pods, idle / 2) or cost
+        due = sorted([*sample.started, *sample.failed_at])
+        result.costs.append(same)
+        result.replayed.append(
+            [simulate(case, rate, (same, wait), ready_s, seed, due) for seed in range(CHANCES)]
+        )
+        result.afterwards.append(
+            predict(case, definition(case, rate, (same, wait), ready_s, memory_kb))
+        )
         cluster.kubectl("-n", "shop", "delete", "hpa", "web")
         cluster.kubectl("-n", "shop", "scale", "deployment/web", "--replicas=2")
         cluster.rolled_out("web")
     return result
+
+
+def _cost_within(sample: Sample, use: Use, pods: Pods, idle: float) -> float:
+    """Return the CPU milliseconds of a request during a run; 0 when nothing can be said.
+
+    What pods use to start is left out, with some seconds around each change, and so are the
+    ``idle`` milliseconds that each of them uses in a second without a request.
+    """
+    changes = [at for at, *_ in pods.seen[1:]]
+    ready = [(at, float(count)) for at, _, count in pods.seen]
+    ends = sorted(sample.begun + at + ms / 1000
+                  for at, ms in zip(sample.started, sample.took, strict=True))  # fmt: skip
+    used = finished = 0.0
+    for (begin, before), (end, after) in pairwise(use.seen):
+        if begin < sample.begun + 5 or any(abs(at - begin) < 6 for at in changes):
+            continue
+        used += math.fsum(max(ms - before.get(uid, 0.0), 0.0) for uid, ms in after.items())
+        used -= idle * _at(ready, begin) * (end - begin)
+        finished += bisect.bisect_left(ends, end) - bisect.bisect_left(ends, begin)
+    return used / finished if finished else 0.0
+
+
+def _holds(cluster: Cluster, burst: Callable[[int], object]) -> float:
+    """Measure the memory of a request that waits, with many that come within a moment."""
+    before = cluster.held_kb("web")
+    sender = threading.Thread(target=burst, args=(AT_ONCE,))
+    sender.start()
+    time.sleep(1.0)
+    held = cluster.held_kb("web")
+    sender.join()
+    # Some have been answered by then, so this is a little less than each of them holds.
+    return max(held - before, AT_ONCE) / AT_ONCE
 
 
 def _starts(cluster: Cluster) -> float:
@@ -772,41 +887,90 @@ def _between(every: Sequence[Slot], begin: float, end: float) -> Slot:
     if not sent:
         return Slot(begin, 0.0, math.nan, math.nan, math.nan)
     columns = [math.fsum(s.per_s * getattr(s, name) for s in here) / sent
-               for name in ("mean", "median", "p95", "cpus")]  # fmt: skip
+               for name in ("mean", "median", "p95", "cpus", "low", "high")]  # fmt: skip
     return Slot(begin, sent / len(here), *columns)
 
 
 def _by_time(r: Result, case: Case, width: int = 30) -> list[str]:
-    """Return the table that puts pods, CPU use and response times side by side over time."""
+    """Return the table that puts pods, CPU use and response times side by side over time.
+
+    With several runs there is a figure for each, in their order.
+    """
     lines = [
-        "| Seconds | Requests a second | Pods measured | Pods said | CPU use, % of the limits "
-        "| Average measured, ms | said | by chance | 95% measured, ms | said | by chance |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Seconds | Requests a second | Pods measured | said | Use, % of the limits "
+        "| Average, ms: measured | said before | said with the run's cost "
+        "| simulator, same requests | 95%, ms: measured | said with the run's cost "
+        "| range said | simulator |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    said = r.predicted or r.simulated[0]
+    before = r.predicted or r.afterwards[0]
+
+    def each(values: Iterable[float]) -> str:
+        return " / ".join(f"{v:.0f}" for v in values)
+
     for begin in range(0, int(case.lasts), width):
         end = min(begin + width, case.lasts)
-        real = [_between(m.slots, begin, end) for m in r.measured]
-        told = _between(said.slots, begin, end)
-        played = [_between(m.slots, begin, end) for m in r.simulated]
         middle = (begin + end) / 2
+        real = [_between(m.slots, begin, end) for m in r.measured]
+        after = [_between(m.slots, begin, end) for m in r.afterwards]
+        played = [[_between(m.slots, begin, end) for m in runs] for runs in r.replayed]
         pods = [_at(m.pods, middle) for m in r.measured]
-        chance = {
-            name: f"{min(getattr(p, name) for p in played):.0f} to "
-                  f"{max(getattr(p, name) for p in played):.0f}"
-            for name in ("mean", "p95")
-        }  # fmt: skip
-
-        def each(values: Sequence[float]) -> str:
-            return " / ".join(f"{v:.0f}" for v in values)
-
         lines.append(
-            f"| {begin} to {end:.0f} | {each([s.per_s for s in real])} | {each(pods)} "
-            f"| {_at(said.pods, middle):.0f} "
-            f"| {each([100 * s.cpus / n / LIMIT for s, n in zip(real, pods, strict=True)])} "
-            f"| {each([s.mean for s in real])} | {told.mean:.0f} | {chance['mean']} "
-            f"| {each([s.p95 for s in real])} | {told.p95:.0f} | {chance['p95']} |"
+            f"| {begin} to {end:.0f} | {each(s.per_s for s in real)} | {each(pods)} "
+            f"| {each(_at(m.pods, middle) for m in r.afterwards)} "
+            f"| {each(100 * s.cpus / n / LIMIT for s, n in zip(real, pods, strict=True))} "
+            f"| {each(s.mean for s in real)} | {_between(before.slots, begin, end).mean:.0f} "
+            f"| {each(s.mean for s in after)} "
+            f"| {each(statistics.median(s.mean for s in runs) for runs in played)} "
+            f"| {each(s.p95 for s in real)} | {each(s.p95 for s in after)} "
+            f"| {' / '.join(f'{s.low:.0f} to {s.high:.0f}' for s in after)} "
+            f"| {each(statistics.median(s.p95 for s in runs) for runs in played)} |"
         )
+    return lines
+
+
+def spike(ratio: float) -> Case:
+    """Return a load that rises to so many times the usual one within five seconds."""
+    points = ((0, 1), (40, 1), (45, ratio), (120, ratio), (125, 1), (200, 1))
+    return Case(f"Spike to {ratio:g} times the load", points)
+
+
+def fails_from(rate: float, cost: tuple[float, float], ready_s: float, memory_kb: float) -> float:
+    """Return the spike from which on Stackweight says that requests fail."""
+    low, high = 1.0, 20.0
+    while high / low > 1.01:
+        middle = math.sqrt(low * high)
+        case = spike(middle)
+        told = predict(case, definition(case, rate, cost, ready_s, memory_kb))
+        low, high = (low, middle) if told.failed > FAILS else (middle, high)
+    return high
+
+
+def of_spikes(results: Sequence[Result]) -> list[str]:
+    """Return the table of what spikes of growing height did, and what was said about them."""
+    lines = [
+        "| Spike | Load over what two pods can do | New pods served after, s | said "
+        "| Longest answers (average of ten seconds), s | said | simulator "
+        "| Failed, % | said | simulator |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in results:
+        case = spike(float(r.case.split()[2]))
+        most = max(m for _, m in case.points)
+        for real, played, said, cost in zip(
+            r.measured, r.replayed, r.afterwards, r.costs, strict=True
+        ):
+            came = [next((t for t, n in one.pods if n > 2), math.nan) - 40 for one in (real, said)]
+            full = r.rate * most * cost / (2000 * LIMIT)
+            lines.append(
+                f"| {most:g} times | {full:.2f} | {came[0]:.0f} | {came[1]:.0f} "
+                f"| {real.worst / 1000:.1f} | {said.worst / 1000:.1f} "
+                f"| {min(p.worst for p in played) / 1000:.1f} to "
+                f"{max(p.worst for p in played) / 1000:.1f} "
+                f"| {100 * real.failed:.1f} | {100 * said.failed:.1f} "
+                f"| {100 * min(p.failed for p in played):.1f} to "
+                f"{100 * max(p.failed for p in played):.1f} |"
+            )
     return lines
 
 
@@ -818,8 +982,9 @@ def markdown(results: Sequence[Result], other: Sequence[tuple[str, float, float]
         lines += [f"{r.case}: {r.rate:.1f} requests a second as usual, {r.cost_ms:.2f} ms of CPU "
                   f"each, a pod is ready after {r.ready_s:.1f} s", "",
                   *_by_time(r, case), "",
-                  "| Whole run | Measured | Simulator | Stackweight |",
-                  "| --- | --- | --- | --- |"]  # fmt: skip
+                  "| Whole run | Measured | Simulator | Stackweight before | with the run's cost |",
+                  "| --- | --- | --- | --- | --- |"]  # fmt: skip
+        same = r.afterwards or [r.predicted]
         rows: tuple[tuple[str, str, Callable[[Told], float]], ...] = (
             ("Average", "ms", lambda one: one.mean),
             # Not of all requests together: Stackweight has the percentiles of each moment.
@@ -832,7 +997,9 @@ def markdown(results: Sequence[Result], other: Sequence[tuple[str, float, float]
             real_ = statistics.median(figure(m) for m in r.measured)
             sim = statistics.fmean(figure(s) for s in r.simulated)
             said = figure(r.predicted) if r.predicted else math.nan
-            lines.append(f"| {name} | {real_:.1f} {unit} | {sim:.1f} {unit} | {said:.1f} {unit} |")
+            then = statistics.median(figure(one) for one in same if one is not None)
+            lines.append(f"| {name} | {real_:.1f} {unit} | {sim:.1f} {unit} | {said:.1f} {unit} "
+                         f"| {then:.1f} {unit} |")  # fmt: skip
         lines += ["", *(f"Disturbed: {what}" for what in r.disturbed), ""]
     if other:
         lines += ["| Who gets a request | Measured | Expected |", "| --- | --- | --- |"]
@@ -847,6 +1014,8 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=1, help="runs per case")
     parser.add_argument("--only", default="", help="only the cases with this in their name; "
                         "'shares' for who gets the requests")  # fmt: skip
+    parser.add_argument("--spikes", type=float, nargs="*", default=[], help="instead of the cases, "
+                        "spikes to so many times the usual load")  # fmt: skip
     parser.add_argument("--anyway", action="store_true", help="measure on a busy machine as well")
     parser.add_argument("--json", type=Path, help="also write everything measured to this file")
     options = parser.parse_args()
@@ -854,20 +1023,30 @@ def main() -> None:
     calm = settle(watch)
     if calm.reasons and not options.anyway:
         parser.exit(2, f"This machine is too busy to measure on: {', '.join(calm.reasons)}.\n")
-    priority, results, other = Priority(), [], []
+    priority, results, raised, other = Priority(), [], [], []
     try:
         with Cluster(priority.parent) as cluster:
             for case in CASES:
-                if options.only in case.name:
+                if options.only in case.name and not options.spikes:
                     results.append(measure(case, cluster, options, watch))
-            if options.only in "shares":
+            for ratio in options.spikes:
+                raised.append(measure(spike(ratio), cluster, options, watch))
+            if options.only in "shares" and not options.spikes:
                 other = shares(cluster, 40)
     finally:
         priority.leave()
     if options.json:
-        text = json.dumps({"cases": [asdict(r) for r in results], "shares": other}, indent=2)
+        every = [asdict(r) for r in (*results, *raised)]
+        text = json.dumps({"cases": every, "shares": other}, indent=2)
         options.json.write_text(text + "\n", encoding="utf-8")
     print(markdown(results, other))  # noqa: T201
+    if raised:
+        r = raised[0]
+        broken = fails_from(r.rate, (r.costs[0], r.wait_ms), r.ready_s, r.memory_kb)
+        lasts = 2000 * LIMIT / r.costs[0] / r.rate
+        print("\n".join(of_spikes(raised)))  # noqa: T201
+        words = f"\nTwo pods can do {lasts:.2f} times the usual load. Stackweight says that "
+        print(f"{words}1% of the requests fail from {broken:.2f} times on.")  # noqa: T201
 
 
 if __name__ == "__main__":

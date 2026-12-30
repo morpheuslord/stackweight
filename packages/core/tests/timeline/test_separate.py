@@ -165,8 +165,7 @@ def test_only_what_a_change_is_in_is_played_and_only_once(
     timeline = evaluate(tmp_path, platform(tmp_path, 4, SPIKE))
     assert timeline.survival is not None
     assert timeline.survival.holds
-    assert caught.runs.count(4) == 1  # the stack as it is
-    assert set(caught.runs) == {1, 4}
+    assert set(caught.runs) == {1}  # the stack as it is was played before, for the result
     trials, before = caught.trials[0], len(caught.runs)
     p = next(p for p, pool in enumerate(trials.model.pools) if pool.group.scaling is not None)
     first = trials.play(raised(trials.model, p))
