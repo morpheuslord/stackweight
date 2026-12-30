@@ -127,7 +127,8 @@ export function AppHeader() {
   const org = params.org ?? me.data?.orgs[0]?.slug;
   const inOrg = Boolean(params.org);
   // A member can't open the pages that manage the organisation, so they aren't offered.
-  const manages = me.data?.orgs.find((o) => o.slug === org)?.role !== "member";
+  const manages =
+    me.data?.is_superadmin === true || me.data?.orgs.find((o) => o.slug === org)?.role !== "member";
   const projectBase = params.project && org ? `/${org}/p/${params.project}` : null;
   const project = useProject(org ?? "", params.project ?? "");
   const p = params.project ? project.data : undefined;
