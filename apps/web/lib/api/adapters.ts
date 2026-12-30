@@ -38,7 +38,7 @@ import type {
   UnknownsView,
   UnpricedNote,
 } from "./types";
-import { OWN_PRICE_COMPONENT } from "./types";
+import { FREE_ALLOWANCE_COMPONENT, OWN_PRICE_COMPONENT } from "./types";
 import { withoutPrice } from "../coverage";
 import { dimensionName } from "../dimensions";
 import { toLoad } from "./load-adapter";
@@ -434,12 +434,14 @@ function toLineItem(
   li: ServerEstimate["line_items"][number],
   e: ServerEstimate,
   why: Map<string, string>,
+  titles: Record<string, string>,
 ): LineItem {
   return {
     address: li.address,
     component_id: li.component_id,
     description:
       li.label ??
+      (li.category === "hidden" ? titles[li.rule_id ?? ""] : undefined) ??
       (li.component_id === OWN_PRICE_COMPONENT
         ? "Whole resource"
         : li.component_id.replaceAll("_", " ")),
@@ -467,6 +469,7 @@ function toLineItem(
       ? { quantity: num(li.tier_pool.quantity) ?? 0, lines: li.tier_pool.lines }
       : null,
     own_price: (li as { own_price?: OwnPriceUsed | null }).own_price ?? null,
+    flow_target: li.flow?.target ?? null,
   };
 }
 
@@ -503,9 +506,41 @@ function toCluster(c: Schema<"ClusterFit">): ClusterFit {
   };
 }
 
-export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estimate {
+/**
+ * The costs that the code does not name, one line for each rule, the largest first. The engine has a
+ * line for every resource and every way its data goes. What is taken off is no cost.
+ */
+function hiddenCosts(items: LineItem[]): HiddenCost[] {
+  const rules = new Map<string, LineItem[]>();
+  for (const li of items) {
+    if (li.category !== "hidden" || li.component_id === FREE_ALLOWANCE_COMPONENT) continue;
+    const rule = li.rule_id ?? li.component_id;
+    rules.set(rule, [...(rules.get(rule) ?? []), li]);
+  }
+  return [...rules.entries()]
+    .map(([rule, lines]) => {
+      const priced = lines.filter((li) => li.monthly !== null);
+      const on = [...new Set(lines.map((li) => li.address))];
+      const missing = priced.length > 0 && priced.length < lines.length;
+      const where = on.length === 1 ? `on ${on[0] ?? ""}` : `on ${String(on.length)} resources`;
+      return {
+        rule_id: rule,
+        title: lines[0]?.description ?? rule,
+        detail: missing ? `${where}, a part of it without a price` : where,
+        monthly: priced.length ? priced.reduce((s, li) => s + (li.monthly ?? 0), 0) : null,
+        included_in: null,
+      };
+    })
+    .sort((a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.title.localeCompare(b.title));
+}
+
+export function toEstimate(
+  e: ServerEstimate,
+  notes: UnpricedNote[] = [],
+  titles: Record<string, string> = {},
+): Estimate {
   const why = new Map(notes.map((n) => [noteKey(n.address, n.component_id), n.message]));
-  const lineItems = e.line_items.map((li) => toLineItem(li, e, why));
+  const lineItems = e.line_items.map((li) => toLineItem(li, e, why, titles));
   const monthlyBy = new Map<string, number>();
   for (const li of lineItems) {
     monthlyBy.set(li.address, (monthlyBy.get(li.address) ?? 0) + (li.monthly ?? 0));
@@ -524,15 +559,6 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
     PricingState,
     number
   >;
-  const hidden: HiddenCost[] = lineItems
-    .filter((li) => li.category === "hidden")
-    .map((li) => ({
-      rule_id: li.rule_id ?? li.component_id,
-      title: li.description,
-      detail: li.reason ?? `On ${li.address}`,
-      monthly: li.monthly,
-      included_in: null,
-    }));
   return {
     currency: "USD",
     total_monthly: total,
@@ -565,7 +591,7 @@ export function toEstimate(e: ServerEstimate, notes: UnpricedNote[] = []): Estim
       charges_without_price: e.coverage.charges_without_price,
       left_out: e.coverage.left_out,
     },
-    hidden,
+    hidden: hiddenCosts(lineItems),
     unpriced_notes: notes,
     alternatives: e.alternatives.map((a) => ({
       id: a.id,
@@ -595,7 +621,7 @@ export function toEvaluation(
     computed_at: computedAt,
     duration_ms: out.duration_ms,
     sweep_status: sweepStatus(out.sweep_status, out.sweep !== null),
-    estimate: toEstimate(out.estimate, out.unpriced),
+    estimate: toEstimate(out.estimate, out.unpriced, out.rule_titles),
     load: toLoad(out.load, peakFactor, out.sweep),
     access: out.access,
     timeline: out.timeline ?? null,

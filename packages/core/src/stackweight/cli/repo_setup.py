@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from collections.abc import Callable
 from dataclasses import replace
@@ -14,11 +15,13 @@ from stackweight.cli.progress_line import Quiet
 from stackweight.cli.repo_basics import Folder, Json, answering, fail, say, table
 from stackweight.cli.repo_common import connect, opened, short_step, started, with_environment
 from stackweight.cli.signin import credentials_for, default_server
+from stackweight.errors import StackweightError
 from stackweight.history.plain import count_word, join
 from stackweight.repo.errors import EXIT_USAGE, BadProject, RefNotFound, RepoError
 from stackweight.repo.files_index import code_files
 from stackweight.repo.graph import title
 from stackweight.repo.project import FOLDER, Project, Repository, slug
+from stackweight.repo.reading import Flags, read_system
 from stackweight.repo.remote import Remote, RemoteProject
 from stackweight.repo.saving import everything
 from stackweight.repo.sync import DEPTH, Fetched, Pulled, fetch, pull, take_settings
@@ -198,6 +201,12 @@ def _elsewhere(session: Session) -> None:
     root = session.repo.root
     parts = session.store.commit(tip).parts
     project.elsewhere = [p.name for p in parts if not (root / p.root).exists()]
+    if project.elsewhere:
+        # Code that was uploaded was in a folder of its own, and can be right here.
+        with contextlib.suppress(StackweightError):
+            read_system(
+                session.repo, project, Flags(), before=session.stack(session.store.commit(tip))
+            )
     session.repo.save_project(project)
 
 

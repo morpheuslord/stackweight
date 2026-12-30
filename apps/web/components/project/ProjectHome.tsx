@@ -11,7 +11,7 @@ import { QueryState } from "@/components/ui/QueryState";
 import { SheetFoot } from "@/components/ui/TitleBlock";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { usePricingStatus } from "@/lib/api/hooks/admin";
-import { useBranches, useHistory } from "@/lib/api/hooks/history";
+import { useBranches, useDeployments, useHistory } from "@/lib/api/hooks/history";
 import { useProject, useScans, useUploadProgress } from "@/lib/api/hooks/projects";
 import { ago, withArticle } from "@/lib/format";
 import { useSettle } from "@/lib/motion";
@@ -31,7 +31,9 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
   const upload = useUploadProgress(project.data?.id);
   const p = project.data;
   // Only asked when the baseline has unpriced items, to say whether prices are on the way.
-  const prices = usePricingStatus((p?.baseline?.unpriced ?? 0) > 0);
+  const waiting = (p?.baseline?.unpriced ?? 0) > 0;
+  const prices = usePricingStatus(waiting);
+  const system = useDeployments(waiting ? p?.id : undefined);
   const base = `/${org}/p/${slug}`;
   const can = (perm: string) => p?.my_permissions.includes(perm as never) ?? false;
   const ref = useRef<HTMLElement>(null);
@@ -74,7 +76,10 @@ export function ProjectHome({ org, slug }: { org: string; slug: string }) {
               <ProjectStats
                 baseline={p.baseline}
                 coverageHref={`${base}/coverage`}
-                pricesNote={downloadingNote(prices.data)}
+                pricesNote={downloadingNote(
+                  prices.data,
+                  system.data?.deployments.flatMap((d) => d.providers),
+                )}
               />
             ) : null}
             <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">

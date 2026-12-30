@@ -5873,6 +5873,13 @@ export interface components {
              * @default []
              */
             unpriced: components["schemas"]["UnpricedNote"][];
+            /**
+             * Rule Titles
+             * @description What each rule is called that added a cost the code does not name, by its id.
+             */
+            readonly rule_titles: {
+                [key: string]: string;
+            };
         };
         /**
          * EventDef
@@ -11557,6 +11564,13 @@ export interface components {
              * @default []
              */
             unpriced: components["schemas"]["UnpricedNote"][];
+            /**
+             * Rule Titles
+             * @description What each rule is called that added a cost the code does not name, by its id.
+             */
+            readonly rule_titles: {
+                [key: string]: string;
+            };
         };
         /**
          * SubjectType

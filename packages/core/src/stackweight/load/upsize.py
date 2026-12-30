@@ -34,6 +34,7 @@ from stackweight.benchmarks.source import BenchmarkSource
 from stackweight.catalog import Catalog
 from stackweight.catalog.options import price_lookups
 from stackweight.load.capacity import Band, Utilisation, band_of, capacity_for, instance_spec_of
+from stackweight.load.operations import limit_words
 from stackweight.models.resource import Resource
 from stackweight.models.values import AttrValue, Source
 from stackweight.pricing.money import Amount
@@ -291,7 +292,7 @@ def suggest_class(
     base = base.model_copy(update={"attribute": attribute, "current_class": current_class})
     busiest = _busiest(utils, dimension)
     if busiest is None or busiest.capacity is None:
-        what = f"{dimension} on {resource.address}" if dimension else resource.address
+        what = f"{limit_words(dimension)} on {resource.address}" if dimension else resource.address
         return base.model_copy(
             update={
                 "dimension": dimension,
@@ -311,10 +312,11 @@ def suggest_class(
         }
     )
     if busiest.util_peak is not None and busiest.util_peak <= target:
+        words = limit_words(busiest.dimension)
         return base.model_copy(
             update={
-                "reason": f"{busiest.dimension} is at {_pct(busiest.util_peak)} at peak, "
-                f"already at or under the {_pct(target)} target."
+                "reason": f"{words[:1].upper()}{words[1:]} at peak: {_pct(busiest.util_peak)} of "
+                f"the limit, already at or under the {_pct(target)} target."
             }
         )
     current_monthly, _ = price_of(resource)

@@ -148,7 +148,7 @@ export function ProjectTable({ org, projects }: { org: string; projects: Project
                           </div>
                         </div>
                       ) : b ? (
-                        <span className="text-caption text-ink-3">None under the current load</span>
+                        <span className="text-caption text-ink-3">Not known yet</span>
                       ) : null}
                     </td>
                   </>

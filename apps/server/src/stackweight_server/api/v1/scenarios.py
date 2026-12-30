@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from stackweight.access import PathCheck
 from stackweight.estimate.model import Estimate
@@ -22,6 +22,7 @@ from stackweight_server.api.v1.scans import SSE_HEADERS, sse_body
 from stackweight_server.api.v1.schemas import Name, StrictModel
 from stackweight_server.db.models import EvaluationRecord, ScenarioRecord
 from stackweight_server.evaluation.explain import UnpricedNote
+from stackweight_server.evaluation.hidden import rule_titles
 from stackweight_server.evaluation.scenario import ScenarioSpec
 from stackweight_server.evaluation.store import output_of
 from stackweight_server.services.evaluation import (
@@ -113,6 +114,12 @@ class EvaluationOut(BaseModel):
     unpriced: list[UnpricedNote] = []
     """Why each unpriced line item (or resource without items) has no price."""
 
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's own way to write one
+    @property
+    def rule_titles(self) -> dict[str, str]:
+        """What each rule is called that added a cost the code does not name, by its id."""
+        return rule_titles(item.rule_id for item in self.estimate.line_items)
+
 
 class StoredEvaluationOut(BaseModel):
     """A stored evaluation, including the sweep once it is computed."""
@@ -134,6 +141,12 @@ class StoredEvaluationOut(BaseModel):
     notes: list[str]
     unpriced: list[UnpricedNote] = []
     """Why each unpriced line item (or resource without items) has no price."""
+
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's own way to write one
+    @property
+    def rule_titles(self) -> dict[str, str]:
+        """What each rule is called that added a cost the code does not name, by its id."""
+        return rule_titles(item.rule_id for item in self.estimate.line_items)
 
     @classmethod
     def of(cls, record: EvaluationRecord) -> StoredEvaluationOut:

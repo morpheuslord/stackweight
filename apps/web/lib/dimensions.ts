@@ -40,6 +40,12 @@ export function dimensionName(dimension: string): string {
   );
 }
 
+/** An amount of a limit with its unit, where the limit's own name doesn't say it: "689 KB/s". */
+export function amount(n: number, unit: string): string {
+  if (unit.startsWith("B/")) return `${dataSize(n)}/${unit.slice(2)}`;
+  return unit === "ms/s" || unit === "MB" ? `${count(n)} ${unit}` : count(n);
+}
+
 /** What a link carries, by the engine's name for it. */
 const OPERATION_WORDS: Record<string, string> = {
   api_request: "requests",

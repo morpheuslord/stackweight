@@ -190,7 +190,7 @@ API.
 | `WORKER_MEM_LIMIT` | `2g` | Memory limit of the worker container. |
 | `WORKER_PROCESSES` | `2` | Worker processes. Use 1 on a Raspberry Pi. |
 | `WORKER_THREADS` | `1` | Threads per worker process. |
-| `API_WORKERS` | `1` | API processes. |
+| `API_WORKERS` | `1` | API processes. One is enough for [about 25 people at the same time](../benchmarks/speed.md); each more takes about 600 MB. |
 | `EVAL_WORKERS` | `0` | Processes that work out what people edit in the workspace; `0` is one per CPU. Use 1 or 2 when memory is short. |
 | `PRICING_WORKER_MEM_LIMIT` | `1g` | Memory limit of the pricing worker container. |
 | `PRICING_WORKER_PROCESSES` | `1` | Pricing worker processes. |

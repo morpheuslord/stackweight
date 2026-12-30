@@ -15,6 +15,7 @@ import type { PriceProvider } from "@/lib/api/prices-source";
 import type { LineItem, UnpricedNote } from "@/lib/api/types";
 import { costTotal, money } from "@/lib/format";
 import { isPriced, providerOfAddress } from "@/lib/providers";
+import { shortAddress } from "@/lib/review";
 import { SourceBadge } from "./SourceBadge";
 
 /** The provider whose price list a line item was priced from, from its resource address. */
@@ -122,6 +123,10 @@ export function whyText(item: LineItem): string | null {
   return item.reason ? item.reason.replaceAll("_", " ") : null;
 }
 
+/** Where data goes, in the words of a line: "the internet", "db instance main". */
+const flowTarget = (target: string) =>
+  target === "internet" ? "the internet" : shortAddress(target);
+
 /** How the reason of a line starts whose quantity could not be worked out. */
 const AMOUNT_UNKNOWN = /^(unknown_input|invalid_quantity|expression_failed)/;
 
@@ -201,10 +206,11 @@ function LinesTable({
         </tr>
       </thead>
       <tbody>
-        {items.map((i) => (
-          <tr key={i.component_id} className="border-t border-line">
+        {items.map((i, at) => (
+          <tr key={`${i.component_id}-${String(at)}`} className="border-t border-line">
             <td className="py-1.5">
-              {i.description}{" "}
+              {i.description}
+              {i.flow_target ? ` to ${flowTarget(i.flow_target)}` : null}{" "}
               {i.category === "hidden" ? <SourceBadge source="hidden" reason={i.rule_id} /> : null}
               {i.own_price ? <OwnPriceBadge /> : null}
               {i.tier_pool ? (

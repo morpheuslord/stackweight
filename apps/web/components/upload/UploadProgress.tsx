@@ -2,9 +2,8 @@ import { Check } from "lucide-react";
 import { CalcProgressView } from "@/components/ui/CalcProgress";
 import type { UploadProgress as Progress } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { dataSize } from "@/lib/format";
 import { progressText } from "@/lib/progress";
-
-const MB = 1_000_000;
 
 export function UploadProgress({ progress }: { progress: Progress }) {
   const bytes = progress.uploaded_bytes / Math.max(1, progress.size_bytes);
@@ -22,8 +21,10 @@ export function UploadProgress({ progress }: { progress: Progress }) {
           {progress.file_name}
         </code>
         <span className="tnum shrink-0 text-ink-3">
-          {(progress.uploaded_bytes / MB).toFixed(1)} of {(progress.size_bytes / MB).toFixed(1)} MB,
-          Scan {progress.scan_number}
+          {progress.uploaded_bytes < progress.size_bytes
+            ? `${dataSize(progress.uploaded_bytes)} of `
+            : ""}
+          {dataSize(progress.size_bytes)}, Scan {progress.scan_number}
         </span>
       </div>
       <div

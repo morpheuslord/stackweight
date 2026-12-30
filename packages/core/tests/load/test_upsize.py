@@ -235,7 +235,9 @@ def test_none_meets_the_target() -> None:
 def test_already_under_the_target() -> None:
     s = suggest([entry("db.r9.large", 3000)], peak=300)
     assert s.suggested is None and s.options == []
-    assert s.reason == "db_write_per_s is at 67% at peak, already at or under the 70% target."
+    assert s.reason == (
+        "Database writes per second at peak: 67% of the limit, already at or under the 70% target."
+    )
 
 
 def test_no_capacity_for_the_current_class() -> None:

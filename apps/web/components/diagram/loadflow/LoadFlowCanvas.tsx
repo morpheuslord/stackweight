@@ -322,8 +322,8 @@ export function LoadFlowCanvas({
             aria-label="Load flow"
           />
         )}
-        <div className="pointer-events-none absolute top-14 left-3 z-10 max-sm:top-[100px] max-sm:right-3">
-          <div data-trace-row className="pointer-events-auto">
+        <div className="pointer-events-none absolute top-14 right-3 left-3 z-10 max-sm:top-[100px]">
+          <div data-trace-row className="pointer-events-auto w-fit max-w-full">
             <TraceSwitch
               drivers={model.drivers}
               traced={pin}

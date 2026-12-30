@@ -488,6 +488,26 @@ async def test_a_deployment_kept_in_another_repository(world: World) -> None:
     assert "deploy" in (await world.do(ana.run, "scan")).output
 
 
+async def test_the_same_code_uploaded_first(world: World) -> None:
+    """An upload has its code in a folder of its own. A clone of that code is no second system."""
+    ana, ben = world.machine("ana"), world.machine("repo", await _personal(world))
+    parts = "".join(code(server(name)) for name in ("api", "worker", "feed"))
+    ana.write("shop-main/main.tf", parts)
+    await world.do(ana.run, "push", "-m", "As it was uploaded")
+    (ben.folder / ".stackweight/project").unlink()
+    ben.write("main.tf", parts.replace("t3.micro", "t3.small", 1))
+    slug = world.repo.project.slug
+    got = await world.do(ben.run_in, "clone", slug, "--server", world.url, "--allow-http")
+    assert "isn't in this folder" not in got.output
+    scan = await world.do(ben.run, "scan")
+    assert "1 changed" in scan.output
+    assert "another folder" not in scan.output
+    await world.do(ben.run, "push", "-m", "A bigger one")
+    scans = await world.repo.get("scans")
+    assert [d["name"] for d in scans[0]["deployments"]] == ["base"]
+    assert Decimal(scans[0]["total_usd"]) == Decimal("7.3") * 2 + Decimal("14.6")
+
+
 async def test_when_the_server_is_away(world: World) -> None:
     ana = world.machine("ana")
     ana.write("infra/main.tf", code(server()))

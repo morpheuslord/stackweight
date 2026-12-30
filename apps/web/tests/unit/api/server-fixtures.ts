@@ -212,6 +212,7 @@ export function evaluationOut(totalUsd: string, dbUsd: string): Schema<"Evaluati
     input_hash: `hash-${totalUsd}`,
     cached: false,
     duration_ms: 12,
+    rule_titles: { nat_processing: "Data through the NAT gateway" },
     estimate: {
       line_items: [
         {

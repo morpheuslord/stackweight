@@ -41,6 +41,8 @@ the tests check that anything kept for later gives the answer that working it ou
 
 ## The server
 
+[Speed with many people](../benchmarks/speed.md) has the times with 300 projects and up to 50 people at once.
+
 One project with 3,000 scans, each evaluated three times, a scan of 5,000 resources, and the
 303,086 AWS prices above. Times are from the request to the answer. The engine was already the
 faster one when "Before" was measured, so these lines show the server's own part.

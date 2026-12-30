@@ -63,16 +63,20 @@ interface Tab {
   count?: number | undefined;
 }
 
-/** Organisation pages: projects, people and settings. */
-export function orgTabs(org: string, pathname: string): Tab[] {
+/** Organisation pages: projects and people; for those who manage it, the rest as well. */
+export function orgTabs(org: string, pathname: string, manages = true): Tab[] {
   const at = (p: string) => pathname === `/${org}/${p}` || pathname.startsWith(`/${org}/${p}/`);
   return [
     { href: `/${org}/projects`, label: "Projects", active: at("projects") },
     { href: `/${org}/members`, label: "Members", active: at("members") },
     { href: `/${org}/teams`, label: "Teams", active: at("teams") },
-    { href: `/${org}/invitations`, label: "Invitations", active: at("invitations") },
-    { href: `/${org}/audit`, label: "Audit log", active: at("audit") },
-    { href: `/${org}/settings`, label: "Settings", active: at("settings") },
+    ...(manages
+      ? [
+          { href: `/${org}/invitations`, label: "Invitations", active: at("invitations") },
+          { href: `/${org}/audit`, label: "Audit log", active: at("audit") },
+          { href: `/${org}/settings`, label: "Settings", active: at("settings") },
+        ]
+      : []),
   ];
 }
 
@@ -122,6 +126,9 @@ export function AppHeader() {
   const me = useMe();
   const org = params.org ?? me.data?.orgs[0]?.slug;
   const inOrg = Boolean(params.org);
+  // A member can't open the pages that manage the organisation, so they aren't offered.
+  const manages =
+    me.data?.is_superadmin === true || me.data?.orgs.find((o) => o.slug === org)?.role !== "member";
   const projectBase = params.project && org ? `/${org}/p/${params.project}` : null;
   const project = useProject(org ?? "", params.project ?? "");
   const p = params.project ? project.data : undefined;
@@ -138,10 +145,10 @@ export function AppHeader() {
           : t,
     );
   } else if (inOrg && org && !projectBase) {
-    tabs = orgTabs(org, pathname);
+    tabs = orgTabs(org, pathname, manages);
   }
 
-  useShellCommands(org, projectBase, me.data?.is_superadmin === true);
+  useShellCommands(org, projectBase, me.data?.is_superadmin === true, manages);
 
   // On a phone the tabs are wider than the screen: bring the one you are on into view.
   const strip = useRef<HTMLElement>(null);
@@ -364,7 +371,12 @@ function ScanCrumb({ org, project, scan }: { org: string; project: string; scan:
 }
 
 /** Pages and actions every signed-in screen offers in the command palette. */
-function useShellCommands(org: string | undefined, projectBase: string | null, admin: boolean) {
+function useShellCommands(
+  org: string | undefined,
+  projectBase: string | null,
+  admin: boolean,
+  manages: boolean,
+) {
   const router = useRouter();
   const signOut = useSignOut();
   const commands = useMemo<Command[]>(() => {
@@ -409,6 +421,7 @@ function useShellCommands(org: string | undefined, projectBase: string | null, a
         ["Audit log", "audit", <ShieldCheck key="a" size={15} />],
         ["Organisation settings", "settings", <Building2 key="s" size={15} />],
       ] as const) {
+        if (!manages && ["invitations", "audit", "settings"].includes(path)) continue;
         list.push({
           id: `org-${path}`,
           group: "organisation",

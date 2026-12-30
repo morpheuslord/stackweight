@@ -216,7 +216,35 @@ describe("evaluation", () => {
   it("counts coverage and lists hidden costs", () => {
     expect(evaluation.estimate.coverage).toMatchObject({ unpriced: 1, total: 2, score: 0.5 });
     expect(evaluation.estimate.hidden).toEqual([
-      expect.objectContaining({ rule_id: "nat_processing", monthly: null }),
+      expect.objectContaining({
+        rule_id: "nat_processing",
+        title: "Data through the NAT gateway",
+        monthly: null,
+      }),
+    ]);
+  });
+
+  it("lists a hidden cost once for all the resources it is on, without free allowances", () => {
+    const out = evaluationOut("100", "73");
+    const line = out.estimate.line_items[1];
+    if (!line) throw new Error("fixture has no hidden line");
+    out.estimate.line_items = [
+      { ...line, monthly_usd: "4", priced: true },
+      { ...line, address: "aws_instance.api[1]", monthly_usd: "6", priced: true },
+      {
+        ...line,
+        address: "adjustment.aws",
+        component_id: "adjustment:free_allowance",
+        monthly_usd: "-3",
+        priced: true,
+      },
+    ];
+    expect(toEvaluation(out, "scn", 2, "now").estimate.hidden).toEqual([
+      expect.objectContaining({
+        title: "Data through the NAT gateway",
+        detail: "on 2 resources",
+        monthly: 10,
+      }),
     ]);
   });
 

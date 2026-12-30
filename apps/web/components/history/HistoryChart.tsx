@@ -68,7 +68,9 @@ export function HistoryChart({
         clearProps: "strokeDasharray,strokeDashoffset",
       },
     );
-    gsap.from("[data-rise]", { opacity: 0, duration: 0.3, delay: 0.35, stagger: 0.015 });
+    const rising = plot.current?.querySelectorAll("[data-rise]");
+    if (rising?.length)
+      gsap.from(rising, { opacity: 0, duration: 0.3, delay: 0.35, stagger: 0.015 });
   }, [drawn, metric]);
   const tip = drawing?.points.find((p) => p.ref === near);
   const first = drawing?.points.find((p) => p.main && p.kind === "scan");

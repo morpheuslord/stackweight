@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from stackweight.cli.parse_cmd import parse_other
 from stackweight.environments.reading import check_found
 from stackweight.errors import StackweightError
+from stackweight.history.matching import local_address
 from stackweight.history.system import (
     BASE,
     SystemSettings,
@@ -52,6 +53,8 @@ _PLACE: Final = re.compile(r",? (?:at|on) line (\d+)(?:, column \d+)?$")
 _CODE: Final = (".tf", ".tf.json", ".yaml", ".yml", ".json", ".bicep", ".template")
 _ALIKE: Final = 0.5
 """Share of resource types two deployments have in common when one replaced the other."""
+_SAME: Final = 0.6
+"""Share of resources two deployments have in common when they are one, in two folders."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +241,43 @@ def _kinds(stack: ParsedStack, name: str) -> set[str]:
         for r in stack.resources
         if r.mode == "managed" and (not several or r.deployment == name)
     }
+
+
+def _own(stack: ParsedStack, name: str) -> set[str]:
+    several = len(stack.deployments) > 1
+    return {
+        local_address(r.address)
+        for r in stack.resources
+        if r.mode == "managed" and (not several or r.deployment == name)
+    }
+
+
+def _found_here(
+    stack: ParsedStack, before: ParsedStack, elsewhere: Sequence[str]
+) -> dict[str, str]:
+    """Return the earlier name of each deployment of this folder that was read from another one.
+
+    An archive that was uploaded has its code in a folder of its own, and so has a clone that
+    somebody started the project from. Most resources are the same then. Counting it as one more
+    deployment would add everything up twice.
+    """
+    scored: list[tuple[float, str, str]] = []
+    for old in before.deployments:
+        if old.name not in elsewhere:
+            continue
+        had = _own(before, old.name)
+        for new in stack.deployments:
+            if new.framework != old.framework:
+                continue
+            has = _own(stack, new.name)
+            alike = len(had & has) / len(had | has) if had | has else 0.0
+            if alike >= _SAME:
+                scored.append((alike, old.name, new.name))
+    out: dict[str, str] = {}
+    for _, old_name, new_name in sorted(scored, reverse=True):
+        if new_name not in out and old_name not in out.values():
+            out[new_name] = old_name
+    return out
 
 
 def _near(a: str, b: str) -> bool:
@@ -488,7 +528,8 @@ def read_system(
 
     Args:
         repo: The project's folder.
-        project: Its settings.
+        project: Its settings. A deployment that turns out to be in this folder is taken off
+            the list of those kept elsewhere.
         flags: What the command line adds.
         before: The system as it was recorded last, for the names and for what is kept.
         before_name: What people call that version (``#21``), written on what is kept from it.
@@ -509,12 +550,17 @@ def read_system(
         raise RepoError(str(exc)) from None
     roots = {d.name: d.root for d in stack.deployments} if stack is not None else {}
     failures = _failures(stack.warnings, roots) if stack is not None else []
+    here: dict[str, str] = {}
     if stack is not None and project.elsewhere:
         stack = _own_names(repo, stack, project.elsewhere)
+        here = _found_here(stack, before, project.elsewhere) if before is not None else {}
+        if here:
+            stack = renamed(stack, here)
+            project.elsewhere = [n for n in project.elsewhere if n not in here.values()]
         roots = {d.name: d.root for d in stack.deployments}
         failures = _failures(stack.warnings, roots)
     parts = _parts(stack)
-    apart = False
+    apart = bool(here)
     for entry in project.deployments:
         if not repo.is_inside(entry.root):
             found, wrong = _outside(repo, entry, options)

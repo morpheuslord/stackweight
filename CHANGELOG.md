@@ -7,6 +7,33 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html), written as PEP 
 for Python packaging. 1.0.0 is the first stable release; the 1.0.0.devN pre-releases that
 came before it are summed up in its entry.
 
+## [Unreleased]
+
+### Fixed
+
+- A stack that was uploaded as a zip and later sent from a terminal in its repository was counted twice, as two
+  deployments. The terminal now finds the uploaded one and goes on from it.
+- The list of hidden costs names each cost once, with how many resources it is on, and leaves free allowances out. A
+  resource's cost lines say where the traffic goes, so that two lines of the same kind can be told apart.
+- Shares in the summary by region, network and kind could pass 100% with free allowances, and it counted parts such as
+  listeners as one more load balancer.
+- A project without a described load no longer says that nothing is near its limit: it says that this is not known. A
+  total that isn't known has no range next to it.
+- Limits, drivers and uploads show their real units, and suggestions name limits in words.
+- The note about prices still downloading names only the providers that the project uses.
+- The inspector opens on the part of the resource that the map shows: cost, access or security.
+- Members no longer see tabs that they can't open, and viewers no button to add a deployment. A project that can't be
+  opened says so on its load definition page, which was blank.
+- A new key for the security scanner says where the scanner reads it.
+- `stackweight diff` writes "api-1 and 3 more" for four servers that changed together.
+
+### Changed
+
+- The list of projects takes a third of the time with 300 projects and 30,000 scans, and no longer holds up everybody
+  else: with 25 people at once, half of the pages are there in 0.6 seconds and not in 3.5. The
+  [figures and the method](https://morpheuslord.github.io/stackweight/benchmarks/speed/) are on the docs site, and
+  `tools/measure_people.py` repeats them.
+
 ## [1.1.0.dev1] - 2026-12-30
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and

@@ -211,7 +211,7 @@ def project_options(
 def _keep(session: Session) -> None:
     """Write what the flags changed, without what only the environment says."""
     disk = session.repo.project()
-    kept = ("deployments", "environment", "paths", "prices", "var_files", "workspace")
+    kept = ("deployments", "elsewhere", "environment", "paths", "prices", "var_files", "workspace")
     for name in kept:
         setattr(disk, name, getattr(session.project, name))
     session.repo.save_project(disk)

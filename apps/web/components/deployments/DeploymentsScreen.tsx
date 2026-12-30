@@ -87,14 +87,16 @@ export function DeploymentsScreen({ org, slug }: { org: string; slug: string }) 
         title="Deployments"
         lede={`Everything that makes up ${p?.name ?? slug}, whatever it's written in and wherever it runs, added up as one system.`}
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            Add a deployment
-          </Button>
+          p?.my_permissions.includes("scan.create") ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              Add a deployment
+            </Button>
+          ) : undefined
         }
       />
       <QueryState query={project.isError ? project : system} what="the deployments" rows={5}>

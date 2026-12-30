@@ -106,6 +106,7 @@ nav:
       - What is missing: benchmarks/missing.md
       - Every combination: benchmarks/matrices.md
       - The security map: benchmarks/security-map.md
+      - Speed with many people: benchmarks/speed.md
       - Compare with your own bill: benchmarks/take-part.md
       - Sources of the capacity figures: benchmarks/SOURCES.md
   - Concepts:

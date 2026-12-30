@@ -206,7 +206,7 @@ These variables are read by the entry point of the image, not by the server itse
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `API_WORKERS` | `1` | API processes. |
+| `API_WORKERS` | `1` | API processes. One is enough for [about 25 people at the same time](../benchmarks/speed.md). |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` (the frontend network in Compose, everything in Komodo) | Addresses the API accepts `X-Forwarded-For` and `X-Forwarded-Proto` from, separated by commas. See [Behind a reverse proxy](../deploy/reverse-proxy.md#which-addresses-the-api-trusts). |
 | `WORKER_PROCESSES`, `WORKER_THREADS` | `2`, `1` | Size of the worker. |
 | `PRICING_WORKER_PROCESSES`, `PRICING_WORKER_THREADS` | `1`, `1` | Size of the pricing worker. |

@@ -9,6 +9,8 @@ December 2026 unless a table names another day. Each table names its commits. Wh
 comparison, or where nobody wrote down a "before", the page says so. [What is missing](missing.md) lists what has no
 price and what is known to be off.
 
+How fast the app is with 300 projects, 30,000 scans and 50 people at once has [a page of its own](speed.md).
+
 You can add to it: [compare Stackweight with your own bill](take-part.md).
 
 ## In short

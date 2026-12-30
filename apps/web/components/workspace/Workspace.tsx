@@ -441,7 +441,11 @@ export function Workspace({
                         actions={evaluation.load.division.actions}
                         total={evaluation.estimate.total_monthly}
                         peakFactor={evaluation.load.peak_factor}
-                        scaling={evaluation.scaling?.length ? { now: play?.at != null } : null}
+                        scaling={
+                          evaluation.scaling?.length && lenses[0] !== "security"
+                            ? { now: play?.at != null }
+                            : null
+                        }
                       />
                     }
                   />

@@ -188,6 +188,17 @@ the load, compared with the most it may start (:mod:`stackweight.load.cluster`).
 """
 
 
+def limit_words(dimension: str) -> str:
+    """Return a dimension in plain words: ``cpu_ms_per_s`` reads "CPU"."""
+    if dimension == Dimension.CPU_MS_PER_S:
+        return "CPU"
+    if dimension == Dimension.NETWORK_BPS:
+        return "network traffic"
+    words = dimension.removeprefix(CUSTOM_PREFIX)
+    name = re.sub(r"_(per_s|mb|bps)$", "", words).replace("_", " ").replace("db ", "database ")
+    return f"{name}s per second" if words.endswith("_per_s") and not name.endswith("s") else name
+
+
 def is_operation(name: str) -> bool:
     """Return whether ``name`` is a known operation or a well-formed custom operation."""
     if name.startswith(CUSTOM_PREFIX):

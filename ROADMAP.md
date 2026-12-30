@@ -8,10 +8,9 @@ What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.
       [guide](https://morpheuslord.github.io/stackweight/benchmarks/take-part/) and the issue form are there, and ask for no
       secrets, account numbers or private code. What is still missing are the results, which go on the
       [benchmarks page](https://morpheuslord.github.io/stackweight/benchmarks/).
-- [ ] **Real-world operational tests and benchmarks.** Use the whole app the way a team would, day after day:
-      install, upgrade, sign in, upload, scan, compare, alerts, backup and restore. Look at how clear and quick each
-      screen is, find bugs that the tests missed, and publish how fast the app is and how it holds up with many
-      projects, scans and people.
+- [x] **Real-world operational tests and benchmarks.** The whole app was used the way a team would, from the
+      installation to the backup, and what the tests had missed was fixed. How it holds up with many projects, scans and
+      people is on [a page of its own](https://morpheuslord.github.io/stackweight/benchmarks/speed/).
 - [x] **Benchmarks for Google Cloud.** Its costs are tested against a separate bill made from the public price list, as
       those of AWS and Azure are.
 - [ ] **The last resource types without a price.** Nearly every type of AWS, Azure and Google Cloud has a price, is free,

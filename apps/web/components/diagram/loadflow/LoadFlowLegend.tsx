@@ -108,7 +108,7 @@ export function TraceSwitch({
         role="radiogroup"
         aria-labelledby="lf-trace-label"
         onKeyDown={onKeyDown}
-        className="seg sm min-w-0 bg-surface shadow-[var(--shadow-1)] max-sm:max-h-[86px] max-sm:flex-wrap max-sm:overflow-y-auto"
+        className="seg sm min-w-0 flex-wrap bg-surface shadow-[var(--shadow-1)] max-sm:max-h-[86px] max-sm:overflow-y-auto"
       >
         {options.map((d, i) => (
           <button
