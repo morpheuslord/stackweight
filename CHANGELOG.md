@@ -7,6 +7,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html), written as PEP 
 for Python packaging. 1.0.0 is the first stable release; the 1.0.0.devN pre-releases that
 came before it are summed up in its entry.
 
+## [Unreleased]
+
+### Changed
+
+- Smaller wording fixes in the web app: a chart says "primary standby" for the copy of a database, a single block reads "1
+  entry", a full coverage says "nothing to review", and pointing at the source of a value says what the word means.
+
 ## [1.1.0.dev1] - 2026-12-30
 
 A test release of 1.1.0. It is a pre-release: `pip install stackweight` and the images named `latest` stay on 1.0.2, and
