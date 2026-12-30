@@ -37,6 +37,8 @@ from psycopg import sql
 
 READING = (2.0, 8.0)
 """Seconds that a person looks at a page, from and to."""
+DICE = random.SystemRandom()
+"""Picks the pages, the projects and how long each is read."""
 NEW = "md5(%(seed)s || {what} || p::text || '/' || n::text)::uuid"
 """The id of a copy: the same call with the same seed makes the same ids."""
 
@@ -202,10 +204,10 @@ class Person:
 
     async def visit(self) -> None:
         """Open one page, more often the ones that people open more often."""
-        at = random.choice(self.places)  # noqa: S311 - which page to open is no secret
+        at = DICE.choice(self.places)
         project, scan = f"/projects/{at.id}", f"/scans/{at.scan}"
         old, new = at.numbers
-        load = {"scale": round(random.uniform(0.2, 5), 6)}  # noqa: S311
+        load = {"scale": round(DICE.uniform(0.2, 5), 6)}
 
         def shell() -> list[Awaitable[None]]:
             """What every page asks for when it is opened from a link: who, where and what else."""
@@ -251,15 +253,15 @@ class Person:
             ),
         ]
         weights = [v[0] for v in views]
-        _, name, asked = random.choices(views, weights)[0]  # noqa: S311
+        _, name, asked = DICE.choices(views, weights)[0]
         await self.page(name, *asked())
 
     async def work(self, until: float) -> None:
         """Open pages and read them until the time is over."""
-        await asyncio.sleep(random.uniform(0, READING[1]))  # noqa: S311 - not all at once
+        await asyncio.sleep(DICE.uniform(0, READING[1]))
         while time.perf_counter() < until:
             await self.visit()
-            await asyncio.sleep(random.uniform(*READING))  # noqa: S311
+            await asyncio.sleep(DICE.uniform(*READING))
 
 
 async def upload(http: httpx.AsyncClient, seen: Seen, project: str, archive: Path) -> None:
@@ -324,7 +326,7 @@ async def measure(given: argparse.Namespace) -> None:
         listed = (await http.get(f"/api/v1/orgs/{org}/projects")).raise_for_status().json()
         mine = [p for p in listed if p["slug"].startswith(given.project)]
         places = []
-        for p in random.sample(mine, min(len(mine), 40)):
+        for p in DICE.sample(mine, min(len(mine), 40)):
             scans = (await http.get(f"/api/v1/projects/{p['id']}/scans")).raise_for_status().json()
             if len(scans) > 1:
                 newest = sorted(scans, key=lambda s: -s["number"])
@@ -337,7 +339,7 @@ async def measure(given: argparse.Namespace) -> None:
             await asyncio.gather(
                 *(
                     first.ask(f"/scans/{at.scan}/evaluate", {"load_inputs": {"scale": 1 + i / 1e3}})
-                    for i, at in enumerate(places[:8], start=random.randrange(1000))  # noqa: S311
+                    for i, at in enumerate(places[:8], start=DICE.randrange(1000))
                 )
             )
         for people in given.people:
