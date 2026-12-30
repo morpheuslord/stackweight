@@ -175,6 +175,26 @@ def test_only_what_a_change_is_in_is_played_and_only_once(
     assert trials.play(copy.deepcopy(trials.model)) is trials.usual
 
 
+def test_scaling_that_is_early_makes_queues_shorter_as_if_it_was_played(
+    evaluate: Evaluate, caught: Caught, tmp_path: Path
+) -> None:
+    """Only the late case is played, and the early one follows from it."""
+    evaluate(tmp_path, platform(tmp_path, 4, SPIKE))
+    trials = caught.trials[0]
+    waiting = trials.usual.wait_for_scaling(trials.model)
+    assert waiting
+    before = len(caught.runs)
+    usual, early, late = trials.lucky(waiting)
+    assert len(caught.runs) - before <= len(trials.places)
+    real = simulate(
+        copy.deepcopy(trials.model), trials.curve, per_action=trials.per_action, luck=-1.0
+    ).series
+    for now, sooner, later, played in zip(usual.p95, early.p95, late.p95, real.p95, strict=True):
+        assert all(a <= b for a, b in zip(sooner, now, strict=True))
+        assert math.fsum(sooner) == pytest.approx(math.fsum(played), rel=0.15)
+        assert math.fsum(sooner) < math.fsum(now) < math.fsum(later)
+
+
 def test_no_run_is_used_for_another_change(
     evaluate: Evaluate, caught: Caught, tmp_path: Path
 ) -> None:

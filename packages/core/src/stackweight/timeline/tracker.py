@@ -56,6 +56,16 @@ class Standing:
     wanted: float
 
 
+def notices_within(rule: Scaling) -> float:
+    """Return by how many seconds a rule notices a load earlier or later in eight of ten cases.
+
+    A metric is read once a period, so the reading that shows a rise comes at any moment of one, 0.4
+    of it before or after the middle. A control loop looks by a clock of its own at what another one
+    has read. Eight of ten sums of two such moments are within 0.55 of a period.
+    """
+    return (_TWO_CLOCKS if rule.looks_again else _ONE_CLOCK) * rule.period
+
+
 @dataclass(slots=True)
 class Tracker:
     """The readings of one rule.
@@ -114,16 +124,12 @@ class Tracker:
     def _delay(self) -> float:
         """Seconds after which a reading can be used.
 
-        A load doesn't rise when a platform looks. A metric is read once a period, so the reading
-        that shows a rise comes at any moment of one, 0.4 of it before or after the middle in eight
-        of ten cases. A control loop looks by a clock of its own at what another one has read. Eight
-        of ten sums of two such moments are within 0.55 of a period.
+        A load doesn't rise when a platform looks, so ``luck`` moves it (:func:`notices_within`).
         """
         rule = self.rule
         if not self.luck or self.phase <= 0:
             return rule.delay
-        apart = _TWO_CLOCKS if rule.looks_again else _ONE_CLOCK
-        return max(rule.delay + self.luck * apart * rule.period, 0.0)
+        return max(rule.delay + self.luck * notices_within(rule), 0.0)
 
     @property
     def is_shared(self) -> bool:

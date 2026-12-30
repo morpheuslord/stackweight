@@ -391,8 +391,8 @@ the moments with a queue, in the plays or in what Stackweight says. The queue is
 | 95th percentile while there is a queue | Before | Now |
 | --- | ---: | ---: |
 | Plays inside the range, on average | 32% | 55% |
-| Moments with at least half of the plays inside | 160 of 480 | 260 of 460 |
-| Moments with at least eight of ten inside, which is the aim | 114 of 480 | 165 of 460 |
+| Moments with at least half of the plays inside | 160 of 480 | 263 of 460 |
+| Moments with at least eight of ten inside, which is the aim | 114 of 480 | 173 of 460 |
 | The figure itself is within 15% of the middle play | 148 of 480 | 189 of 460 |
 | Off by, half of the moments | 29% | 20% |
 | Half minutes up to 90% load that are within 15% | 4,190 of 4,310 | 4,229 of 4,310 |

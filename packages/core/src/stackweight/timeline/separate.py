@@ -8,7 +8,8 @@ do what they did before.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+import math
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from operator import attrgetter
@@ -20,6 +21,7 @@ from stackweight.timeline.parts import parts_of
 from stackweight.timeline.profiles import Curve
 from stackweight.timeline.schema import LoadProfileDef
 from stackweight.timeline.simulate import Happening, Luck, Run, Series, simulate
+from stackweight.timeline.tracker import notices_within
 
 __all__ = ["Place", "Separately", "of_part", "places_of"]
 
@@ -40,6 +42,10 @@ _TABLES: Final[Mapping[str, tuple[str, ...]]] = {
 """Those that only some of them have."""
 _KEPT: Final = 64
 """The runs of one part of a stack that are kept, for changes that are tried again."""
+_TIMES: Final = ("mean", "p50", "p95", "p99")
+"""The figures that say how long requests take."""
+_CALMS_DOWN_S: Final = 900.0
+"""When scaling notices a load late, the last queue is gone so many seconds later at the most."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +237,34 @@ def _put_in(whole: Run, places: Sequence[Place], runs: Sequence[Run]) -> Run:
     )
 
 
+def _moves(model: LoadModel, pool: int) -> float:
+    """Return how many seconds earlier the rules of a pool, or of its tables, may notice a load."""
+    tables = [station.autoscale for station in model.stations if station.pool == pool]
+    rules = [rule for rule in (model.pools[pool].group.scaling, *tables) if rule is not None]
+    return max((notices_within(each) for r in rules for each in (r, *r.rules)), default=0.0)
+
+
+def _sooner(usual: list[float], late: list[float], steps: float) -> list[float]:
+    """Return how long requests take when scaling notices a load so many steps earlier.
+
+    What is in line is then what is usually there later, when that is less. And as much as it is
+    longer when scaling is late, it is shorter when it is early.
+    """
+    whole, part = int(steps), steps % 1
+    last, out = len(usual) - 1, []
+    for n, (now, longer) in enumerate(zip(usual, late, strict=True)):
+        first, second = usual[min(n + whole, last)], usual[min(n + whole + 1, last)]
+        mirrored = now * now / longer if longer > now else now
+        out.append(min(first + (second - first) * part, mirrored))
+    return out
+
+
+def _with_times(series: Series, times: Mapping[str, list[list[float]]]) -> Series:
+    """Return the same figures with other response times."""
+    mean, p50, p95, p99 = (times[name] for name in _TIMES)
+    return replace(series, mean=mean, p50=p50, p95=p95, p99=p99, whole=None)
+
+
 def _here(happenings: Sequence[Happening], place: Place) -> list[Happening]:
     """Return the events that touch a part, with its own positions."""
     pools = {p: n for n, p in enumerate(place.pools)}
@@ -263,12 +297,14 @@ class Separately:
         self.per_action = per_action
         self.happenings = happenings
         self.pace = Pace()
+        every = (model.pools, model.stations, model.actions)
+        self.whole = Place(*(tuple(range(len(things))) for things in every))
         self.places = self._places(model)
         self.before = [of_part(model, place) for place in self.places]
         self.known: dict[Place, list[tuple[LoadModel, Run]]] = {}
 
     def _places(self, model: LoadModel) -> list[Place]:
-        whole = Place(*(tuple(range(len(x))) for x in (model.pools, model.stations, model.actions)))
+        whole = self.whole
         # An empty cache fills with the requests of everybody, so the stack stays in one piece.
         return [whole] if self.profile.cold_cache is not None else places_of(model) or [whole]
 
@@ -277,22 +313,30 @@ class Separately:
         """The run of the model without a change."""
         return self._simulate(self.model, self.per_action, self.happenings, pace=self.pace)
 
-    def lucky(self, pools: Collection[int]) -> Luck:
+    def lucky(self, waiting: Mapping[int, float]) -> Luck:
         """Return how the same load goes when scaling notices it early, and when late.
 
-        Only the parts are played in which one of these pools is.
+        The late case is played, only in the parts in which one of these pools is, and until some
+        time after the last second at which it was close to full. What follows is the same as usual.
+        The early case follows from the two others (:func:`_sooner`), which gives as good a range as
+        playing it does.
         """
-        usual, places = self.usual, self.places
-        found = [n for n, place in enumerate(places) if not {*pools}.isdisjoint(place.pools)]
-        early, late = (
-            _put_in(
-                usual,
-                [places[n] for n in found],
-                [self._run(self.before[n], places[n], luck) for n in found],
-            )
-            for luck in (-1.0, 1.0)
-        )
-        return Luck(usual.series, early.series, late.series)
+        usual = self.usual.series
+        early, late = ({name: list(getattr(usual, name)) for name in _TIMES} for _ in range(2))
+        parts = [
+            part for part in zip(self.places, self.before, strict=True)
+            if not waiting.keys().isdisjoint(part[0].pools)
+        ]  # fmt: skip
+        for place, before in parts:
+            full = [p for p in place.pools if p in waiting]
+            until = max(waiting[p] for p in full) + _CALMS_DOWN_S
+            played = self._run(before, place, 1.0, until).series
+            steps = max(_moves(self.model, p) for p in full) / self.usual.step_s
+            for name in _TIMES:
+                for i, begins in zip(place.actions, getattr(played, name), strict=True):
+                    late[name][i] = [*begins, *late[name][i][len(begins) :]]
+                    early[name][i] = _sooner(early[name][i], late[name][i], steps)
+        return Luck(usual, _with_times(usual, early), _with_times(usual, late))
 
     def play(self, changed: LoadModel) -> Run:
         """Return the run of the model with a change.
@@ -323,18 +367,27 @@ class Separately:
             known.append((mine, run))
         return run
 
-    def _run(self, mine: LoadModel, place: Place, luck: float = 0.0) -> Run:
+    def _run(
+        self, mine: LoadModel, place: Place, luck: float = 0.0, until: float = math.inf
+    ) -> Run:
+        """Play one part, to its end or until a second of it."""
         own = {n: self.per_action[i] for n, i in enumerate(place.actions) if i in self.per_action}
-        others = self.pace.without(place.pools, place.stations) if len(self.places) > 1 else None
+        curve = self.curve
+        if until < curve.duration_s and not curve.repeats:
+            curve, own = curve.until(until), {n: one.until(until) for n, one in own.items()}
+        others = self.pace.without(place.pools, place.stations) if place != self.whole else None
         here = _here(self.happenings, place)
-        return self._simulate(replace(mine, facts=set()), own, here, others=others, luck=luck)
+        return self._simulate(
+            replace(mine, facts=set()), own, here, others=others, luck=luck, curve=curve
+        )
 
     def _simulate(
         self, model: LoadModel, per_action: Mapping[int, Curve], happenings: Sequence[Happening],
         *, pace: Pace | None = None, others: Others | None = None, luck: float = 0.0,
+        curve: Curve | None = None,
     ) -> Run:  # fmt: skip
         return simulate(
-            model, self.curve, per_action=per_action, happenings=happenings,
+            model, curve or self.curve, per_action=per_action, happenings=happenings,
             cold_cache=self.profile.cold_cache, clock=self.profile.clock, pace=pace, others=others,
             luck=luck,
         )  # fmt: skip

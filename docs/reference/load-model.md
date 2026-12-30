@@ -298,8 +298,9 @@ should fall between them. Six things make a measurement differ from the figure:
   over its limit makes a queue that grows for all of the ten minutes, so the high end can be many
   times the figure. The range is given from the load on at which such a draw is more than 85% busy;
 - the moment at which scaling notices: a load doesn't rise when a platform looks at its metrics. While a
-  load waits for new instances, every second more makes the queue longer, so the same load is played twice
-  more, with readings that come as early as one of ten times and as late as one of ten. An alarm reads its
+  load waits for new instances, every second more makes the queue longer, so the same load is played once
+  more, with readings that come as late as one of ten times. When they come as early as one of ten, there is
+  as much in line as there usually is later, and it is as much shorter as it is longer when they are late. An alarm reads its
   metric once a period, which makes 0.4 periods before or after the middle. A control loop as the
   HorizontalPodAutoscaler looks by a clock of its own at what another one has read, which makes 0.55. The ends
   hold the shorter and the longer queue, also after the new instances are there. In a spike fewer than eight of

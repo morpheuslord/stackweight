@@ -370,20 +370,25 @@ class Run:
     healed: dict[tuple[int, Happening], float] = field(default_factory=dict)
     luck: Luck | None = None
 
-    def wait_for_scaling(self, model: LoadModel) -> set[int]:
+    def wait_for_scaling(self, model: LoadModel) -> dict[int, float]:
         """Return the pools with a limit close to full where instances are added for it.
 
-        How long requests wait then depends on when that is noticed.
+        How long requests wait then depends on when that is noticed. With each comes the last
+        second at which one of its limits is so full.
         """
-        series, full = self.series, CERTAIN_BELOW
+        series, out = self.series, dict[int, float]()
         grows = {p for p, changes in self.changes.items() if any(map(_notices, changes))}
         tables = {s for s, changes in self.table_changes.items() if any(map(_notices, changes))}
-        near = {
-            at.pool for s, at in enumerate(model.stations)
-            if (at.pool in grows or s in tables) and max(series.use[s], default=0.0) >= full
-        }  # fmt: skip
-        doors = {p for p, use in series.worker_use.items() if max(use, default=0.0) >= full}
-        return near | (doors & grows)
+        limits = [
+            (at.pool, series.use[s]) for s, at in enumerate(model.stations)
+            if at.pool in grows or s in tables
+        ]  # fmt: skip
+        limits += [(p, use) for p, use in series.worker_use.items() if p in grows]
+        for p, use in limits:
+            if max(use, default=0.0) >= CERTAIN_BELOW:
+                last = max(n for n, share in enumerate(use) if share >= CERTAIN_BELOW)
+                out[p] = max(out.get(p, 0.0), self.times[last] + self.step_s)
+        return out
 
 
 def _notices(change: Change) -> bool:
