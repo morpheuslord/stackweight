@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from stackweight.security import LiveCloud, SecurityMap, security_map
 from stackweight.security.model import Accepted
+from stackweight_server.cloud_identity.kept import signed_in
 from stackweight_server.db.models import CloudReading, CloudScan, Project
 from stackweight_server.ingest.bodies import check_declared_length, read_gzip_body
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, UnprocessableProblem
@@ -37,6 +38,8 @@ class SecurityState:
     reading: CloudReading | None
     environment: str
     """What a scan asked for here reads; empty for every environment without one of its own."""
+    signed_in: list[str]
+    """The clouds that it reads with a sign-in of the project."""
 
 
 def read_live(raw: bytes) -> LiveCloud:
@@ -86,7 +89,9 @@ class SecurityService:
         named = cloud_scans.environment_of(environment)
         scanners = await cloud_scans.scanners(db, project_id)
         reading = await cloud_scans.reading_for(db, project_id, named)
-        if named not in scanners and (reading is None or reading.environment != named):
+        signed = await cloud_scans.environments_signed_in(db, project_id)
+        known = {*scanners, *signed}
+        if named not in known and (reading is None or reading.environment != named):
             named = ""
         seen = scanners.get(named)
         scans = await self._scans(project_id, 1, named) or await self._scans(project_id, 1, "")
@@ -98,6 +103,7 @@ class SecurityService:
             scan=next(iter(scans), None),
             reading=reading,
             environment=named,
+            signed_in=[r.cloud for r in await signed_in(db, project_id, named)],
         )
 
     async def _scans(
@@ -155,7 +161,7 @@ class SecurityService:
     async def cancel(self, project_id: uuid.UUID, scan_id: uuid.UUID) -> CloudScan:
         """Stop a scan. One that is over stays as it is."""
         project = await self._project(project_id, self._asking)
-        scan = await cloud_scans.of_scanner(self.ctx.db, scan_id, project_id)
+        scan = await cloud_scans.of_project(self.ctx.db, scan_id, project_id)
         if scan.status in cloud_scans.ACTIVE:
             cloud_scans.cancel(scan)
             await self._audit("cloud_scan.cancelled", project, scan.id)

@@ -5,11 +5,13 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from stackweight_server.db.models import AuditEvent, User
+from stackweight_server.auth.agent_keys import AgentKeyService
+from stackweight_server.db.models import AgentKey, AuditEvent, User
 from stackweight_server.problems import ConflictProblem, NotFoundProblem, TooManyRequestsProblem
 from stackweight_server.rbac.permissions import Permission
 from stackweight_server.repositories.admin import InstanceRepository, OrgCounts
 from stackweight_server.repositories.audit import AuditFilter, AuditRepository
+from stackweight_server.repositories.projects import AgentKeyRepository
 from stackweight_server.repositories.users import UserRepository
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.mailer import MailError, recipient_domain
@@ -150,6 +152,34 @@ class AdminService:
         )
         await self.ctx.commit()
         return to, error
+
+    async def scanner_keys(self) -> list[AgentKey]:
+        """Return the keys of scanners that work for every project."""
+        self._require(Permission.INSTANCE_SETTINGS_UPDATE)
+        return await AgentKeyRepository(self.ctx.db).list_scanners()
+
+    async def create_scanner_key(self, name: str, expires_in_days: int) -> tuple[str, AgentKey]:
+        """Create such a key; return the plaintext, which is shown only now."""
+        self._require(Permission.INSTANCE_SETTINGS_UPDATE)
+        token, key = await AgentKeyService(self.ctx.db).generate_scanner(
+            name, created_by=self.ctx.user_id, expires_in_days=expires_in_days
+        )
+        data = {"name": name, "prefix": key.prefix, "scopes": list(key.scopes)}
+        await self.ctx.audit("agent_key.created", "agent_key", key.id, org_id=None, data=data)
+        await self.ctx.commit()
+        return token, key
+
+    async def revoke_scanner_key(self, key_id: uuid.UUID) -> None:
+        """Revoke such a key. It stops working at once.
+
+        Raises:
+            NotFoundProblem: It does not exist, or it is a key of a project or a person.
+        """
+        if key_id not in {k.id for k in await self.scanner_keys()}:
+            raise NotFoundProblem("The scanner key does not exist.")
+        await AgentKeyService(self.ctx.db).revoke(key_id)
+        await self.ctx.audit("agent_key.revoked", "agent_key", key_id, org_id=None)
+        await self.ctx.commit()
 
     def _require(self, permission: Permission) -> None:
         self.ctx.authorizer.require_instance(self.ctx.principal, permission)

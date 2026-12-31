@@ -2223,9 +2223,35 @@ export interface paths {
         put?: never;
         /**
          * Take the next scan
-         * @description Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys.
+         * @description Hand a waiting scan to the scanner. For keys with the scope ``security.scan``.
+         *
+         *     A project's key gets the scans of its project, and a key for every project those of all
+         *     projects that have a sign-in of their own.
          */
         post: operations["claim_api_v1_scanner_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scanner/scans/{cloud_scan_id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the sign-ins for a scan
+         * @description Return how the project signs in to its clouds, to the scanner that runs this scan.
+         *
+         *     Nobody else gets it, and only while the scan runs. Tokens last 20 minutes; ask again for newer
+         *     ones. Each scan that is given a sign-in is in the audit log.
+         */
+        post: operations["sign_in_api_v1_scanner_scans__cloud_scan_id__sign_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2286,6 +2312,92 @@ export interface paths {
          * @description End the scan with a reason. The reading before stays.
          */
         post: operations["failed_api_v1_scanner_scans__cloud_scan_id__failed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/cloud-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get how the clouds are signed in to
+         * @description Return the sign-ins without their keys. For maintainers who signed in as a person.
+         */
+        get: operations["show_api_v1_projects__project_id__cloud_sign_ins_get"];
+        /**
+         * Set how a cloud is signed in to
+         * @description Keep a sign-in in place of the one before for the same cloud and environment.
+         *
+         *     A key is sealed with ``SECRET_KEY_ENCRYPTION``, and no answer has it in it.
+         */
+        put: operations["save_api_v1_projects__project_id__cloud_sign_ins_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/cloud-sign-ins/{cloud}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget how a cloud is signed in to
+         * @description Forget the sign-in and its key. What the cloud trusts is to be removed there.
+         */
+        delete: operations["remove_api_v1_projects__project_id__cloud_sign_ins__cloud__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cloud-identity/.well-known/openid-configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe this server to a cloud that trusts it
+         * @description Return the OpenID Connect discovery document. Clouds read it; it has no secret in it.
+         */
+        get: operations["discovery_api_v1_cloud_identity__well_known_openid_configuration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cloud-identity/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the keys that clouds check a sign-in with
+         * @description Return the public keys as a JSON Web Key Set.
+         */
+        get: operations["keys_api_v1_cloud_identity_keys_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2828,6 +2940,53 @@ export interface paths {
          */
         post: operations["mail_test_api_v1_admin_mail_test_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scanner-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the scanner keys for every project
+         * @description Return the keys without their secrets. Needs ``instance.settings.update``.
+         */
+        get: operations["scanner_keys_api_v1_admin_scanner_keys_get"];
+        put?: never;
+        /**
+         * Create a scanner key for every project
+         * @description Create a key for the scanner container. The plaintext is in this response only.
+         *
+         *     A scanner with it reads the cloud of every project that has its sign-in in the web app, with
+         *     that sign-in and nothing else. Needs ``instance.settings.update``.
+         */
+        post: operations["create_scanner_key_api_v1_admin_scanner_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/scanner-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a scanner key for every project
+         * @description Revoke a key; a scanner with it gets no more work. Needs ``instance.settings.update``.
+         */
+        delete: operations["revoke_scanner_key_api_v1_admin_scanner_keys__key_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3897,6 +4056,66 @@ export interface components {
              */
             kind: "user" | "agent";
         };
+        /**
+         * AwsKey
+         * @description An access key of AWS. Its secret is kept apart.
+         */
+        AwsKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "aws_key";
+            /** Access Key Id */
+            access_key_id: string;
+        };
+        /**
+         * AwsRole
+         * @description A role of AWS that trusts the server's tokens.
+         */
+        AwsRole: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "aws_role";
+            /** Role Arn */
+            role_arn: string;
+        };
+        /**
+         * AzureApp
+         * @description An app registration of Azure with a federated credential for the server's tokens.
+         */
+        AzureApp: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "azure_app";
+            /** Tenant Id */
+            tenant_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Subscription Id */
+            subscription_id: string;
+        };
+        /**
+         * AzureSecret
+         * @description An app registration of Azure with a client secret, which is kept apart.
+         */
+        AzureSecret: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "azure_secret";
+            /** Tenant Id */
+            tenant_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Subscription Id */
+            subscription_id: string;
+        };
         /** @enum {string} */
         Band: "low" | "mid" | "high" | "not_assessable";
         /**
@@ -4332,6 +4551,13 @@ export interface components {
             clusters: boolean;
             /** Depth */
             depth: string;
+            /** Sign Ins */
+            sign_ins?: string[];
+            /**
+             * Own
+             * @default true
+             */
+            own: boolean;
         };
         /**
          * ClassOption
@@ -4561,6 +4787,56 @@ export interface components {
             regions?: string[];
             /** Accepted */
             accepted?: components["schemas"]["Accepted"][];
+        };
+        /**
+         * CloudSignInIn
+         * @description A way to sign in to a cloud.
+         */
+        CloudSignInIn: {
+            /** Details */
+            details: components["schemas"]["AwsRole"] | components["schemas"]["AwsKey"] | components["schemas"]["AzureApp"] | components["schemas"]["AzureSecret"] | components["schemas"]["GoogleIdentity"] | components["schemas"]["GoogleKeyFile"];
+            /** Secret */
+            secret?: string | null;
+        };
+        /**
+         * CloudSignInOut
+         * @description A sign-in, without what is secret about it.
+         */
+        CloudSignInOut: {
+            /**
+             * Cloud
+             * @enum {string}
+             */
+            cloud: "aws" | "azure" | "gcp";
+            /** Details */
+            details: components["schemas"]["AwsRole"] | components["schemas"]["AwsKey"] | components["schemas"]["AzureApp"] | components["schemas"]["AzureSecret"] | components["schemas"]["GoogleIdentity"] | components["schemas"]["GoogleKey"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+        };
+        /**
+         * CloudSignInsOut
+         * @description The sign-ins of an environment, and what a cloud has to be told for OIDC.
+         */
+        CloudSignInsOut: {
+            /** Environment */
+            environment: string;
+            /** Sign Ins */
+            sign_ins: components["schemas"]["CloudSignInOut"][];
+            /** Issuer */
+            issuer: string;
+            /** Subject */
+            subject: string;
+            /** Oidc Problem */
+            oidc_problem: string | null;
+            /** Commands */
+            commands: {
+                [key: string]: string;
+            };
         };
         /**
          * ClusterFit
@@ -6385,6 +6661,53 @@ export interface components {
              * @enum {string}
              */
             source: "live" | "cloudg" | "code";
+        };
+        /**
+         * GoogleIdentity
+         * @description A service account of Google Cloud that a workload identity pool lets the server act as.
+         */
+        GoogleIdentity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "google_identity";
+            /** Project Id */
+            project_id: string;
+            /** Provider */
+            provider: string;
+            /** Service Account */
+            service_account: string;
+        };
+        /**
+         * GoogleKey
+         * @description A key of a service account of Google Cloud. The private key is kept apart.
+         */
+        GoogleKey: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "google_key";
+            /** Project Id */
+            project_id: string;
+            /** Service Account */
+            service_account: string;
+            /** Key Id */
+            key_id: string;
+        };
+        /**
+         * GoogleKeyFile
+         * @description The key file of a service account, as Google Cloud made it. It is the secret.
+         */
+        GoogleKeyFile: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "google_key_file";
+            /** Project Id */
+            project_id?: string | null;
         };
         /**
          * GrantIn
@@ -10554,6 +10877,19 @@ export interface components {
             name: string | null;
         };
         /**
+         * ScannerKeyIn
+         * @description A new scanner key's name and lifetime in days.
+         */
+        ScannerKeyIn: {
+            /** Name */
+            name: string;
+            /**
+             * Expires In Days
+             * @default 90
+             */
+            expires_in_days: number;
+        };
+        /**
          * ScenarioCreateIn
          * @description A new scenario: empty, with the given content, or copied from another scenario.
          */
@@ -10992,6 +11328,8 @@ export interface components {
             reading: components["schemas"]["CloudReadingOut"] | null;
             /** Environment */
             environment: string;
+            /** Signed In */
+            signed_in: string[];
         };
         /**
          * SelectorDef
@@ -11204,6 +11542,16 @@ export interface components {
         };
         "Share-Input": number | string;
         "Share-Output": number;
+        /**
+         * SignInOut
+         * @description A sign-in for one scan.
+         */
+        SignInOut: {
+            /** Details */
+            details: components["schemas"]["AwsRole"] | components["schemas"]["AwsKey"] | components["schemas"]["AzureApp"] | components["schemas"]["AzureSecret"] | components["schemas"]["GoogleIdentity"] | components["schemas"]["GoogleKey"];
+            /** Secret */
+            secret: string;
+        };
         /**
          * SnapshotDetailOut
          * @description A snapshot with what the Prices page shows about it.
@@ -19861,7 +20209,10 @@ export interface operations {
     };
     claim_api_v1_scanner_claim_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether the scanner can use a sign-in from the server. */
+                sign_ins?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -19899,6 +20250,73 @@ export interface operations {
             };
             /** @description Signed in, but not allowed to do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sign_in_api_v1_scanner_scans__cloud_scan_id__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cloud_scan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The scan is not running any more, or has no sign-in */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20114,6 +20532,236 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    show_api_v1_projects__project_id__cloud_sign_ins_get: {
+        parameters: {
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudSignInsOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_api_v1_projects__project_id__cloud_sign_ins_put: {
+        parameters: {
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudSignInOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_api_v1_projects__project_id__cloud_sign_ins__cloud__delete: {
+        parameters: {
+            query?: {
+                /** @description The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own. */
+                environment?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+                cloud: "aws" | "azure" | "gcp";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    discovery_api_v1_cloud_identity__well_known_openid_configuration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    keys_api_v1_cloud_identity_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -21844,6 +22492,151 @@ export interface operations {
             };
             /** @description Too many test messages */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scanner_keys_api_v1_admin_scanner_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyOut"][];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_scanner_key_api_v1_admin_scanner_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScannerKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyCreatedOut"];
+                };
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_scanner_key_api_v1_admin_scanner_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Signed in, but not allowed to do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The object does not exist or you cannot see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

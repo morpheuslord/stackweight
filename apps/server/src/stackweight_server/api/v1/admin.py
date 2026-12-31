@@ -6,12 +6,14 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, Field
 
+from stackweight_server.api.v1.agent_keys import AgentKeyCreatedOut, AgentKeyOut
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.orgs import AuditAction, AuditEventOut
-from stackweight_server.api.v1.schemas import Email, StrictModel
+from stackweight_server.api.v1.schemas import Email, Name, StrictModel
+from stackweight_server.auth.agent_keys import DEFAULT_EXPIRY_DAYS, MAX_EXPIRY_DAYS
 from stackweight_server.db.models import User
 from stackweight_server.repositories.admin import OrgCounts
 from stackweight_server.repositories.audit import AuditFilter
@@ -184,6 +186,39 @@ async def mail_test(body: MailTestIn, ctx: Context) -> MailTestOut:
     return MailTestOut(
         sent=error is None, provider=ctx.services.mailer.provider, to=to, error=error
     )
+
+
+class ScannerKeyIn(StrictModel):
+    """A new scanner key's name and lifetime in days."""
+
+    name: Name
+    expires_in_days: Annotated[int, Field(ge=1, le=MAX_EXPIRY_DAYS)] = DEFAULT_EXPIRY_DAYS
+
+
+@router.get("/scanner-keys", summary="List the scanner keys for every project")
+async def scanner_keys(ctx: Context) -> list[AgentKeyOut]:
+    """Return the keys without their secrets. Needs ``instance.settings.update``."""
+    return [AgentKeyOut.of(k) for k in await AdminService(ctx).scanner_keys()]
+
+
+@router.post("/scanner-keys", status_code=201, summary="Create a scanner key for every project")
+async def create_scanner_key(body: ScannerKeyIn, ctx: Context) -> AgentKeyCreatedOut:
+    """Create a key for the scanner container. The plaintext is in this response only.
+
+    A scanner with it reads the cloud of every project that has its sign-in in the web app, with
+    that sign-in and nothing else. Needs ``instance.settings.update``.
+    """
+    token, key = await AdminService(ctx).create_scanner_key(body.name, body.expires_in_days)
+    return AgentKeyCreatedOut(key=AgentKeyOut.of(key), token=token)
+
+
+@router.delete(
+    "/scanner-keys/{key_id}", status_code=204, summary="Revoke a scanner key for every project"
+)
+async def revoke_scanner_key(key_id: uuid.UUID, ctx: Context) -> Response:
+    """Revoke a key; a scanner with it gets no more work. Needs ``instance.settings.update``."""
+    await AdminService(ctx).revoke_scanner_key(key_id)
+    return Response(status_code=204)
 
 
 @router.get("/audit", summary="Read the instance audit log")

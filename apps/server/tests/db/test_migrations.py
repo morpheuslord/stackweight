@@ -1,9 +1,11 @@
 import asyncio
 from datetime import UTC, datetime
 
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect, pool, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from stackweight_server.db import migrate
@@ -46,6 +48,8 @@ EXPECTED_TABLES = {
     "alert_deliveries",
     "cloud_scans",
     "cloud_readings",
+    "cloud_sign_ins",
+    "cloud_identity_keys",
 }
 
 
@@ -287,3 +291,26 @@ async def test_0017_goes_back_to_one_reading_for_each_project(empty_database_url
         await engine.dispose()
     assert kept == {first: 1, second: 4}
     assert waiting == [second]
+
+
+async def test_0018_goes_back_without_the_keys_for_every_project(empty_database_url: str) -> None:
+    """Such a key has no place in the older table, and the keys of projects stay."""
+    await migrate.upgrade_async(empty_database_url)
+    engine = create_async_engine(empty_database_url, poolclass=pool.NullPool)
+    key = (
+        "INSERT INTO agent_keys (id, name, prefix, key_hash, expires_at, scopes) "
+        "VALUES (gen_random_uuid(), 'k', '{0}', '{0}', now(), '[\"{1}\"]')"
+    )
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text(key.format("one", "security.scan")))
+        with pytest.raises(IntegrityError):
+            async with engine.begin() as conn:
+                await conn.execute(text(key.format("two", "scan.submit")))
+        await asyncio.to_thread(migrate.downgrade, empty_database_url, "0017")
+        async with engine.connect() as conn:
+            kept = (await conn.execute(text("SELECT count(*) FROM agent_keys"))).scalar_one()
+        await migrate.upgrade_async(empty_database_url)
+    finally:
+        await engine.dispose()
+    assert kept == 0

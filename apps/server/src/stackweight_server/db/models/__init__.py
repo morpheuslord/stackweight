@@ -3,6 +3,7 @@
 from stackweight_server.db.models.ai import AiSettingsRecord
 from stackweight_server.db.models.alerts import Alert, AlertChannel, AlertDelivery, AlertRule
 from stackweight_server.db.models.audit import AuditEvent
+from stackweight_server.db.models.cloud_identity import CloudIdentityKey, CloudSignIn
 from stackweight_server.db.models.history import (
     Branch,
     ChangeRecord,
@@ -41,8 +42,10 @@ __all__ = [
     "BenchmarkEntry",
     "Branch",
     "ChangeRecord",
+    "CloudIdentityKey",
     "CloudReading",
     "CloudScan",
+    "CloudSignIn",
     "DefinitionSet",
     "DefinitionSetVersion",
     "DeploymentSettings",
