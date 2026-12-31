@@ -2,8 +2,8 @@ name: Test matrices
 
 # Every named combination of formats and clouds, of things that go wrong and of versions: what each
 # costs, holds and answers is compared with a hand calculation. Most of them run with every build;
-# this runs all of them once a week, and for a pull request that changes how costs are worked out, so
-# that it is red there and not on main later. Start it by hand before a release.
+# this runs all of them once a week, and for a pull request that changes how costs or a load over time
+# are worked out, so that it is red there and not on main later. Start it by hand before a release.
 
 on:
   pull_request:
@@ -12,6 +12,7 @@ on:
       - "packages/core/src/stackweight/catalog/**"
       - "packages/core/src/stackweight/estimate/**"
       - "packages/core/src/stackweight/scenario/**"
+      - "packages/core/src/stackweight/timeline/**"
       - "packages/core/tests/matrices/**"
       - ".github/workflows/matrix.yml"
   schedule:
