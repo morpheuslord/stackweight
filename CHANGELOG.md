@@ -9,6 +9,15 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+## [1.1.0.dev2] - 2026-12-31
+
+The second test release of 1.1.0, a pre-release like the first: `pip install stackweight` and the images named `latest` stay on
+1.0.2. It has everything of 1.1.0.dev1 below, and the sign-in to your clouds on the project's own page. Response
+times in a spike are closer too.
+
+An upgrade from 1.1.0.dev1 needs only the new version, and a backup if you may want to go back. No code is read differently, so
+nothing has to be scanned again. From 1.0.2, [some projects do](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#what-to-scan-again-after-an-upgrade).
+
 ### Added
 
 - [Sign in to your clouds](https://morpheuslord.github.io/stackweight/deploy/security-scan/) for the security map on the project's
@@ -25,34 +34,18 @@ came before it are summed up in its entry.
 - The cloud scanner's image has [cloudg 1.1.0](https://github.com/morpheuslord/cloudg/releases/tag/v1.1.0). Scans from the server now
   settle what 1.0.2 left open: policies with conditions, Block Public Access, IPv6, the own firewalls of Azure's databases and
   queues, and firewall policies on Google Cloud.
-- The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
-  holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
-  had not been used before, 80% of a simulator's figures fall into the range, up from 32%.
 - A group whose load is close to its target grows by chance now and then, and shrinks again. The range of a spike covers both counts
   now, the one with the additional instance and the one without. With one it may hardly have a queue where without it has one for minutes.
-- An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
-  takes the average time now, whatever the second.
+  In 60 spikes that had not been used before, 80% of a simulator's figures fall into the range, up from 77%.
 
 ### Fixed
 
-- The slowest answers of an overloaded container with a CPU limit were far too fast. Its threads share the CPU time, so work that is
-  three times as long also waits three times as long. In one spike the 95th percentile was 46 seconds where a simulator has 126;
-  it is 113 now.
-- When instances join while others have a long queue, a request that comes to an old one waits for all of it and the others don't
-  wait. The average was right, but the 95th percentile showed about the average.
-- An alarm of an EC2 group or an ECS service went off up to 40 seconds too early in a spike. The first minute over its
-  limit needs enough of the higher load in it, and one that has too little is followed by another.
-- At a CPU that requests share, a slow request also meets those that come after it. It was given the time of the crowd that an average
-  request meets, so the slowest answers in the first minutes of a steep spike were too fast. It also stays at its instance: a crowd there gets
-  no smaller when others join.
 - An alarm that looks at an average of several minutes, as those of Azure do, adds an instance by chance about twice as often as
   it was said to. One that needs three readings in a row does it a little less often.
 - A managed instance group on Google Cloud read the CPU use of a minute the moment that minute ended. Google gives no time for this, and
   half a minute is assumed now (`mig.delay_s`), so its new instances come a little later in a spike and the queue is longer.
 - Workers that follow the length of a queue were added up to half a minute too late in 1.1.0.dev1, so the longest wait came out
   too long, by 40% in one system. The length is read at one moment, and not averaged over a minute like the use of a CPU.
-- An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next
-  instances by minutes.
 
 ## [1.1.0.dev1] - 2026-12-30
 
@@ -172,6 +165,11 @@ where a usage figure was missing: the total says how much of it is worked out, a
   `tools/measure_people.py` repeats them.
 - The Coverage page lists each thing once and only what a price or a limit depends on: usage figures first, by what they add to
   the bill, then values the code leaves open, then what has no price. Names, tags, policies and secrets are not asked for.
+- The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
+  holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
+  had not been used before, 77% of a simulator's figures fall into the range, up from 28%.
+- An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
+  takes the average time now, whatever the second.
 
 ### Fixed
 
@@ -241,6 +239,18 @@ where a usage figure was missing: the total says how much of it is worked out, a
 - A load balancer under a load had no price for its capacity units until someone gave its open connections.
 - The JSON of `data.aws_iam_policy_document` is worked out from the code in place of "requires live lookup". Only what a
   statement does not know, such as the id of the account, stays open.
+- The slowest answers of an overloaded container with a CPU limit were far too fast. Its threads share the CPU time, so work that is
+  three times as long also waits three times as long. In one spike the 95th percentile was 46 seconds where a simulator has 126;
+  it is 113 now.
+- When instances join while others have a long queue, a request that comes to an old one waits for all of it and the others don't
+  wait. The average was right, but the 95th percentile showed about the average.
+- An alarm of an EC2 group or an ECS service went off up to 40 seconds too early in a spike. The first minute over its
+  limit needs enough of the higher load in it, and one that has too little is followed by another.
+- At a CPU that requests share, a slow request also meets those that come after it. It was given the time of the crowd that an average
+  request meets, so the slowest answers in the first minutes of a steep spike were too fast. It also stays at its instance: a crowd there gets
+  no smaller when others join.
+- An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next
+  instances by minutes.
 
 ## [1.0.2] - 2026-12-28
 
