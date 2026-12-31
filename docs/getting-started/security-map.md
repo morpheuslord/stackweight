@@ -126,13 +126,13 @@ condition by condition. "Only from this organization" lets no stranger in, "only
 what lets them in, and a condition that the map does not know leaves the answer open. For a bucket the access list and Block
 Public Access count too.
 
-!!! note "This needs a cloudg newer than 1.0.2"
+!!! note "This needs cloudg 1.1.0 or newer"
 
-    cloudg 1.0.2 writes down only "open" or "not open" for a policy, and nothing about Block Public Access, IPv6 addresses, the
+    The [scanner's container](../deploy/security-scan.md) has it. cloudg 1.0.2 writes down only "open" or "not open" for a policy, and nothing about Block Public Access, IPv6 addresses, the
     listeners of classic load balancers, the firewalls of databases and queues on Azure, and the order of firewall policies on
     Google Cloud. Everything else works with it. The map then says at the end that an older cloudg read the account and what it
-    knows less of, uses cloudg's own mark for buckets, queues and functions, and shows the rest as "not known, because only a
-    cloudg newer than 1.0.2 writes it down".
+    knows less of, uses cloudg's own mark for buckets, queues and functions, and shows the rest as "not known, because only
+    cloudg 1.1.0 or newer writes it down".
 
 Azure and Google Cloud work the same way, with their own rules:
 

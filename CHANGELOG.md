@@ -31,6 +31,9 @@ nothing has to be scanned again. From 1.0.2, [some projects do](https://morpheus
 
 ### Changed
 
+- The cloud scanner's image has [cloudg 1.1.0](https://github.com/morpheuslord/cloudg/releases/tag/v1.1.0). Scans from the server now
+  settle what 1.0.2 left open: policies with conditions, Block Public Access, IPv6, the own firewalls of Azure's databases and
+  queues, and firewall policies on Google Cloud.
 - A group whose load is close to its target grows by chance now and then, and shrinks again. The range of a spike covers both counts
   now, the one with the additional instance and the one without. With one it may hardly have a queue where without it has one for minutes.
   In 60 spikes that had not been used before, 80% of a simulator's figures fall into the range, up from 77%.

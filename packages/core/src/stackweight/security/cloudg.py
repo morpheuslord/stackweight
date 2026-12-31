@@ -250,7 +250,7 @@ _SINCE: Final[Mapping[str, tuple[str, ...]]] = {
     "microsoft.cache/redis": ("firewall_rules",),
     "compute.googleapis.com/Instance": ("created_by",),
 }
-"""What cloudg writes down since the release after 1.0.2, for kinds that most accounts have."""
+"""What cloudg writes down since 1.1.0, for kinds that most accounts have."""
 
 
 def _is_older(assets: Iterable[Asset]) -> bool:

@@ -49,7 +49,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     if [ -s /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi \
     && uv sync --frozen --no-dev --no-editable --extra aws
 
-FROM ghcr.io/morpheuslord/cloudg:1.0.2@sha256:6d08613292d33723bf3044e443c57983ff3a591141f41ee5f74bef223648fa7e
+FROM ghcr.io/morpheuslord/cloudg:1.1.0@sha256:dd77fa8208f8ab2fa4c922a857947f80eedc8c3bfe52f0185a4177868ef28346
 
 LABEL org.opencontainers.image.title="stackweight-scanner" \
       org.opencontainers.image.description="Reads a running cloud for Stackweight's security map, with cloudg" \
