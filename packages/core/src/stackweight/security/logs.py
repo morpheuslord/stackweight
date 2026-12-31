@@ -69,6 +69,7 @@ def count_logs(
     days: float,
     options: Mapping[str, str],
     go_on: Callable[[], bool] = lambda: True,
+    environment: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Have GVA read logs and return what they add up to.
 
@@ -77,6 +78,7 @@ def count_logs(
         days: How far back to read.
         options: How to sign in to the bucket: ``profile``, ``region``, ``role_arn``.
         go_on: Asked about twice a second. When it says no, GVA is ended.
+        environment: Where the sign-in to AWS is, instead of this program's own environment.
 
     Raises:
         LogsError: GVA is not installed, it failed, or it was ended.
@@ -86,7 +88,7 @@ def count_logs(
     python = str(_python())
     with tempfile.TemporaryDirectory(prefix="stackweight-gva-") as folder:
         line = [python, "-I", str(_PROGRAM), where, str(days), json.dumps(dict(options))]
-        out = _asked(line, where, folder, go_on)
+        out = _asked(line, where, folder, go_on, environment)
         try:
             counts = json.loads(out)
         except ValueError:
@@ -95,7 +97,9 @@ def count_logs(
             msg = "GVA gave no counts back"
             raise LogsError(msg)
         try:
-            counts["alerts"] = _alerts(python, where, days, options, Path(folder), go_on)
+            counts["alerts"] = _alerts(
+                python, where, days, options, Path(folder), go_on, environment
+            )
         except LogsError:
             if not go_on():
                 raise
@@ -103,11 +107,18 @@ def count_logs(
     return counts
 
 
-def _asked(line: list[str], where: str, folder: str, go_on: Callable[[], bool]) -> bytes:
+def _asked(
+    line: list[str],
+    where: str,
+    folder: str,
+    go_on: Callable[[], bool],
+    environment: Mapping[str, str] | None,
+) -> bytes:
     """Run GVA's Python and return what it wrote."""
     # GVA gets how to sign in to AWS and nothing else: no key of an AI provider, for one.
     # An empty setting is left out, because an empty profile is one that does not exist.
-    env = {k: v for k, v in os.environ.items() if v and (k in _KEEPS or k.startswith("AWS_"))}
+    given = os.environ if environment is None else environment
+    env = {k: v for k, v in given.items() if v and (k in _KEEPS or k.startswith("AWS_"))}
     try:
         # The arguments are a list, and none of them is run by a shell.
         with subprocess.Popen(  # noqa: S603  # nosec B603
@@ -132,6 +143,7 @@ def _alerts(
     options: Mapping[str, str],
     folder: Path,
     go_on: Callable[[], bool],
+    environment: Mapping[str, str] | None,
 ) -> list[dict[str, Any]]:
     """Return what GVA's own rules say about the logs, without the addresses they name.
 
@@ -143,7 +155,7 @@ def _alerts(
     line += ["--state", str(folder / "said.db")]
     names = {"profile": "--profile", "region": "--region", "role_arn": "--role-arn"}
     line += [part for k, flag in names.items() if k in options for part in (flag, options[k])]
-    _asked(line, where, str(folder), go_on)
+    _asked(line, where, str(folder), go_on, environment)
     rows: dict[str, dict[str, Any]] = {}
     for file in (folder / "said").glob("*.json"):
         try:
