@@ -1047,16 +1047,17 @@ stackweight agent scanner [--url URL] [--clouds LIST] [--environment NAME] [--ca
 ```
 
 Reads the running cloud whenever the server asks for it, until it is stopped. It needs
-[cloudg](https://github.com/morpheuslord/cloudg) and a sign-in to the cloud that may only read. The compose profile
+[cloudg](https://github.com/morpheuslord/cloudg) and a sign-in to the cloud that may only read: the one that the project has on the
+server, or for a cloud without one there, the sign-in of this machine. The compose profile
 `security-scan` runs it in a container; [Read your running cloud from the server](../deploy/security-scan.md) is the guide.
 
 | Option | Environment variable | Meaning |
 |---|---|---|
-| | `STACKWEIGHT_SCANNER_KEYS` | Agent keys with the scope `security.scan`, one per project, with commas between them |
+| | `STACKWEIGHT_SCANNER_KEYS` | A scanner key for all projects, or agent keys of single projects with the scope `security.scan`, with commas between them |
 | | `STACKWEIGHT_SCANNER_KEYS_FILE` | A file with them instead |
 | `--url URL` | `STACKWEIGHT_AGENT_URL` | Server URL. Plain HTTP only to a container on the same network |
 | `--clouds LIST` | `STACKWEIGHT_SCANNER_CLOUDS` | The clouds that this machine is signed in to: `aws` (the default), `azure`, `gcp` |
-| `--environment NAME` | `STACKWEIGHT_SCANNER_ENVIRONMENT` | The environment that this machine is signed in to, such as `prod`. It then takes scans of this one only. Without it, those for every environment that has no reading of its own |
+| `--environment NAME` | `STACKWEIGHT_SCANNER_ENVIRONMENT` | The environment that this machine is signed in to, such as `prod`. It then takes scans of this one only. Without it, those for every environment that has no reading of its own, and those of any environment with a sign-in on the server |
 | `--ca-bundle FILE` | `STACKWEIGHT_AGENT_CA_BUNDLE` | PEM file of certificate authorities to trust, for a private CA |
 | `--alive FILE` | | Touch this file while it works, for a health check |
 | `--once` | | Do what waits now, and end |

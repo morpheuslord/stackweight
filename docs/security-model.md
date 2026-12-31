@@ -228,14 +228,26 @@ token for your repository.
 ### Reading the running cloud
 
 - Off by default, twice: the container only starts with a compose profile, and each project has to switch its map on.
-- The scanner is the only part that is signed in to a cloud. The server never sees that sign-in, and the scanner has neither the
-  database, Redis nor the encryption key. Its key does one thing in one project: take scans and send what they read.
+- The scanner is the only part that talks to a cloud. It has neither the database, Redis nor the encryption key. Its key does one
+  thing, in one project or in all of them: take scans, get their sign-in, and send what they read.
+- A sign-in that a maintainer sets on the project's page is kept on the server. With OpenID Connect that is no secret: the server
+  signs a token for one cloud, one project and one environment, which lasts 20 minutes, and the cloud gives a read-only access for it.
+  A stored key is sealed with `SECRET_KEY_ENCRYPTION` and never shown again. A sign-in in the scanner's own settings never gets
+  to the server.
+- Only the scanner that took a scan gets the sign-in, only of that scan's project and environment, and only while it runs. The first
+  time in each scan is in the audit log. So whoever holds a scanner key can read the clouds that its projects sign in to, and gets
+  a stored key as it is: keep it like the sign-ins, and prefer OpenID Connect, where nothing lasting can be taken.
+- A key for all projects gets only work that has a sign-in of the project, so a project can't have another one's account read.
+- The keys that sign tokens are made by the server, sealed the same way, and replaced every 90 days. Whoever has both the database and
+  `SECRET_KEY_ENCRYPTION` can sign tokens that the clouds accept. After a leak of both, remove the trust in the clouds.
+- `/api/v1/cloud-identity/` is open to anybody, as the clouds need it. It has the server's address and its public keys.
 - The server names clouds and regions, both checked against a fixed form. It can't send a command or an argument, and cloudg is
   started without a shell.
 - cloudg does not get the scanner's own keys, and what it says when it fails has secrets hidden before it is kept.
 - The running cloud is never sent to an AI provider, also not when AI explanations are on.
 - A result is checked against its schema, limited in size also after unpacking, and kept only when complete.
-- The scanner accepts plain HTTP only to a host name without a dot, which is a container on the same network.
+- The scanner accepts plain HTTP only to a host name without a dot, which is a container on the same network. The sign-ins go the
+  same way, so that network has nothing on it but the server and the scanner.
 
 ### Uploads, jobs and exports
 
