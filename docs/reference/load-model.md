@@ -306,8 +306,8 @@ should fall between them. Six things make a measurement differ from the figure:
   HorizontalPodAutoscaler looks by a clock of its own at what another one has read, which makes 0.55. The ends
   hold the shorter and the longer queue, also after the new instances are there. Before the load rises, chance may
   have given the group [another count](#autoscaling) already. Where that is so in one of ten times, both plays are made, the early
-  one from the higher count and the late one from the lower. In a spike fewer than eight of
-  ten measurements fall between them, above all once the new instances serve: the
+  one from the higher count and the late one from the lower. In a spike eight of ten
+  measurements fall between them on average, and fewer once the new instances serve: the
   [benchmarks](../benchmarks/index.md#answers-during-a-sudden-spike) have the figures.
 
 The time spent queueing is taken to vary like a gamma time with these together, so a range of few

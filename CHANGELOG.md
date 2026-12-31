@@ -13,7 +13,7 @@ came before it are summed up in its entry.
 
 - The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
   holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
-  had not been used before, 77% of a simulator's figures fall into the range, up from 28%.
+  had not been used before, 80% of a simulator's figures fall into the range, up from 32%.
 - A group whose load is close to its target grows by chance now and then, and shrinks again. The range of a spike covers both counts
   now, the one with the additional instance and the one without. With one it may hardly have a queue where without it has one for minutes.
 - An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
