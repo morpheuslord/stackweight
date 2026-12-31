@@ -204,7 +204,7 @@ class _Internet:
                     and found.internet == "unknown"
                     and _TOO_OLD.search(found.because)
                 ):
-                    note = f"{found.because}, because only a cloudg newer than 1.0.2 writes it down"
+                    note = f"{found.because}, because only cloudg 1.1.0 or newer writes it down"
                     found = dataclasses.replace(found, because=note)
                 self.doors[item.id] = _settled(found, *sides.logs.lately(item.id))
         self.behind: dict[str, dict[str, Ports]] = {}
