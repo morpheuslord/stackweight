@@ -1,6 +1,7 @@
 """How a project signs in to its clouds: set by a maintainer, used by the scanner."""
 
 import json
+import subprocess
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -186,6 +187,8 @@ async def test_the_commands_name_this_project_and_nothing_else(repo: Repo) -> No
         assert subject in text_
         assert name_of(subject) in text_
         assert ISSUER.removeprefix("https://") in text_
+        checked = subprocess.run(["bash", "-n"], input=text_, text=True, check=False, timeout=10)
+        assert checked.returncode == 0
 
 
 @pytest.mark.parametrize("who", ["viewer", "editor", "stranger", "anonymous"])
@@ -278,7 +281,9 @@ async def test_what_is_no_key_is_refused_without_repeating_it(
 async def test_details_that_name_something_else_are_refused(
     repo: Repo, details: dict[str, str]
 ) -> None:
-    assert (await save(repo, details, SECRET)).status_code == 422
+    refused = await save(repo, details, SECRET)
+    assert refused.status_code == 422
+    assert SECRET not in refused.text
 
 
 async def test_an_environment_has_its_own(repo: Repo) -> None:

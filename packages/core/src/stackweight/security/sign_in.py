@@ -403,8 +403,8 @@ def _google_identity(what: GoogleIdentity, token: str) -> dict[str, Any]:
     return {
         "type": "external_account",
         "audience": f"//iam.googleapis.com/{what.provider}",
-        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
-        "token_url": "https://sts.googleapis.com/v1/token",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",  # nosec B105  # a type
+        "token_url": "https://sts.googleapis.com/v1/token",  # nosec B105  # an address
         "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/"
         f"serviceAccounts/{what.service_account}:generateAccessToken",
         "credential_source": {"file": token},
@@ -419,7 +419,7 @@ def _google_key(what: GoogleKey, private_key: str) -> dict[str, Any]:
         "private_key_id": what.key_id,
         "private_key": private_key,
         "client_email": what.service_account,
-        "token_uri": "https://oauth2.googleapis.com/token",
+        "token_uri": "https://oauth2.googleapis.com/token",  # nosec B105  # an address
     }
 
 
