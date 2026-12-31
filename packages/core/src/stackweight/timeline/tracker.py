@@ -209,11 +209,13 @@ class Tracker:
             value = self._sum / self._seconds
             if rule.metric in _AT_THE_MOMENT:
                 value = metric + (before - metric) * left / step
+            # Who joined too late for this reading is not in it: its average is of those before.
+            there = self._counted
             if rule.window > rule.period:
-                value = self._over_window(value, count)
+                value = self._over_window(value, there)
             wobble = math.sqrt(uneven / max(rule.period, rule.window))
             # A pod counts once a whole window of its CPU is there: it served when this one began.
-            told = min(count, self._at_first) if rule.settles and rule.metric == "cpu" else count
+            told = min(there, self._at_first) if rule.settles and rule.metric == "cpu" else there
             self._pending.append((now - left + self._delay, value, wobble, told))
             self._sum = self._seconds = self._counted = 0.0
             self._moved = False

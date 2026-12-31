@@ -55,6 +55,17 @@ def test_a_reading_is_of_the_pods_that_were_there() -> None:
     assert tracker.wish == 8
 
 
+def test_pods_that_join_late_in_a_reading_do_not_multiply_it() -> None:
+    """24 requests a second need eight pods at three each, also while four become eight."""
+    rule = replace(HPA, metric="requests", target=3.0)
+    for joined in (7.0, 9.0, 11.0, 13.0, 15.0):
+        tracker = Tracker(rule)
+        tracker.take(joined, joined, 6.0, 0.0, 4)
+        tracker.take(joined + 10.0, 10.0, 3.0, 0.0, 8)
+        tracker.read(Standing(counted=8, ready=8, wanted=8))
+        assert tracker.wish <= 8
+
+
 def test_pods_that_start_hold_back_a_small_step_up() -> None:
     """As in GetResourceReplicas: four at 54% and four at nothing are under the target."""
     tracker = Tracker(HPA)

@@ -40,6 +40,8 @@ nothing has to be scanned again. From 1.0.2, [some projects do](https://morpheus
 
 ### Fixed
 
+- A Kubernetes autoscaler that follows a metric of the pods, such as requests a second, added too many in 1.1.0.dev1: when pods
+  joined, the higher figure of those before was taken for all of them. One stack went to 12 pods where a simulator has 9.
 - An alarm that looks at an average of several minutes, as those of Azure do, adds an instance by chance about twice as often as
   it was said to. One that needs three readings in a row does it a little less often.
 - A managed instance group on Google Cloud read the CPU use of a minute the moment that minute ended. Google gives no time for this, and

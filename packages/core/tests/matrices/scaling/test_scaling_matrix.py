@@ -25,6 +25,7 @@ ALWAYS: Final = (
     "ASG, minimum too low for a spike",
     "ECS on Fargate, CPU target",
     "HPA, CPU, YAML",
+    "HPA, requests a second per pod",
     "Service, any pod at random",
 )
 """One of each kind of scaler, and one without."""
