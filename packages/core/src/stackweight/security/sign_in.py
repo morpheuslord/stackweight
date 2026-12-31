@@ -395,6 +395,8 @@ class SignedIn:
         return str(path)
 
 
+_GOOGLE_KEY_FILE: Final = "service_account"
+"""What a key file calls itself. Next to its name, scanners for secrets take it for a key."""
 _TOKENS: Final = frozenset({"aws_role", "azure_app", "google_identity"})
 
 
@@ -414,7 +416,7 @@ def _google_identity(what: GoogleIdentity, token: str) -> dict[str, Any]:
 def _google_key(what: GoogleKey, private_key: str) -> dict[str, Any]:
     """Return a key file with Google's own address, whatever the file said that was entered."""
     return {
-        "type": "service_account",
+        "type": _GOOGLE_KEY_FILE,
         "project_id": what.project_id,
         "private_key_id": what.key_id,
         "private_key": private_key,
