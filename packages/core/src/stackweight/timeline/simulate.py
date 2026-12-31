@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import accumulate
@@ -331,11 +331,13 @@ class Luck(NamedTuple):
         usual: Scaling notices a rise after the average time.
         early: Before nine of ten times.
         late: After nine of ten.
+        by_chance: The actions at groups that chance may have given another count before.
     """
 
     usual: Series
     early: Series
     late: Series
+    by_chance: frozenset[int] = frozenset()
 
 
 @dataclass(slots=True)
@@ -355,6 +357,8 @@ class Run:
         machine_changes: Changes of the machines under containers, by the address of their group.
         luck: The figures of the same load when scaling notices it early, and when late, where that
             makes a difference.
+        differ: The pools to which chance may have given another count before the run began, and
+            how (:meth:`~stackweight.timeline.scaler.Scaler.differs`).
     """
 
     step_s: float
@@ -368,6 +372,7 @@ class Run:
     machine_changes: dict[str, list[Change]] = field(default_factory=dict)
     healed: dict[tuple[int, Happening], float] = field(default_factory=dict)
     luck: Luck | None = None
+    differ: Mapping[int, str] = field(default_factory=dict)
 
     def wait_for_scaling(self, model: LoadModel) -> dict[int, float]:
         """Return the pools with a limit close to full where instances are added for it.
@@ -1483,6 +1488,7 @@ def simulate(
     pace: Pace | None = None,
     others: Others | None = None,
     luck: float = 0.0,
+    swinging: Collection[int] = (),
 ) -> Run:
     """Run ``model`` through ``curve``.
 
@@ -1497,6 +1503,8 @@ def simulate(
         others: The rest of the stack, when the model is such a part.
         luck: How much later than on average scaling notices what happens, from -1 to 1
             (:class:`~stackweight.timeline.tracker.Tracker`).
+        swinging: The pools that are at one of two counts by chance. They have the lower one from
+            the start with bad ``luck``, and stay at the higher one with good.
     """
     curves = [(per_action or {}).get(i, curve) for i in range(len(model.actions))]
     step, count = curve.step_s, len(curve.values)
@@ -1510,6 +1518,8 @@ def simulate(
     repeats = curve.duration_s if turns and curve.duration_s % 3600 < 1 else 0.0
     timing = _Timing(clock, begin, curve.duration_s, repeats, luck)
     run = _Simulation(model, curves, happenings, cold_cache, timing, pace, others)
+    for p in swinging:
+        run.scalers[p].lean()
     table = [list(row) for row in zip(*(c.values for c in curves), strict=True)] if curves else []
     if not table:
         table = [[] for _ in range(count)]
@@ -1531,6 +1541,7 @@ def simulate(
             run.advance((n - steps) * quiet, quiet, rows[0][0], None)
     run.happenings, run.cold_cache = events, cold
     series = Series.of(model)
+    differ = {p: how for p, s in run.scalers.items() if (how := s.differs(0.0))}
     for scaler in [*run.scalers.values(), *run.keepers.values(), *run.tables.values()]:
         scaler.changes.clear()
         scaler.interrupted.clear()
@@ -1568,6 +1579,7 @@ def simulate(
         tuple(happenings),
         {name: machines.changes for name, machines in run.machines.items()},
         run.healed,
+        differ=differ,
     )
 
 

@@ -12,7 +12,8 @@ came before it are summed up in its entry.
 ## [1.1.0.dev2] - 2026-12-31
 
 The second test release of 1.1.0, a pre-release like the first: `pip install stackweight` and the images named `latest` stay on
-1.0.2. It has everything of 1.1.0.dev1 below, and the sign-in to your clouds on the project's own page.
+1.0.2. It has everything of 1.1.0.dev1 below, and the sign-in to your clouds on the project's own page. Response
+times in a spike are closer too.
 
 An upgrade from 1.1.0.dev1 needs only the new version, and a backup if you may want to go back. Nothing has to be scanned again. From 1.0.2,
 [some projects do](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#what-to-scan-again-after-an-upgrade).
@@ -28,8 +29,18 @@ An upgrade from 1.1.0.dev1 needs only the new version, and a backup if you may w
   only `COMPOSE_PROFILES=security-scan` and `SCANNER_KEYS` are left in `.env`. A sign-in in `.env` goes on working with a key of the
   project.
 
+### Changed
+
+- A group whose load is close to its target grows by chance now and then, and shrinks again. The range of a spike covers both counts
+  now, the one with the additional instance and the one without. With one it may hardly have a queue where without it has one for minutes.
+  In 60 spikes that had not been used before, 80% of a simulator's figures fall into the range, up from 77%.
+
 ### Fixed
 
+- An alarm that looks at an average of several minutes, as those of Azure do, adds an instance by chance about twice as often as
+  it was said to. One that needs three readings in a row does it a little less often.
+- A managed instance group on Google Cloud read the CPU use of a minute the moment that minute ended. Google gives no time for this, and
+  half a minute is assumed now (`mig.delay_s`), so its new instances come a little later in a spike and the queue is longer.
 - Workers that follow the length of a queue were added up to half a minute too late in 1.1.0.dev1, so the longest wait came out
   too long, by 40% in one system. The length is read at one moment, and not averaged over a minute like the use of a CPU.
 

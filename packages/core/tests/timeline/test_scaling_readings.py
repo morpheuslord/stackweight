@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import itertools
+import random
 from dataclasses import replace
+from statistics import fmean
 
 import pytest
 from hypothesis import given, settings
@@ -175,6 +177,49 @@ def test_a_reading_by_chance_comes_as_often_as_it_is_due() -> None:
     assert due == pytest.approx(56, abs=5)
     assert all(b - a == pytest.approx(due, abs=1.5) for a, b in itertools.pairwise([-1, *found]))
     assert by_chance(15 / 36, 20.0) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "varies", "window", "points"),
+    [(45.0, 0.1, 1, 1), (47.0, 0.1, 1, 3), (46.0, 0.1, 5, 1), (45.0, 0.15, 10, 1)],
+    ids=["one reading", "three in a row", "five minutes", "ten minutes"],
+)
+def test_a_reading_by_chance_comes_as_often_as_in_random_minutes(
+    value: float, varies: float, window: int, points: int
+) -> None:
+    """An average that moves is over its limit more often than one of windows side by side."""
+    rule = replace(AZURE, steps=(Step(50, add=1),), points_out=points,
+                   average_out=60.0 * window if window > 1 else 0.0)  # fmt: skip
+    tracker, group, found = Tracker(rule), Standing(counted=4, ready=4, wanted=4), []
+    for n in range(4000):
+        tracker.take(60.0 * (n + 1), 60.0, value, varies**2 * 60, 4)
+        tracker.read(group)
+        if tracker.by_chance:
+            found.append(n)
+    dice, shape, real = random.Random(1), 1 / varies**2, []
+    for _ in range(1000):
+        minutes, row, n = [dice.gammavariate(shape, value / shape) for _ in range(window)], 0, 0
+        while row < points:
+            minutes = [*minutes[1:], dice.gammavariate(shape, value / shape)]
+            row, n = row + 1 if fmean(minutes) > 50 else 0, n + 1
+        real.append(n)
+    usual = fmean(b - a for a, b in itertools.pairwise(found))
+    assert usual == pytest.approx(fmean(real), rel=0.25)
+
+
+def test_luck_decides_when_a_reading_is_high_by_chance() -> None:
+    """One of ten times it comes before a tenth of the usual time, and as often after 2.3 of it."""
+    first = {}
+    for luck in (-1.0, 0.0, 1.0):
+        tracker, group = Tracker(HPA, luck=luck), Standing(counted=4, ready=4, wanted=4)
+        for n in range(400):
+            tracker.take(15.0 * (n + 1), 15.0, 40.0, 15 / 36, 4)
+            tracker.read(group)
+            if tracker.by_chance:
+                first[luck] = n + 1
+                break
+    assert first[-1.0] == pytest.approx(0.105 * first[0.0], abs=1)
+    assert first[1.0] == pytest.approx(2.303 * first[0.0], abs=2)
 
 
 @settings(max_examples=60)
