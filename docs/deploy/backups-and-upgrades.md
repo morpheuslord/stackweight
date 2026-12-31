@@ -139,8 +139,8 @@ Leave `COMPOSE_PROFILES=postgres-upgrade` out.
 No new setting is needed. The compose file has a new optional container, [the cloud scanner](security-scan.md), which starts
 only with the profile `security-scan`. Put the new file in place, with your own edits, if you want to use it.
 
-The newest scan of each open branch and the live one are computed again in the background, and the history of the project
-says so on the scan. Three things can change:
+The newest scan of each open branch and the live one [are computed again](#what-to-scan-again-after-an-upgrade) in the
+background, and the history of the project says so on the scan. Three things can change:
 
 - **What it costs**, where a usage figure was missing. 1.0.2 left such a charge out; 1.1.0
   [works the figure out](../getting-started/estimate.md#figures-nobody-gave), and the total says how much of it that is. With a
@@ -149,6 +149,33 @@ says so on the scan. Three things can change:
 - **A project that was counted twice.** When a zip was uploaded and the same code was then sent from a terminal, 1.0.2 took
   them for two deployments and added both up. The upgrade leaves the project as it is. Run `stackweight push` once with
   the new command in that repository: one deployment stays, and the total goes down by what the second copy added.
+
+### Between test releases
+
+From 1.1.0.dev1 to 1.1.0.dev2 only the version changes: set `STACKWEIGHT_VERSION=1.1.0.dev2` and start the stack again. The
+settings of a cloud scanner in `.env` go on working, and the last security map stays until you read the cloud again. Going back
+needs the backup from before, as from [1.1.0 to 1.0.2](#from-110-back-to-102).
+
+### What to scan again after an upgrade
+
+For cost and load, nothing. About a minute after a new version starts, the server computes the newest scan of each open branch
+and the live one again. Older scans keep the figures of the version that computed them.
+
+It computes them from what was read out of your code when you sent it, and does not read the code itself again: a terminal sends no
+code, and an uploaded zip is deleted once it is read. So where a new version reads files better, a project shows it only after a
+new `stackweight push` with the new command, or a new upload.
+
+From 1.1.0.dev1 to 1.1.0.dev2 nothing is read differently. From 1.0.2 to 1.1.0, scan a project again when it
+
+- **was counted twice**, because a zip was uploaded and the same code then sent from a terminal: `stackweight push`, once;
+- **uses Twingate or Tailscale** in Terraform, for their price and for who gets in through them;
+- **writes policies with `data.aws_iam_policy_document`**, for what they allow under **Access** and in the security map;
+- **uses the security map and `ignore_changes`**, so that a setting Terraform leaves alone is no difference;
+- **has tags in CloudFormation, or on Auto Scaling groups in Ansible**, that a load definition selects by;
+- **has a file that 1.0.2 stopped at or left out**, such as a CloudFormation parameter file written as a list.
+
+Not sure? Run `stackweight push` with the new command. It makes a new scan when it reads something differently, and says
+`Nothing changed` when it doesn't.
 
 ### From PostgreSQL 16 to 19
 
@@ -235,7 +262,7 @@ the upgrade.
 
 ### From 1.1.0 back to 1.0.2
 
-1.0.2 does not start on a database that 1.1.0 or its test release has used: its server stops with `Can't locate revision`,
+1.0.2 does not start on a database that 1.1.0 or one of its test releases has used: its server stops with `Can't locate revision`,
 because it does not know the newer tables. So [restore](#restore) the backup from before the upgrade:
 
 1. Stop `server`, `worker`, `pricing-worker` and `scheduler`.

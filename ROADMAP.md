@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.dev1. The order can change, and help with any of it is welcome:
+What comes after 1.0.2. What is ticked is in 1.1.0, whose test release is 1.1.0.dev2. The order can change, and help with any of it is welcome:
 [Contributing](https://morpheuslord.github.io/stackweight/project/contributing/) says how to start.
 
 - [ ] **Tests on real systems, with the community.** People run Stackweight on their own stacks and compare it

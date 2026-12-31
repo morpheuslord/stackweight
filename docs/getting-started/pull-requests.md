@@ -4,7 +4,7 @@ A build can write what a change costs, and why, on the pull request it runs for,
 your limits or when a resource misses a tag. There is one comment. Every later build changes it instead of adding
 another. After the merge the same build records the scan, so the next pull request is compared with it.
 
-On GitHub it is an action, on GitLab a template. Both need 1.1.0, or its test release 1.1.0.dev1. It works from your build alone:
+On GitHub it is an action, on GitLab a template. Both need 1.1.0, or its test release 1.1.0.dev2. It works from your build alone:
 the build's own token writes the comment. Your Stackweight server needs no access to your repository, and never gets
 any.
 
