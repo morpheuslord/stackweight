@@ -29,7 +29,7 @@ day before.
 - **On AWS** a case changes one small shop, whose list cloudg 1.0.2 wrote from a simulated account.
 - **On Azure and Google Cloud** the raw answers of the clouds were made up, and cloudg 1.0.2 itself turned them into its list.
 - **The 48 later cases** are about policies with conditions, Block Public Access, the own firewalls of databases and queues,
-  firewall policies and groups. They need a cloudg newer than 1.0.2. The last 12 were written after the fixes for the first 36.
+  firewall policies and groups. They need cloudg 1.1.0 or newer. The last 12 were written after the fixes for the first 36.
 - **Right** means the same answer and, for what is open, exactly the same ports.
 - **The internet** means at least half of all addresses. A port is open when anybody can connect, also when a password is
   asked for afterwards.

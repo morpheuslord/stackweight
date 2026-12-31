@@ -22,6 +22,9 @@ came before it are summed up in its entry.
 
 ### Changed
 
+- The cloud scanner's image has [cloudg 1.1.0](https://github.com/morpheuslord/cloudg/releases/tag/v1.1.0). Scans from the server now
+  settle what 1.0.2 left open: policies with conditions, Block Public Access, IPv6, the own firewalls of Azure's databases and
+  queues, and firewall policies on Google Cloud.
 - The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
   holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
   had not been used before, 77% of a simulator's figures fall into the range, up from 28%.
