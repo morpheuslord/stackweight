@@ -1329,6 +1329,14 @@ _ALL: Final[tuple[Fact, ...]] = (
         read=_SCALING,
     ),
     # Google Cloud
+    _assumed(
+        "mig.delay_s",
+        30,
+        "s",
+        "Age of the figures it reads, of one minute each",
+        "Google gives no time; half way between none and another minute",
+        _MIG_CPU,
+    ),
     _doc(
         "mig.initialization_s",
         60,

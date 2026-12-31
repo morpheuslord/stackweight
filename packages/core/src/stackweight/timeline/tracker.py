@@ -39,6 +39,8 @@ _TWO_CLOCKS: Final = 1 - math.sqrt(0.2)
 """What nine of ten moments are before, as a share of a period from the middle: any moment of one
 period, and the sum of two such."""
 _NORMAL: Final = NormalDist()
+_SELDOM: Final = -math.log(0.9)
+"""How many of something are due on average when one of ten times there is one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +85,8 @@ class Tracker:
             readings are known.
         practised: New instances have worked for a while when their figures begin to count.
         luck: By how much its readings come later than on average, from -1 to 1: the earliest that
-            one of ten times beats, and the latest.
+            one of ten times beats, and the latest. So does one that is high by chance.
+        steady: No reading of an even load is high by chance any more.
     """
 
     rule: Scaling
@@ -97,6 +100,7 @@ class Tracker:
     phase: float = 0.0
     practised: bool = False
     luck: float = 0.0
+    steady: bool = False
     _recent: deque[float] = field(default_factory=deque)
     _wobble: float = 0.0
     _before: float | None = None
@@ -402,6 +406,16 @@ class Tracker:
             floor = max(floor, math.ceil(most - 1e-6) if self.whole else most)
         return floor
 
+    @property
+    def _due_by_chance(self) -> float:
+        """How many high readings are due on average when the first one comes."""
+        return -math.log(0.5 - 0.4 * self.luck) if self.luck else 1.0
+
+    @property
+    def may_be_due(self) -> bool:
+        """Whether one of ten times one would have been high by chance since the last change."""
+        return self._calm >= _SELDOM
+
     def acted(self) -> None:
         """Count the chance of a high reading anew after the group has changed.
 
@@ -439,10 +453,19 @@ class Tracker:
             return False
         # Sums of work of any size lean to the high side, so more of them are far above the average.
         over = _tail(wobble, limit / value)
-        # Averages of windows that overlap are not one chance each.
-        apart = min(rule.period / rule.average_out, 1.0) if rule.average_out else 1.0
-        self._calm -= apart * math.log1p(-min(over**rule.points_out, 0.999))
-        if self._calm < 1:
+        if over <= 0:
+            return False
+        over = min(over, 0.999)
+        together = rule.average_out / rule.period
+        if together > 1:
+            # Averages of windows that overlap are not one chance each, but one moves over the limit
+            # more often than the windows follow each other when that is far away.
+            far = -_NORMAL.inv_cdf(over)
+            over *= max(1 / together, min(far / math.sqrt(math.pi * together), 1.0))
+        # So many in a row come later than one of so many times: a run of them is told once.
+        row = over**rule.points_out
+        self._calm -= math.log1p(-row * (1 - over) / (1 - row))
+        if self.steady or self._calm < self._due_by_chance:
             return False
         self._calm = 0.0
         return True
