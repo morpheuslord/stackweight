@@ -165,7 +165,8 @@ It computes them from what was read out of your code when you sent it, and does 
 code, and an uploaded zip is deleted once it is read. So where a new version reads files better, a project shows it only after a
 new `stackweight push` with the new command, or a new upload.
 
-From 1.1.0.dev1 to 1.1.0.dev2 nothing is read differently. From 1.0.2 to 1.1.0, scan a project again when it
+From 1.1.0.dev1 to 1.1.0.dev2 nothing is read differently, so only a project that is still counted twice needs its one push.
+From 1.0.2 to 1.1.0, scan a project again when it
 
 - **was counted twice**, because a zip was uploaded and the same code then sent from a terminal: `stackweight push`, once;
 - **uses Twingate or Tailscale** in Terraform, for their price and for who gets in through them;

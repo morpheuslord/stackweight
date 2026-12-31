@@ -15,8 +15,8 @@ The second test release of 1.1.0, a pre-release like the first: `pip install sta
 1.0.2. It has everything of 1.1.0.dev1 below, and the sign-in to your clouds on the project's own page. Response
 times in a spike are closer too.
 
-An upgrade from 1.1.0.dev1 needs only the new version, and a backup if you may want to go back. Nothing has to be scanned again. From 1.0.2,
-[some projects do](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#what-to-scan-again-after-an-upgrade).
+An upgrade from 1.1.0.dev1 needs only the new version, and a backup if you may want to go back. No code is read differently, so
+nothing has to be scanned again. From 1.0.2, [some projects do](https://morpheuslord.github.io/stackweight/deploy/backups-and-upgrades/#what-to-scan-again-after-an-upgrade).
 
 ### Added
 
