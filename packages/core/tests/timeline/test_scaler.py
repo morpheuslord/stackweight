@@ -166,7 +166,7 @@ def test_chance_does_not_hide_a_load_that_is_gone() -> None:
 
 def test_half_as_many_more_goes_by_the_machines_it_knows() -> None:
     """Three full machines on Google Cloud get two more, and no others while those two start."""
-    rule = replace(mig_defaults(3, 40), target=50.0)
+    rule = replace(mig_defaults(3, 40), target=50.0, delay=0.0)
     scaler = Scaler(rule, 150.0, 3)
     for n in range(8):
         scaler.arrive(n * 60.0, 60.0)
@@ -177,7 +177,9 @@ def test_half_as_many_more_goes_by_the_machines_it_knows() -> None:
 def test_a_group_that_is_not_full_gets_all_it_needs() -> None:
     scaler = Scaler(replace(mig_defaults(3, 40), target=45.0), 60.0, 3)
     scaler.observe(60.0, 60.0, 90.0)
-    assert scaler.wanted == 6
+    assert scaler.wanted == 3  # nobody has the minute's figure yet
+    scaler.observe(120.0, 60.0, 90.0)
+    assert [(c.at, c.after) for c in scaler.changes] == [(90.0, 6)]
 
 
 def test_a_simple_policy_waits_from_the_moment_its_instances_serve() -> None:

@@ -33,6 +33,8 @@ came before it are summed up in its entry.
   no smaller when others join.
 - An alarm that looks at an average of several minutes, as those of Azure do, adds an instance by chance about twice as often as
   it was said to. One that needs three readings in a row does it a little less often.
+- A managed instance group on Google Cloud read the CPU use of a minute the moment that minute ended. Google gives no time for this, and
+  half a minute is assumed now (`mig.delay_s`), so its new instances come a little later in a spike and the queue is longer.
 - Workers that follow the length of a queue were added up to half a minute too late in 1.1.0.dev1, so the longest wait came out
   too long, by 40% in one system. The length is read at one moment, and not averaged over a minute like the use of a CPU.
 - An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next

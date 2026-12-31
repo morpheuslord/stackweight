@@ -508,6 +508,8 @@ Whose figures a reading is of matters while a group grows:
 
 - An HPA adds up the figures of the pods that had one. Those that start count as idle before it looks at its
   tolerance, and the CPU of a new pod counts after one window of its metric.
+- Google doesn't say how old the figures are that the autoscaler of a managed instance group acts on. Half a minute is assumed,
+  and the range of a spike allows for none and for a whole one.
 - Instances in their warm-up are left out of the average of an Auto Scaling group, and are a part of what the
   next step adds. The warm-up begins when the instance is in service, before a balancer has checked it.
 - An autoscale rule of Azure averages its whole window, with the minutes from before the last change. Fewer
@@ -1047,6 +1049,7 @@ result lists the ones it used under `assumptions`.
 | `mesh.two_choices` | A mesh's proxy looks at two pods and takes the better one | 2 pods | assumed. Envoy's least request policy, Istio's default, picks the best of two; Linkerd's EWMA too |
 | `mig.crowded_growth` | Instances it adds at most, of those whose CPU it knows, when they are close to full | 50 % | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `mig.crowded_percent` | CPU use that it takes to be close to full | 95 % | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. Google says close to 100% and gives no figure |
+| `mig.delay_s` | Age of the figures it reads, of one minute each | 30 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. Google gives no time; half way between none and another minute |
 | `mig.initialization_s` | Time a new instance is left out of the autoscaler's sums | 60 s | [documented](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25 |
 | `mig.instance_ready_s` | Time a new instance takes to serve requests | 60 s | [assumed](https://docs.cloud.google.com/compute/docs/autoscaler/scaling-cpu), read 2026-12-25. the default initialization period is used; set ready_after for your image |
 | `mig.max_utilization` | CPU use a backend service calls full when it sets no max_utilization | 0.8 share | assumed. the default of the Terraform provider |
