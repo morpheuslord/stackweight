@@ -30,6 +30,8 @@ __all__ = ["Hosts", "Room", "Scaler", "Watch"]
 
 _SMALL: Final = 1e-9
 _HOUR: Final = 3600.0
+_SELDOM: Final = 0.1
+"""The share of the time from which a group is told to be at a count now and then."""
 _AFTER_S: Final = 300.0
 """How long after a change the length of a queue is looked at closely."""
 
@@ -251,6 +253,7 @@ class Scaler:
     _leaving: deque[tuple[float, float]] = field(default_factory=deque)
     _placeless: float = 0.0
     _lucky: bool = False
+    _leans: bool = False
     _now: float = -math.inf
     _last_out: float = -math.inf
     _last_change: float = -math.inf
@@ -729,13 +732,14 @@ class Scaler:
                 self._last_out = self._last_change = now
                 for tracker in trackers:
                     tracker.acted()
+                    tracker.steady = tracker.steady or (self._leans and self._lucky)
             return
         if any(t.pressing for t in trackers):
             return
         # What a forecast asks for counts like the wish of any other rule.
         after = max(min(self._fewest(now, reading), current), low, min(self._foreseen, high))
         after = self._paced(now, current, after, self.rule)
-        if after < current - _SMALL:
+        if after < current - _SMALL and not (self._leans and self._lucky):
             value = min(reading, key=lambda t: t.wish).value
             self._set(now, after, value, reading[0].rule.metric, chance=self._lucky)
             self._lucky = False
@@ -743,6 +747,31 @@ class Scaler:
             self._last_change = now
             for tracker in trackers:
                 tracker.acted()
+
+    def differs(self, now: float) -> str:
+        """Say whether chance may have given it another count by ``now`` under the same load.
+
+        Returns:
+            ``swings`` when it goes up and down by itself and is often at either count, ``grows``
+            when it may have grown earlier or not yet, else nothing.
+        """
+        by_chance = [c for c in self.changes if c.chance]
+        more = self.wanted < self.bounds[1] - _SMALL
+        if not any(c.after < c.before for c in by_chance):
+            return (
+                "grows" if by_chance or (more and any(t.may_be_due for t in self._followed)) else ""
+            )
+        ends = [*(c.at for c in by_chance[1:]), now]
+        lasts = [(c.after > c.before, end - c.at) for c, end in zip(by_chance, ends, strict=True)]
+        above = math.fsum(seconds for up, seconds in lasts if up)
+        share = above / max(now - by_chance[0].at, _SMALL)
+        return "swings" if _SELDOM <= share <= 1 - _SELDOM else ""
+
+    def lean(self) -> None:
+        """Stay at the lower of the counts it swings between; at the higher when it is early."""
+        self._leans = self.luck < 0
+        for tracker in self._trackers:
+            tracker.steady = self.luck > 0
 
     def _has_waited(self, now: float, rule: Scaling) -> bool:
         if rule.one_at_a_time and any(due > now + _SMALL for due, _, _ in self._launching):

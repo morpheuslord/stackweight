@@ -536,8 +536,9 @@ def _ranges(
 
 
 def _with_luck(
-    action: Shown, ends: tuple[list[float], list[float]] | None, luck: Sequence[Shown]
-) -> tuple[list[float], list[float]] | None:
+    action: Shown, ends: tuple[list[float], list[float]] | None, luck: Sequence[Shown],
+    *, by_chance: bool = False,
+) -> tuple[list[float], list[float]] | None:  # fmt: skip
     """Widen the ends by what it makes when scaling notices a load early, or late.
 
     Args:
@@ -545,6 +546,7 @@ def _with_luck(
         ends: Its ends without that; None when nothing is close to full.
         luck: The same action in the usual, the early and the late case; nothing when that makes no
             difference.
+        by_chance: Its group may have had another count before the load moved.
     """
     if not luck:
         return ends
@@ -560,6 +562,10 @@ def _with_luck(
         # What waits by chance and when it is noticed have nothing to do with each other.
         # Both together make it no shorter than one after the other does.
         both = low[n] * least / time if time > 0 else 0.0
+        if by_chance and time > 0:
+            # With another count it is another queue, and what waits in it varies as much.
+            low[n], high[n] = both, high[n] * most / time
+            continue
         low[n] = max(time - math.hypot(time - low[n], time - least), both)
         high[n] = time + math.hypot(high[n] - time, most - time)
     return [max(x, 0.0) for x in low], high
@@ -635,7 +641,9 @@ def series_of(model: LoadModel, run: Run, curve: Curve, kind: str) -> Timeline:
             _with_luck(
                 action,
                 _ranges(model, series, action),
-                [play.shown(model)[n] for play in run.luck or ()],
+                [play.shown(model)[n] for play in (run.luck or ())[:3]],
+                by_chance=run.luck is not None
+                and not run.luck.by_chance.isdisjoint(action.members),
             ),
             size,
             _routes(model, series, action, size),

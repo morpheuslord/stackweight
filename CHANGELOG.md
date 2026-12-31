@@ -14,6 +14,8 @@ came before it are summed up in its entry.
 - The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It
   holds from the first seconds until the last queue has gone, and no longer ends when the new instances serve. In 60 spikes that
   had not been used before, 77% of a simulator's figures fall into the range, up from 28%.
+- A group whose load is close to its target grows by chance now and then, and shrinks again. The range of a spike covers both counts
+  now, the one with the additional instance and the one without. With one it may hardly have a queue where without it has one for minutes.
 - An autoscaler of pods noticed a rise up to 7 seconds earlier or later depending on the second at which the load profile rises. It
   takes the average time now, whatever the second.
 
@@ -29,6 +31,8 @@ came before it are summed up in its entry.
 - At a CPU that requests share, a slow request also meets those that come after it. It was given the time of the crowd that an average
   request meets, so the slowest answers in the first minutes of a steep spike were too fast. It also stays at its instance: a crowd there gets
   no smaller when others join.
+- An alarm that looks at an average of several minutes, as those of Azure do, adds an instance by chance about twice as often as
+  it was said to. One that needs three readings in a row does it a little less often.
 - Workers that follow the length of a queue were added up to half a minute too late in 1.1.0.dev1, so the longest wait came out
   too long, by 40% in one system. The length is read at one moment, and not averaged over a minute like the use of a CPU.
 - An instance that joined in the second in which the period of a metric ended made its average too low, which could put off the next

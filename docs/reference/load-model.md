@@ -304,7 +304,9 @@ should fall between them. Six things make a measurement differ from the figure:
   as much in line as there usually is later, and it is as much shorter as it is longer when they are late. An alarm reads its
   metric once a period, which makes 0.4 periods before or after the middle. A control loop as the
   HorizontalPodAutoscaler looks by a clock of its own at what another one has read, which makes 0.55. The ends
-  hold the shorter and the longer queue, also after the new instances are there. In a spike fewer than eight of
+  hold the shorter and the longer queue, also after the new instances are there. Before the load rises, chance may
+  have given the group [another count](#autoscaling) already. Where that is so in one of ten times, both plays are made, the early
+  one from the higher count and the late one from the lower. In a spike fewer than eight of
   ten measurements fall between them, above all once the new instances serve: the
   [benchmarks](../benchmarks/index.md#answers-during-a-sudden-spike) have the figures.
 
@@ -646,7 +648,10 @@ answers are those of the requests that come close to its longest, so a 95th perc
 hour: its relative variance is `(1 + Cs²)` over the number of requests in it. Two pods that need 48% on
 average, with a target of 50%, pass 55% in one reading of thirty. That adds a pod, and because the
 highest reading of the last five minutes decides when pods go, it stays. The chance of each reading is
-that of a gamma figure, which leans to the high side. An instance is added when the chances since the last
+that of a gamma figure, which leans to the high side. An alarm that needs `n` readings in a row with a chance `p` each
+goes off once in `(1 - p^n) / ((1 - p) p^n)` readings. An average over `m` of them moves over its limit more often than
+one of `m` readings side by side: with a limit `u` standard deviations away, once in `sqrt(pi m) / (u p)` readings (the rate at
+which a normal process crosses a level), or in `m / p` when the limit is near. An instance is added when the chances since the last
 change add up to one such reading, and one is only taken away when the highest reading to expect in the time
 the rule looks back allows it. The same goes for a number of requests, which varies by itself, and for the
 length of a queue at one moment: messages at work vary as a count does, a line as much as it is long.

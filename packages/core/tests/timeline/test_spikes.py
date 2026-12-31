@@ -15,13 +15,13 @@ from statistics import fmean
 
 import pytest
 from support import scaling_code as code
-from support.autoscalers import PodAutoscaler, PodMetric
+from support.autoscalers import AwsGroup, PodAutoscaler, PodMetric, Tracking
 from support.estimating import resource
 from support.fleet import Balancer, Fleet
 from support.modelled import model_from
 from support.scaling_scenes import Part, Scene, evaluate, parsed
 from support.scaling_scenes import played as runs_of
-from support.scenes_machines import definition
+from support.scenes_machines import ECS, definition, fleet
 from support.scenes_pods import WEB, pods
 from support.shape_simulator import Counted, World
 
@@ -215,3 +215,37 @@ def test_who_brings_more_work_waits_longer_in_a_crowd_at_a_cpu_limit() -> None:
         real.append(here[int(0.95 * len(here))] / fmean(here))
     assert action.mean_ms[n] > 5000
     assert action.p95_ms[n] / action.mean_ms[n] == pytest.approx(fmean(real), rel=0.15)
+
+
+def test_a_group_that_grows_by_chance_has_the_range_of_both_counts() -> None:
+    """Two tasks at 39% of a target of 40% are three or more now and then, and nobody knows when.
+
+    With three the spike makes hardly a queue. With two it lasts for minutes.
+    """
+    given = {"cores": 1, "quota": 1.0, "host_cores": 2, "work": 0.2, "ready_after": 100.0}
+    spike = Scene(
+        "tasks that come and go", "",
+        {"main.tf": code.fargate(code.ecs_policy("ECSServiceAverageCPUUtilization", 40, 300, 60))},
+        definition(ECS, 3.9, work=0.2, ready=100, waiting=5000), 3.9,
+        ((0.0, 1.0), (300.0, 1.0), (310.0, 3.6), (900.0, 3.6)),
+        (Part(ECS, partial(fleet, count=2, waiting=5000, **given),
+              lambda f, slow: AwsGroup(f, 2, 10, (Tracking("cpu", 40.0),), one_by_one=slow,
+                                       cooldown_out=60.0, cooldown_in=300.0)),),
+        before=5400.0, step=30.0,
+    )  # fmt: skip
+    timeline = evaluate(parsed(spike), spike.text).timeline
+    assert timeline is not None
+    action, n = timeline.actions[0], 14  # two minutes into the spike, before any new one serves
+    assert action.p95_low_ms is not None
+    assert action.p95_high_ms is not None
+    counts, inside = set(), []
+    for stage in runs_of(spike, 12):
+        served = [count for at, count in stage.fleets[0].served.counts if at <= 300.0]
+        counts.add(served[-1])
+        here = sorted(
+            1000 * t for at, t in zip(stage.counted.started, stage.counted.times, strict=True)
+            if n <= at / 30 < n + 1
+        )  # fmt: skip
+        inside.append(action.p95_low_ms[n] <= here[int(0.95 * len(here))] <= action.p95_high_ms[n])
+    assert counts >= {2, 3}
+    assert fmean(inside) >= 0.75

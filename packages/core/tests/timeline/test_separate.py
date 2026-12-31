@@ -184,7 +184,8 @@ def test_scaling_that_is_early_makes_queues_shorter_as_if_it_was_played(
     waiting = trials.usual.wait_for_scaling(trials.model)
     assert waiting
     before = len(caught.runs)
-    usual, early, late = trials.lucky(waiting)
+    usual, early, late, by_chance = trials.lucky(waiting)
+    assert not by_chance
     assert len(caught.runs) - before <= len(trials.places)
     real = simulate(
         copy.deepcopy(trials.model), trials.curve, per_action=trials.per_action, luck=-1.0
