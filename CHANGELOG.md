@@ -9,6 +9,17 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- [Sign in to your clouds](https://morpheuslord.github.io/stackweight/deploy/security-scan/) for the security map on the project's
+  **Security** page instead of in `.env`: AWS, Azure and Google Cloud, each with OpenID Connect or with a stored key. With OpenID
+  Connect there is no key anywhere: the page has the commands that make your cloud trust the server for this one project, and
+  the server signs a token of 20 minutes for each scan. A stored key is encrypted and never shown again. Each environment can have
+  a sign-in of its own.
+- One scanner key for all projects, under **Instance administration**, **Scanner**. One scanner then reads any number of accounts, and
+  only `COMPOSE_PROFILES=security-scan` and `SCANNER_KEYS` are left in `.env`. A sign-in in `.env` goes on working with a key of the
+  project.
+
 ### Changed
 
 - The range of a response time in a sudden spike covers when scaling notices the spike, which nobody can line up with the load. It

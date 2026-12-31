@@ -4,7 +4,11 @@ import { shortDate } from "@/lib/format";
 import { useOrigin } from "@/lib/useOrigin";
 
 /** Shows a new agent key once. The server keeps only its hash, so this is the only chance to copy it. */
-export function NewKeyNotice({ created }: { created: CreatedAgentKey }) {
+export function NewKeyNotice({
+  created,
+}: {
+  created: Pick<CreatedAgentKey, "name" | "key" | "expires_at" | "scopes">;
+}) {
   const origin = useOrigin();
   const scanner = created.scopes.every((s) => s === "security.scan");
   return (

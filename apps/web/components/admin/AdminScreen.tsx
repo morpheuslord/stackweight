@@ -13,10 +13,11 @@ import { InstanceAuditPanel } from "./InstanceAuditPanel";
 import { MailPanel } from "./MailPanel";
 import { OrgsPanel } from "./OrgsPanel";
 import { PricesPanel } from "./PricesPanel";
+import { ScannerPanel } from "./ScannerPanel";
 import { UsersPanel } from "./UsersPanel";
 
-type Section = "prices" | "users" | "orgs" | "mail" | "ai" | "audit";
-const SECTIONS: Section[] = ["prices", "users", "orgs", "mail", "ai", "audit"];
+type Section = "prices" | "users" | "orgs" | "scanner" | "mail" | "ai" | "audit";
+const SECTIONS: Section[] = ["prices", "users", "orgs", "scanner", "mail", "ai", "audit"];
 
 /**
  * Read `?tab=prices&provider=aws&sku=...&snapshot=...`, which a line item's "Price used" link
@@ -84,6 +85,7 @@ export function AdminScreen() {
                 { id: "prices", label: "Prices" },
                 { id: "users", label: "Users" },
                 { id: "orgs", label: "Organisations" },
+                { id: "scanner", label: "Scanner" },
                 { id: "mail", label: "Mail" },
                 { id: "ai", label: "AI" },
                 { id: "audit", label: "Audit log" },
@@ -105,6 +107,7 @@ export function AdminScreen() {
               ) : null}
               {section === "users" ? <UsersPanel /> : null}
               {section === "orgs" ? <OrgsPanel /> : null}
+              {section === "scanner" ? <ScannerPanel /> : null}
               {section === "mail" ? <MailPanel /> : null}
               {section === "ai" ? <AiPanel /> : null}
               {section === "audit" ? <InstanceAuditPanel /> : null}

@@ -6,6 +6,7 @@ export const adminKeys = {
   users: ["admin", "users"] as const,
   orgs: ["admin", "orgs"] as const,
   mail: ["admin", "mail"] as const,
+  scanners: ["admin", "scanner-keys"] as const,
   audit: (prefix: string, beforeId: string | undefined) =>
     ["admin", "audit", prefix, beforeId ?? ""] as const,
 };
@@ -19,6 +20,26 @@ export function useInstanceAudit(prefix: string, beforeId: string | undefined, l
         ...(prefix ? { action_prefix: prefix } : {}),
         ...(beforeId ? { before_id: beforeId } : {}),
       }),
+  });
+}
+
+export function useScannerKeys() {
+  return useQuery({ queryKey: adminKeys.scanners, queryFn: () => admin.scannerKeys() });
+}
+
+export function useCreateScannerKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => admin.createScannerKey(name),
+    onSuccess: () => client.invalidateQueries({ queryKey: adminKeys.scanners }),
+  });
+}
+
+export function useRevokeScannerKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => admin.revokeScannerKey(id),
+    onSettled: () => client.invalidateQueries({ queryKey: adminKeys.scanners }),
   });
 }
 

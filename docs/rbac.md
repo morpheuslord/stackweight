@@ -92,7 +92,7 @@ A project's agent keys work on exactly one project and hold what their scopes gi
 | `results.read` | `project.read`, `scan.read` (what a viewer reads) |
 | `scans.manage` | `scan.update`, `scan.delete` (rename and delete the project's scans) |
 | `history.write` | `history.write` (start, merge, rename and close branches, tag scans, bring earlier ones back) |
-| `security.scan` | `security.scan` (take scans of the running cloud and send what they read; for the [scanner](deploy/security-scan.md)) |
+| `security.scan` | `security.scan` (take scans of the running cloud, get their sign-in to it, and send what they read; for the [scanner](deploy/security-scan.md)) |
 
 A key gets its scopes when it is created; keys made before scopes existed hold
 `scan.submit` only. A key that calls an endpoint of its own project that its scopes do not

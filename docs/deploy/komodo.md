@@ -42,7 +42,7 @@ Compared with the [Docker Compose guide](homelab.md) it is deliberately simple:
     | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel's token (see below). Not using Cloudflare? Delete the `cloudflared` service from the compose file |
     | `MAIL_PROVIDER` and its settings | Optional. `gmail`, `resend` or `smtp` for invitation emails and password resets; leave empty to send no mail. See [Email](email.md) |
     | `AI_PROVIDER` and its settings | Optional, and easier to set in the web app. See [AI explanations](ai-explanations.md) |
-    | `COMPOSE_PROFILES`, `SCANNER_KEYS` and the sign-in to your cloud | Optional. Starts the container that [reads your running cloud](security-scan.md) for the security map |
+    | `COMPOSE_PROFILES`, `SCANNER_KEYS` | Optional. `security-scan` and a scanner key start the container that [reads your running cloud](security-scan.md) for the security map. The sign-in to your cloud is set in the web app |
 
 3. Deploy the stack. Every container (`postgres`, `redis`, `server`, `worker`,
    `pricing-worker`, `scheduler`, `web`, `caddy`, `cloudflared`) stays running and shows as
@@ -179,6 +179,14 @@ service name. Its health check uses a metrics port on the host's loopback,
 `127.0.0.1:20299`; set `CLOUDFLARED_METRICS_PORT` if something else uses that port. You can also run
 `cloudflared` somewhere else on your LAN instead; point the Public Hostname at the same
 `http://<host LAN IP>:<HTTP_PORT>`.
+
+### Let the clouds check a sign-in
+
+You need this only when the server is behind Cloudflare Access and a project
+[signs in to its cloud with OpenID Connect](security-scan.md#openid-connect-without-a-stored-key). The cloud then has to read the
+server's public keys, and it can't sign in to Access. In Zero Trust, add one more self-hosted application for your hostname with the
+path `api/v1/cloud-identity`, and give it a policy with the action **Bypass** for **Everyone**. Everything else stays behind Access.
+To check it, open `https://stackweight.example.com/api/v1/cloud-identity/keys` in a private window: it shows JSON, not a sign-in page.
 
 Cloudflare refuses request bodies over the limit of its plan (100 MB on the free one). Upload larger
 zips over the LAN address, or [push from a terminal](../getting-started/agent.md), which sends only the

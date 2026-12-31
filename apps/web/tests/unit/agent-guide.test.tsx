@@ -40,16 +40,10 @@ describe("the agent page", () => {
     const { container } = render(
       <NewKeyNotice
         created={{
-          id: "k",
           name: "ci-runner",
-          prefix: "swk_1",
           key: "swk_1_x",
           expires_at: "2027-03-25T00:00:00Z",
           scopes: ["scan.submit"],
-          revoked_at: null,
-          last_used_at: null,
-          last_used_ip: null,
-          created_by: "CJ",
         }}
       />,
     );

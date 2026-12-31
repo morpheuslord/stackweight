@@ -26,6 +26,7 @@ from stackweight_server.api.v1 import (
     benchmarks,
     branches,
     catalog,
+    cloud_identity,
     definitions,
     deployments,
     device,
@@ -184,6 +185,7 @@ def create_app(
     app.include_router(alerts.router, prefix=API_PREFIX)
     app.include_router(scenarios.router, prefix=API_PREFIX)
     app.include_router(security.router, prefix=API_PREFIX)
+    app.include_router(cloud_identity.router, prefix=API_PREFIX)
     app.include_router(definitions.router, prefix=API_PREFIX)
     app.include_router(benchmarks.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)
