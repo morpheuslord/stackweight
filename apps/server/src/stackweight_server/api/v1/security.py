@@ -11,14 +11,16 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from stackweight.security import SecurityMap
 from stackweight.security.model import Accepted
+from stackweight.security.sign_in import SignInDetails
 from stackweight_server.api.v1.deps import Context
 from stackweight_server.api.v1.schemas import StrictModel
 from stackweight_server.db.models import CloudReading, CloudScan
 from stackweight_server.db.models.enums import CloudScanStatus
-from stackweight_server.problems import ForbiddenProblem
+from stackweight_server.problems import ConflictProblem, ForbiddenProblem
 from stackweight_server.project_settings import CloudSecurity
-from stackweight_server.rbac.permissions import Permission
+from stackweight_server.rbac.permissions import AgentKeyScope, Permission
 from stackweight_server.services import cloud_scans
+from stackweight_server.services.cloud_sign_ins import CloudSignInService
 from stackweight_server.services.context import ServiceContext
 from stackweight_server.services.security import SecurityService
 
@@ -122,7 +124,9 @@ class SecurityStateOut(BaseModel):
     reading: CloudReadingOut | None
     environment: str
     """What a scan asked for here reads: the environment that was asked about when it has a reading
-    or a scanner of its own, otherwise empty."""
+    or a scanner or a sign-in of its own, otherwise empty."""
+    signed_in: list[str]
+    """The clouds that such a scan reads with a sign-in of the project, and not of the scanner."""
 
 
 @router.get("/projects/{project_id}/security", summary="Get the state of the security map")
@@ -142,6 +146,7 @@ async def state(
         scan=CloudScanOut.of(found.scan) if found.scan is not None else None,
         reading=CloudReadingOut.of(found.reading) if found.reading is not None else None,
         environment=found.environment,
+        signed_in=found.signed_in,
     )
 
 
@@ -244,6 +249,18 @@ class ClaimOut(BaseModel):
     regions: list[str]
     clusters: bool
     depth: str
+    sign_ins: list[str] = Field(default_factory=list)
+    """The clouds to ask for a sign-in for; the scanner's own does not count there."""
+    own: bool = True
+    """Whether the scanner may read the other clouds with its own sign-in."""
+
+
+class SignInOut(BaseModel):
+    """A sign-in for one scan."""
+
+    details: SignInDetails
+    secret: str
+    """A token of this server for the ways with OIDC, otherwise the key."""
 
 
 class ProgressIn(StrictModel):
@@ -265,13 +282,19 @@ class FailedIn(StrictModel):
     error: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
 
 
-async def _scanner(ctx: ServiceContext) -> tuple[uuid.UUID, uuid.UUID]:
-    """Return the project and the key of a scanner."""
+async def _scanner(
+    ctx: ServiceContext, environment: str = "", *, sign_ins: bool = False
+) -> cloud_scans.Worker:
+    """Return who asks: a scanner with a key of a project, or with one for every project."""
     who = ctx.principal
-    if who.agent_project_id is None or who.agent_key_id is None:
-        raise ForbiddenProblem("Only a project's key with the scope security.scan can do this.")
-    await ctx.authorizer.require_project(who, who.agent_project_id, Permission.SECURITY_SCAN)
-    return who.agent_project_id, who.agent_key_id
+    for_all = who.agent_project_id is None and who.on_behalf_of is None
+    if who.agent_key_id is None or (who.agent_project_id is None and not for_all):
+        raise ForbiddenProblem("Only a key with the scope security.scan can do this.")
+    if who.agent_project_id is not None:
+        await ctx.authorizer.require_project(who, who.agent_project_id, Permission.SECURITY_SCAN)
+    elif AgentKeyScope.SECURITY_SCAN.value not in who.agent_scopes:  # pragma: no cover
+        raise ForbiddenProblem("Only a key with the scope security.scan can do this.")
+    return cloud_scans.Worker(who.agent_key_id, who.agent_project_id, environment, sign_ins)
 
 
 @router.post(
@@ -280,28 +303,54 @@ async def _scanner(ctx: ServiceContext) -> tuple[uuid.UUID, uuid.UUID]:
     response_model=ClaimOut,
     responses={204: {"description": "There is nothing to do"}},
 )
-async def claim(body: ClaimIn, ctx: Context) -> ClaimOut | Response:
-    """Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys."""
-    project_id, key_id = await _scanner(ctx)
-    scan = await cloud_scans.claim(
-        ctx.db,
-        project_id,
-        key_id,
-        body.accounts,
-        new=body.new,
-        environment=cloud_scans.environment_of(body.environment),
-    )
-    if scan is None:
+async def claim(
+    body: ClaimIn,
+    ctx: Context,
+    sign_ins: Annotated[
+        bool, Query(description="Whether the scanner can use a sign-in from the server.")
+    ] = False,
+) -> ClaimOut | Response:
+    """Hand a waiting scan to the scanner. For keys with the scope ``security.scan``.
+
+    A project's key gets the scans of its project, and a key for every project those of all
+    projects that have a sign-in of their own.
+    """
+    environment = cloud_scans.environment_of(body.environment)
+    worker = await _scanner(ctx, environment, sign_ins=sign_ins)
+    work = await cloud_scans.claim(ctx.db, worker, body.accounts, new=body.new)
+    if work is None:
         return Response(status_code=204)
-    return ClaimOut(id=scan.id, **scan.scope)
+    return ClaimOut(id=work.scan.id, sign_ins=work.sign_ins, own=work.own, **work.scan.scope)
+
+
+@router.post(
+    "/scanner/scans/{cloud_scan_id}/sign-in",
+    summary="Get the sign-ins for a scan",
+    responses={409: {"description": "The scan is not running any more, or has no sign-in"}},
+)
+async def sign_in(cloud_scan_id: uuid.UUID, ctx: Context, response: Response) -> list[SignInOut]:
+    """Return how the project signs in to its clouds, to the scanner that runs this scan.
+
+    Nobody else gets it, and only while the scan runs. Tokens last 20 minutes; ask again for newer
+    ones. Each scan that is given a sign-in is in the audit log.
+    """
+    worker = await _scanner(ctx)
+    scan = await cloud_scans.of_worker(ctx.db, cloud_scan_id, worker)
+    if scan.taken_by != worker.key_id or scan.status is not CloudScanStatus.RUNNING:
+        raise ConflictProblem(
+            "This scan is not running any more.", extra={"code": "scan_not_running"}
+        )
+    found = await CloudSignInService(ctx).hand_out(scan)
+    response.headers["Cache-Control"] = "no-store"
+    return [SignInOut(details=g.details, secret=g.secret.get_secret_value()) for g in found]
 
 
 @router.post("/scanner/scans/{cloud_scan_id}/progress", summary="Say how far a scan is")
 async def progress(cloud_scan_id: uuid.UUID, body: ProgressIn, ctx: Context) -> ProgressOut:
     """Note the progress; the answer says whether to go on."""
-    project_id, key_id = await _scanner(ctx)
-    scan = await cloud_scans.of_scanner(ctx.db, cloud_scan_id, project_id)
-    go_on = await cloud_scans.progress(ctx.db, scan, key_id, body.step, body.done)
+    worker = await _scanner(ctx)
+    scan = await cloud_scans.of_worker(ctx.db, cloud_scan_id, worker)
+    go_on = await cloud_scans.progress(ctx.db, scan, worker.key_id, body.step, body.done)
     return ProgressOut(go_on=go_on)
 
 
@@ -317,12 +366,12 @@ async def progress(cloud_scan_id: uuid.UUID, body: ProgressIn, ctx: Context) -> 
 )
 async def result(cloud_scan_id: uuid.UUID, request: Request, ctx: Context) -> Response:
     """Keep the reading and end the scan. Sending it twice does no harm."""
-    project_id, key_id = await _scanner(ctx)
+    worker = await _scanner(ctx)
     live = await SecurityService(ctx).received(
         request.stream(), request.headers.get("content-length")
     )
-    scan = await cloud_scans.of_scanner(ctx.db, cloud_scan_id, project_id)
-    await cloud_scans.finish(ctx.db, scan, key_id, live)
+    scan = await cloud_scans.of_worker(ctx.db, cloud_scan_id, worker)
+    await cloud_scans.finish(ctx.db, scan, worker.key_id, live)
     await ctx.commit()
     return Response(status_code=204)
 
@@ -332,9 +381,9 @@ async def result(cloud_scan_id: uuid.UUID, request: Request, ctx: Context) -> Re
 )
 async def failed(cloud_scan_id: uuid.UUID, body: FailedIn, ctx: Context) -> Response:
     """End the scan with a reason. The reading before stays."""
-    project_id, key_id = await _scanner(ctx)
-    scan = await cloud_scans.of_scanner(ctx.db, cloud_scan_id, project_id)
-    if scan.taken_by == key_id and scan.status is CloudScanStatus.RUNNING:
+    worker = await _scanner(ctx)
+    scan = await cloud_scans.of_worker(ctx.db, cloud_scan_id, worker)
+    if scan.taken_by == worker.key_id and scan.status is CloudScanStatus.RUNNING:
         cloud_scans.fail(scan, body.error)
     await ctx.commit()
     return Response(status_code=204)

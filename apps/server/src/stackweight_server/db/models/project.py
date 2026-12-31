@@ -67,11 +67,18 @@ class AgentKey(Keyed, Base):
     """A key the scan agent signs in with. Only a hash is stored.
 
     A project key works on one project. A personal key, handed out by a device sign-in, has a
-    ``user_id`` instead and may do what that person may, within its scopes.
+    ``user_id`` instead and may do what that person may, within its scopes. A scanner's key for
+    every project has neither, and the scope ``security.scan`` alone.
     """
 
     __tablename__ = "agent_keys"
-    __table_args__ = (CheckConstraint("num_nonnulls(project_id, user_id) = 1", name="owner"),)
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(project_id, user_id) = 1 OR (num_nonnulls(project_id, user_id) = 0 "
+            "AND scopes = '[\"security.scan\"]'::jsonb)",
+            name="owner",
+        ),
+    )
 
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), index=True

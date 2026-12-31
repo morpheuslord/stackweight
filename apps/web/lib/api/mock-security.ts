@@ -2,7 +2,7 @@
 import { mockProjects } from "../mocks/projects";
 import found from "../mocks/security.json";
 import { delay, problem } from "./mock-account";
-import type { CloudScan, SecurityMap, SecuritySource } from "./security-source";
+import type { CloudScan, CloudSignIn, SecurityMap, SecuritySource } from "./security-source";
 
 /** How long a scan takes here. */
 const TAKES = 6_000;
@@ -37,6 +37,11 @@ function settingsOf(projectId: string) {
     }
   );
 }
+
+/** The sign-ins of each project and environment. The keys are thrown away. */
+const signIns = new Map<string, CloudSignIn[]>();
+const kept = (projectId: string, environment: string) =>
+  signIns.get(`${projectId} ${environment}`) ?? [];
 
 /** The scans of a project, with the running one moved on by the clock. */
 function current(projectId: string): CloudScan[] {
@@ -80,6 +85,7 @@ export const mockSecurity: SecuritySource = {
         ? { read_at: good.finished_at ?? good.created_at, scan_id: good.id, environment: "" }
         : null,
       environment: "",
+      signed_in: kept(projectId, "").map((s) => s.cloud),
     });
   },
   scans: (projectId) => delay(current(projectId)),
@@ -111,6 +117,41 @@ export const mockSecurity: SecuritySource = {
   map: () => delay(withAccepted(found as unknown as SecurityMap)),
   forget: (projectId) => {
     scans.set(projectId, []);
+    return delay(undefined);
+  },
+  signIns: (projectId, environment) => {
+    const subject = `project:${projectId}${environment ? `:${environment}` : ""}`;
+    const issuer = "https://prices.atlas.example/api/v1/cloud-identity";
+    const commands = {
+      aws: `aws iam create-open-id-connect-provider --url ${issuer}\n# trusts ${subject}`,
+      azure: `az ad app create --display-name stackweight\n# trusts ${subject}`,
+      gcp: `gcloud iam workload-identity-pools create stackweight\n# trusts ${subject}`,
+    };
+    const sign_ins = [...kept(projectId, environment)];
+    return delay({ environment, sign_ins, issuer, subject, oidc_problem: null, commands });
+  },
+  saveSignIn: (projectId, environment, { details }) => {
+    const mail = "scanner@my-project.iam.gserviceaccount.com";
+    const saved = {
+      cloud: details.kind.startsWith("aws")
+        ? "aws"
+        : details.kind.startsWith("azure")
+          ? "azure"
+          : "gcp",
+      details:
+        details.kind === "google_key_file"
+          ? { kind: "google_key", project_id: "my-project", service_account: mail, key_id: "ab12" }
+          : details,
+      updated_at: new Date().toISOString(),
+      last_used_at: null,
+    } as CloudSignIn;
+    const others = kept(projectId, environment).filter((s) => s.cloud !== saved.cloud);
+    signIns.set(`${projectId} ${environment}`, [...others, saved]);
+    return delay(saved);
+  },
+  forgetSignIn: (projectId, environment, cloud) => {
+    const others = kept(projectId, environment).filter((s) => s.cloud !== cloud);
+    signIns.set(`${projectId} ${environment}`, others);
     return delay(undefined);
   },
 };

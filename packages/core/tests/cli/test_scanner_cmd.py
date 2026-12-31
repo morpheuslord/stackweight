@@ -11,99 +11,23 @@ import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
 from support.running import SHOP
+from support.scanner import COPY, KEY, Server
+from support.scanner import cloudg as cloudg
 from typer.testing import CliRunner
 
 from stackweight.cli import scanner_cmd
 from stackweight.cli.agent_config import AgentConfig, AgentConfigError
 from stackweight.cli.app import app
-from stackweight.cli.scanner_cmd import Scanner, ScannerClient
-from stackweight.security import LiveCloud, read_cloudg
+from stackweight.cli.scanner_cmd import ScannerClient
+from stackweight.security import read_cloudg
 from stackweight.security.reader import accounts, read_cloud
 from stackweight.security.running import CloudgRun, Scope
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the stand-in is a script")
-
-KEY = "swk_abc_" + "k" * 40
-JOB = {
-    "id": str(uuid.uuid4()),
-    "clouds": ["aws"],
-    "regions": ["eu-west-1"],
-    "clusters": False,
-    "depth": "map",
-}
-COPY = f"""
-out = sys.argv[sys.argv.index("-o") + 1]
-open(os.environ["NOTES"], "a").write(" ".join(sys.argv[1:]) + chr(10))
-if "map" in sys.argv:
-    shutil.copytree({str(SHOP / "changed")!r}, out)
-"""
-
-
-@pytest.fixture
-def cloudg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Path]:
-    """Return what puts a stand-in for cloudg on the path; its arguments go to a file."""
-    notes = tmp_path / "notes"
-    folder = tmp_path / "bin"
-    folder.mkdir()
-    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setenv("NOTES", str(notes))
-    monkeypatch.setenv("STACKWEIGHT_SCANNER_KEYS", KEY)
-
-    def put(body: str) -> Path:
-        program = folder / "cloudg"
-        text = f"#!{sys.executable}\nimport json, os, shutil, sys, time\n{body}"
-        program.write_text(text, encoding="utf-8")
-        program.chmod(0o755)
-        return notes
-
-    return put
-
-
-class Server:
-    """A server with one scan to give, and what it was told."""
-
-    def __init__(self, job: dict[str, Any] | None = None, *, go_on: bool = True) -> None:
-        self.job: dict[str, Any] | None = {**JOB, **(job or {})}
-        self.go_on = go_on
-        self.away = 0
-        self.told: list[tuple[str, Any]] = []
-
-    def answer(self, request: httpx.Request) -> httpx.Response:
-        assert request.headers["Authorization"] == f"Bearer {KEY}"
-        what = request.url.path.rsplit("/", 1)[1]
-        if what == "result":
-            if self.away:
-                self.away -= 1
-                return httpx.Response(500, json={"detail": "starting"})
-            self.told.append((what, LiveCloud.unpacked(request.content)))
-            return httpx.Response(204)
-        body = json.loads(request.content or b"null")
-        self.told.append((what, body))
-        if what == "claim":
-            job, self.job = self.job, None
-            return httpx.Response(200, json=job) if job else httpx.Response(204)
-        if what == "progress":
-            return httpx.Response(200, json={"go_on": self.go_on})
-        return httpx.Response(204)
-
-    def scanner(self, clouds: tuple[str, ...] = ("aws",), **kwargs: Any) -> Scanner:
-        config = AgentConfig.model_validate(
-            {"url": "http://server:8000", "project_id": str(uuid.uuid4()), "inside": True}
-        )
-        client = ScannerClient(
-            config, KEY, transport=httpx.MockTransport(self.answer), sleep=lambda _: None
-        )
-        self.words: list[str] = []
-        self.waits: list[float] = []
-        return Scanner([client], clouds, say=self.words.append, sleep=self.waits.append, **kwargs)
-
-    def last(self) -> tuple[str, Any]:
-        return self.told[-1]
 
 
 def test_it_takes_a_scan_and_sends_what_it_read(
@@ -202,11 +126,11 @@ def test_a_cloud_without_a_sign_in_is_said(cloudg: Callable[[str], Path]) -> Non
     cloudg(COPY)
     server = Server({"clouds": ["aws", "azure"]})
     server.scanner().turn()
-    assert server.last()[1].missed == ["The scanner is not signed in to Azure."]
+    assert server.last()[1].missed == ["There is no sign-in to Azure."]
     server = Server({"clouds": ["gcp"]})
     server.scanner().turn()
     assert (
-        "The code runs on Google Cloud, and the scanner is signed in to AWS"
+        "The code runs on Google Cloud, and there is a sign-in to AWS only"
         in (server.last()[1]["error"])
     )
 
@@ -312,7 +236,7 @@ def test_what_is_missing_is_said(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     assert "takes aws, azure and gcp" in run(*url, "--clouds", "ibm")
     assert "is not valid" in run("--url", "nothing")
     monkeypatch.setenv("STACKWEIGHT_SCANNER_KEYS_FILE", str(tmp_path / "keys"))
-    assert f"or write it to {tmp_path / 'keys'}. A project's" in run(*url)
+    assert f"or write it to {tmp_path / 'keys'}. The Admin page" in run(*url)
     (tmp_path / "keys").mkdir()
     assert "can't be read" in run(*url)
     (tmp_path / "keys").rmdir()

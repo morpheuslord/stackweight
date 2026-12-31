@@ -125,6 +125,8 @@ async def test_a_scan_from_the_button_to_the_map(repo: Repo, scanner: Scanner) -
         "regions": ["eu-west-1"],
         "clusters": False,
         "depth": "map",
+        "sign_ins": [],
+        "own": True,
     }
     assert await scanner.progress(taken, "Reading databases", 55)
     state = await repo.get("security")
@@ -630,3 +632,21 @@ async def test_the_scanner_and_the_server_understand_each_other(
     newest = (await repo.get("scans"))[0]["id"]
     found = await repo.get(f"/api/v1/scans/{newest}/security")
     assert found["counts"]["problems"]["now"] == 4
+
+
+async def test_the_scanner_gets_the_sign_in_of_the_page(repo: Repo, scanner: Scanner) -> None:
+    details = {"kind": "aws_key", "access_key_id": "AKIAEXAMPLEEXAMPLE12"}
+    body = {"details": details, "secret": "not-a-real-key"}
+    saved = await repo.send("PUT", "cloud-sign-ins", body, repo.world.maintainer)
+    assert saved.status_code == 200, saved.text
+    config = AgentConfig.model_validate(
+        {"url": "http://server:8000", "project_id": str(repo.project.id), "inside": True}
+    )
+    client = ScannerClient(config, scanner.token, transport=Bridge(repo, scanner.token))
+    await start(repo)
+    job = await asyncio.to_thread(client.claim, [], new=False)
+    assert job is not None
+    assert (job.sign_ins, job.own) == (["aws"], True)
+    (given,) = await asyncio.to_thread(client.sign_in, job)
+    assert given.details.model_dump(mode="json") == details
+    assert given.secret.get_secret_value() == "not-a-real-key"

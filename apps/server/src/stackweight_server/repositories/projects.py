@@ -285,6 +285,15 @@ class AgentKeyRepository:
         )
         return list(result.scalars())
 
+    async def list_scanners(self) -> list[AgentKey]:
+        """Return the keys of scanners for every project, oldest first."""
+        result = await self.session.execute(
+            select(AgentKey)
+            .where(AgentKey.project_id.is_(None), AgentKey.user_id.is_(None))
+            .order_by(AgentKey.id)
+        )
+        return list(result.scalars())
+
     async def with_scope(self, org_id: uuid.UUID, scope: AgentKeyScope) -> list[AgentKey]:
         """Return the working personal keys with a scope of an organisation's members."""
         members = select(OrgMember.user_id).where(OrgMember.org_id == org_id)

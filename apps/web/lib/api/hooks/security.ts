@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../errors";
-import { type Accepted, securitySource } from "../security-source";
+import { type Accepted, type Cloud, type NewSignIn, securitySource } from "../security-source";
 import { api } from "../source";
 import type { Project, ProjectSettings } from "../types";
 import { qk } from "./keys";
@@ -10,6 +10,8 @@ const sk = {
   state: (projectId: string) => ["projects", projectId, "security"] as const,
   stateOf: (projectId: string, environment: string) =>
     [...sk.state(projectId), "of", environment] as const,
+  signIns: (projectId: string, environment: string) =>
+    [...sk.state(projectId), "sign-ins", environment] as const,
   scans: (projectId: string) => [...sk.state(projectId), "scans"] as const,
   map: (scanId: string, reading: string, accepted: Accepted[]) =>
     ["scans", scanId, "security", reading, accepted] as const,
@@ -90,6 +92,23 @@ export const useCancelCloudScan = (projectId: string) =>
 
 export const useForgetCloud = (projectId: string) =>
   useChange(projectId, (_: null) => securitySource.forget(projectId));
+
+export function useCloudSignIns(projectId: string, environment: string) {
+  return useQuery({
+    queryKey: sk.signIns(projectId, environment),
+    queryFn: () => securitySource.signIns(projectId, environment),
+  });
+}
+
+export const useSaveSignIn = (projectId: string, environment: string) =>
+  useChange(projectId, (signIn: NewSignIn) =>
+    securitySource.saveSignIn(projectId, environment, signIn),
+  );
+
+export const useForgetSignIn = (projectId: string, environment: string) =>
+  useChange(projectId, (cloud: Cloud) =>
+    securitySource.forgetSignIn(projectId, environment, cloud),
+  );
 
 export function useSecuritySettings(org: string, slug: string, projectId: string) {
   const client = useQueryClient();

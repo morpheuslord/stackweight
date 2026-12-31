@@ -276,6 +276,10 @@ Either way, the web app then shows the map on the project's **Security** tab, an
 - Some answers stay open because the file does not say what decides them: on Azure the rules of a network manager, and a
   Service Bus or Event Hubs list without an address in it, which may name networks; on Google Cloud who is in an instance group
   that was filled by hand, and rules for secure tags, whole countries or an address group. The map says "not known" and why.
+- A [sign-in on the project's page](../deploy/security-scan.md#sign-in-to-your-clouds) has not been tried with a real account of ours
+  either, only with the clouds' own libraries. It takes one role, app or service account for each cloud and environment: no chain of
+  roles, no key that expires by itself, and one Azure subscription or Google Cloud project. There is no button that only tries it:
+  each scan begins with that, and says what the cloud answered.
 - A web firewall counts on AWS only, by what it does with a request that no rule names. Its rules are not read. What is behind
   Cloud Armor or a web application firewall on Azure is shown as open.
 - A function URL that anyone may use is shown as open also when the policy lacks the second permission that AWS asks for on newer

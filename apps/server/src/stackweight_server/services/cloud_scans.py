@@ -19,23 +19,27 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import structlog
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import and_, delete, func, or_, select, text, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.sql.elements import ColumnElement
 
 from stackweight.environments.names import canonical
 from stackweight.models.parsed_stack import ParsedStack
 from stackweight.security import LiveCloud
 from stackweight.security.evidence import KEPT_DAYS
 from stackweight.security.running import CloudgRun, scope_of
+from stackweight_server.cloud_identity.kept import accounts_of, signed_in
 from stackweight_server.db.models import (
     AgentKey,
     CloudReading,
     CloudScan,
+    CloudSignIn,
     ParsedStackRecord,
     Project,
     Scan,
@@ -61,6 +65,8 @@ LOGS_KEPT: Final = timedelta(days=KEPT_DAYS)
 """How long the counts of logs, and the names of who changed something, stay in a reading."""
 LONGEST: Final = timedelta(hours=4)
 MOST_TRIES: Final = 2
+_LOOKED_AT: Final = 50
+"""How many waiting scans one question for work looks at."""
 EVERY: Final = {"daily": timedelta(days=1), "weekly": timedelta(days=7)}
 _CLAIMS: Final = 7_501_542
 """The advisory lock under which scans are handed out, one by one."""
@@ -70,12 +76,12 @@ NOT_ANSWERING: Final = (
     "reason is too little memory."
 )
 NO_SCANNER: Final = (
-    "No scanner is connected. Start the security-scan profile, with a key of this project that "
-    "has the scope security.scan."
+    "No scanner is connected. Start the security-scan profile with a scanner key: one of this "
+    "project, or, when the project has its sign-in on this page, one for every project."
 )
 NO_SCANNER_FOR: Final = (
-    "No scanner is connected for the environment {0}. Start one with SCANNER_ENVIRONMENT={0} and a "
-    "key of its own."
+    "No scanner is connected for the environment {0}. Add a sign-in for it on this page, or start "
+    "a scanner with SCANNER_ENVIRONMENT={0} and a key of its own."
 )
 TOO_LONG: Final = (
     "Reading the account took longer than 4 hours. Read fewer regions, or no full scan."
@@ -153,23 +159,41 @@ async def scope_for(db: AsyncSession, project: Project, environment: str = "") -
 async def scanners(db: AsyncSession, project_id: uuid.UUID) -> dict[str, datetime]:
     """Return for which environments scanners asked for this project's work, and when last.
 
-    A scanner that names none, or is too old to name one, is there for the empty name. A key that
-    never asked for work is no scanner's yet.
+    A scanner that names none, or is too old to name one, is there for the empty name, and for
+    every environment with a sign-in of its own. One with a key for every project is there only
+    for those. A key that never asked for work is no scanner's yet.
     """
     now = datetime.now(UTC)
     rows = await db.execute(
-        select(AgentKey.scanner_environment, AgentKey.last_used_at).where(
-            AgentKey.project_id == project_id,
+        select(AgentKey.scanner_environment, AgentKey.last_used_at, AgentKey.project_id).where(
+            or_(
+                AgentKey.project_id == project_id,
+                and_(AgentKey.project_id.is_(None), AgentKey.user_id.is_(None)),
+            ),
             AgentKey.revoked_at.is_(None),
             AgentKey.expires_at > now,
             AgentKey.scopes.contains([AgentKeyScope.SECURITY_SCAN.value]),
         )
     )
+    signed = await environments_signed_in(db, project_id)
     seen: dict[str, datetime] = {}
-    for environment, used in rows:
-        if environment is not None and used is not None:
-            seen[environment] = max(used, seen.get(environment, used))
+    for environment, used, key_project in rows:
+        if environment is None or used is None:
+            continue
+        reads = {e for e in signed if environment in ("", e)}
+        if key_project is not None:
+            reads.add(environment)
+        for one in reads:
+            seen[one] = max(used, seen.get(one, used))
     return seen
+
+
+async def environments_signed_in(db: AsyncSession, project_id: uuid.UUID) -> set[str]:
+    """Return the environments that a project has a sign-in of its own for."""
+    rows = await db.scalars(
+        select(CloudSignIn.environment).where(CloudSignIn.project_id == project_id).distinct()
+    )
+    return set(rows)
 
 
 async def start(
@@ -208,87 +232,160 @@ async def start(
     return scan
 
 
+@dataclass(frozen=True, slots=True)
+class Worker:
+    """A scanner that asks for work.
+
+    Attributes:
+        key_id: Its key.
+        project_id: The project of the key; ``None`` for a key that is for every project.
+        environment: The environment that it is signed in to itself.
+        sign_ins: Whether it can read with a sign-in from the server. An older one can't.
+    """
+
+    key_id: uuid.UUID
+    project_id: uuid.UUID | None
+    environment: str = ""
+    sign_ins: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Work:
+    """A scan for a scanner, and with whose sign-in it reads which cloud."""
+
+    scan: CloudScan
+    sign_ins: list[str]
+    """The clouds that the project has a sign-in for."""
+    own: bool
+    """Whether the scanner may read the others with its own."""
+
+
+def _for(worker: Worker) -> ColumnElement[bool]:
+    """Return which scans a scanner may take.
+
+    With a sign-in of the project, a scanner that names no environment can read any of them. The
+    scanner's own sign-in is only good for the project of its key and the environment it names:
+    otherwise anybody with a project here could have somebody else's account read.
+    """
+    signed = (
+        select(CloudSignIn.id)
+        .where(
+            CloudSignIn.project_id == CloudScan.project_id,
+            CloudSignIn.environment == CloudScan.environment,
+        )
+        .exists()
+    )
+    same = CloudScan.environment == worker.environment
+    anywhere = and_(signed, true() if not worker.environment else same)
+    if worker.project_id is None:
+        return anywhere
+    return and_(CloudScan.project_id == worker.project_id, or_(same, anywhere))
+
+
 async def claim(
-    db: AsyncSession,
-    project_id: uuid.UUID,
-    key_id: uuid.UUID,
-    accounts: Sequence[str],
-    *,
-    new: bool,
-    environment: str = "",
-) -> CloudScan | None:
-    """Hand the waiting scan of an environment to its scanner; ``None`` when there is none.
+    db: AsyncSession, worker: Worker, accounts: Sequence[str], *, new: bool
+) -> Work | None:
+    """Hand a waiting scan to a scanner; ``None`` when there is none for it. This commits.
 
     Args:
-        db: Database session. This commits.
-        project_id: The project of the scanner's key.
-        key_id: The key.
-        accounts: The accounts that the scanner is signed in to. Nothing is handed out while
-            another scan reads one of them.
+        db: Database session.
+        worker: Who asks.
+        accounts: The accounts that the scanner itself is signed in to. No scan is handed out
+            while another one reads the same account.
         new: Whether the scanner has just started, so what it worked on before is lost.
-        environment: The environment that the scanner reads. It gets no scan of another one.
     """
     await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CLAIMS})
     now = datetime.now(UTC)
-    key = await db.get(AgentKey, key_id)
-    if key is not None and key.scanner_environment != environment:
-        key.scanner_environment = environment
+    key = await db.get(AgentKey, worker.key_id)
+    if key is not None and key.scanner_environment != worker.environment:
+        key.scanner_environment = worker.environment
     if new:
         lost = await db.scalars(
             select(CloudScan).where(
-                CloudScan.project_id == project_id,
-                CloudScan.environment == environment,
-                CloudScan.taken_by == key_id,
+                _for(worker),
+                CloudScan.taken_by == worker.key_id,
                 CloudScan.status == CloudScanStatus.RUNNING,
             )
         )
         for one in lost:
             _try_again(one, now)
         await db.flush()
-    scan = await db.scalar(
+    waiting = await db.scalars(
         select(CloudScan)
-        .where(
-            CloudScan.project_id == project_id,
-            CloudScan.environment == environment,
-            CloudScan.status == CloudScanStatus.WAITING,
-        )
+        .where(_for(worker), CloudScan.status == CloudScanStatus.WAITING)
+        .order_by(CloudScan.created_at, CloudScan.id)
+        .limit(_LOOKED_AT)
         .with_for_update()
     )
-    project = await db.get(Project, project_id) if scan is not None else None
-    if scan is None or project is None:
-        await db.commit()
+    found = None
+    for scan in list(waiting):
+        found = await _taken(db, worker, scan, accounts, now)
+        if found is not None:
+            break
+    await db.commit()
+    return found
+
+
+async def _taken(
+    db: AsyncSession, worker: Worker, scan: CloudScan, accounts: Sequence[str], now: datetime
+) -> Work | None:
+    """Start a scan for a scanner, or note why it still waits."""
+    project = await db.get(Project, scan.project_id)
+    if project is None:  # pragma: no cover - its scans went with it
         return None
     if not settings_of(project).enabled:
         cancel(scan)
-        await db.commit()
         return None
+    clouds = scan.scope["clouds"]
+    rows = [r for r in await signed_in(db, project.id, scan.environment) if r.cloud in clouds]
+    if rows and not worker.sign_ins:
+        scan.step = "Waiting for a newer scanner. This one can't use the project's sign-in"
+        return None
+    signed = [r.cloud for r in rows]
+    own = worker.project_id is not None and worker.environment == scan.environment
+    reads = accounts_of(rows, clouds)
+    if own:
+        reads |= {a for a in accounts if a.partition(":")[0] not in signed}
     busy = await db.scalars(
         select(CloudScan.accounts).where(CloudScan.status == CloudScanStatus.RUNNING)
     )
-    if set(accounts) & {a for held in busy for a in held}:
+    if reads & {a for held in busy for a in held}:
         scan.step = "Waiting for another scan of the same account"
-        await db.commit()
         return None
     scan.status = CloudScanStatus.RUNNING
-    scan.accounts = sorted(set(accounts))
-    scan.taken_by = key_id
+    scan.accounts = sorted(reads)
+    scan.taken_by = worker.key_id
     scan.attempt += 1
     scan.step, scan.done = "Starting", 0
     scan.started_at = scan.seen_at = now
-    await db.commit()
-    return scan
+    await db.flush()
+    return Work(scan, signed, own)
 
 
-async def of_scanner(db: AsyncSession, scan_id: uuid.UUID, project_id: uuid.UUID) -> CloudScan:
+async def of_project(db: AsyncSession, scan_id: uuid.UUID, project_id: uuid.UUID) -> CloudScan:
+    """Return a scan of a project, locked.
+
+    Raises:
+        NotFoundProblem: The project has no such scan.
+    """
+    return await _locked(db, scan_id, CloudScan.project_id == project_id)
+
+
+async def of_worker(db: AsyncSession, scan_id: uuid.UUID, worker: Worker) -> CloudScan:
     """Return a scan for its scanner, locked.
 
     Raises:
-        NotFoundProblem: The key's project has no such scan.
+        NotFoundProblem: The key's project has no such scan, or, for a key of every project, it
+            took no such scan.
     """
-    scan = await db.scalar(
-        select(CloudScan)
-        .where(CloudScan.id == scan_id, CloudScan.project_id == project_id)
-        .with_for_update()
+    if worker.project_id is not None:
+        return await of_project(db, scan_id, worker.project_id)
+    return await _locked(db, scan_id, CloudScan.taken_by == worker.key_id)
+
+
+async def _locked(db: AsyncSession, scan_id: uuid.UUID, whose: ColumnElement[bool]) -> CloudScan:
+    scan: CloudScan | None = await db.scalar(
+        select(CloudScan).where(CloudScan.id == scan_id, whose).with_for_update()
     )
     if scan is None:
         raise NotFoundProblem("The scan does not exist.")

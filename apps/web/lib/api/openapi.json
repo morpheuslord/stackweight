@@ -10277,17 +10277,31 @@
           "security map"
         ],
         "summary": "Take the next scan",
-        "description": "Hand the waiting scan of the key's project to the scanner. For ``security.scan`` keys.",
+        "description": "Hand a waiting scan to the scanner. For keys with the scope ``security.scan``.\n\nA project's key gets the scans of its project, and a key for every project those of all\nprojects that have a sign-in of their own.",
         "operationId": "claim_api_v1_scanner_claim_post",
+        "parameters": [
+          {
+            "name": "sign_ins",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether the scanner can use a sign-in from the server.",
+              "default": false,
+              "title": "Sign Ins"
+            },
+            "description": "Whether the scanner can use a sign-in from the server."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ClaimIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -10325,6 +10339,94 @@
           },
           "403": {
             "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scanner/scans/{cloud_scan_id}/sign-in": {
+      "post": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Get the sign-ins for a scan",
+        "description": "Return how the project signs in to its clouds, to the scanner that runs this scan.\n\nNobody else gets it, and only while the scan runs. Tokens last 20 minutes; ask again for newer\nones. Each scan that is given a sign-in is in the audit log.",
+        "operationId": "sign_in_api_v1_scanner_scans__cloud_scan_id__sign_in_post",
+        "parameters": [
+          {
+            "name": "cloud_scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cloud Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SignInOut"
+                  },
+                  "title": "Response Sign In Api V1 Scanner Scans  Cloud Scan Id  Sign In Post"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The scan is not running any more, or has no sign-in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10589,6 +10691,348 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/cloud-sign-ins": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Get how the clouds are signed in to",
+        "description": "Return the sign-ins without their keys. For maintainers who signed in as a person.",
+        "operationId": "show_api_v1_projects__project_id__cloud_sign_ins_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudSignInsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Set how a cloud is signed in to",
+        "description": "Keep a sign-in in place of the one before for the same cloud and environment.\n\nA key is sealed with ``SECRET_KEY_ENCRYPTION``, and no answer has it in it.",
+        "operationId": "save_api_v1_projects__project_id__cloud_sign_ins_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudSignInIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudSignInOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/cloud-sign-ins/{cloud}": {
+      "delete": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Forget how a cloud is signed in to",
+        "description": "Forget the sign-in and its key. What the cloud trusts is to be removed there.",
+        "operationId": "remove_api_v1_projects__project_id__cloud_sign_ins__cloud__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "cloud",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ],
+              "type": "string",
+              "title": "Cloud"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own.",
+              "title": "Environment"
+            },
+            "description": "The environment, such as prod. Left out or empty, it is about the reading for every environment that has none of its own."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cloud-identity/.well-known/openid-configuration": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Describe this server to a cloud that trusts it",
+        "description": "Return the OpenID Connect discovery document. Clouds read it; it has no secret in it.",
+        "operationId": "discovery_api_v1_cloud_identity__well_known_openid_configuration_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Discovery Api V1 Cloud Identity  Well Known Openid Configuration Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cloud-identity/keys": {
+      "get": {
+        "tags": [
+          "security map"
+        ],
+        "summary": "Get the keys that clouds check a sign-in with",
+        "description": "Return the public keys as a JSON Web Key Set.",
+        "operationId": "keys_api_v1_cloud_identity_keys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Keys Api V1 Cloud Identity Keys Get"
                 }
               }
             }
@@ -13142,6 +13586,179 @@
           },
           "403": {
             "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/scanner-keys": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List the scanner keys for every project",
+        "description": "Return the keys without their secrets. Needs ``instance.settings.update``.",
+        "operationId": "scanner_keys_api_v1_admin_scanner_keys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentKeyOut"
+                  },
+                  "type": "array",
+                  "title": "Response Scanner Keys Api V1 Admin Scanner Keys Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a scanner key for every project",
+        "description": "Create a key for the scanner container. The plaintext is in this response only.\n\nA scanner with it reads the cloud of every project that has its sign-in in the web app, with\nthat sign-in and nothing else. Needs ``instance.settings.update``.",
+        "operationId": "create_scanner_key_api_v1_admin_scanner_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScannerKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentKeyCreatedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/scanner-keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Revoke a scanner key for every project",
+        "description": "Revoke a key; a scanner with it gets no more work. Needs ``instance.settings.update``.",
+        "operationId": "revoke_scanner_key_api_v1_admin_scanner_keys__key_id__delete",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Key Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed to do this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The object does not exist or you cannot see it",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16218,6 +16835,120 @@
         "title": "AuthorOut",
         "description": "Who made something. ``agent`` is a project key; a person's own key counts as them."
       },
+      "AwsKey": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "aws_key",
+            "title": "Kind",
+            "default": "aws_key"
+          },
+          "access_key_id": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^AKIA[A-Z0-9]{12,}$",
+            "title": "Access Key Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "access_key_id"
+        ],
+        "title": "AwsKey",
+        "description": "An access key of AWS. Its secret is kept apart."
+      },
+      "AwsRole": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "aws_role",
+            "title": "Kind",
+            "default": "aws_role"
+          },
+          "role_arn": {
+            "type": "string",
+            "maxLength": 640,
+            "pattern": "^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$",
+            "title": "Role Arn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role_arn"
+        ],
+        "title": "AwsRole",
+        "description": "A role of AWS that trusts the server's tokens."
+      },
+      "AzureApp": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "azure_app",
+            "title": "Kind",
+            "default": "azure_app"
+          },
+          "tenant_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Tenant Id"
+          },
+          "client_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Client Id"
+          },
+          "subscription_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Subscription Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "client_id",
+          "subscription_id"
+        ],
+        "title": "AzureApp",
+        "description": "An app registration of Azure with a federated credential for the server's tokens."
+      },
+      "AzureSecret": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "azure_secret",
+            "title": "Kind",
+            "default": "azure_secret"
+          },
+          "tenant_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Tenant Id"
+          },
+          "client_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Client Id"
+          },
+          "subscription_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "title": "Subscription Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenant_id",
+          "client_id",
+          "subscription_id"
+        ],
+        "title": "AzureSecret",
+        "description": "An app registration of Azure with a client secret, which is kept apart."
+      },
       "Band": {
         "type": "string",
         "enum": [
@@ -17172,6 +17903,18 @@
           "depth": {
             "type": "string",
             "title": "Depth"
+          },
+          "sign_ins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sign Ins"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "default": true
           }
         },
         "type": "object",
@@ -17760,6 +18503,197 @@
         "type": "object",
         "title": "CloudSecurity",
         "description": "The security map of the running cloud. It is off, and needs a scanner, unless set up.\n\nAttributes:\n    enabled: Whether the project has a security map and its cloud may be read.\n    depth: ``map`` reads the account with cloudg alone. ``full`` also runs the scanners that\n        come with it, which takes much longer.\n    schedule: How often the cloud is read without anybody asking.\n    regions: The regions to read; those of the newest scan when empty.\n    accepted: Problems of the map that may stay as they are, with the reason."
+      },
+      "CloudSignInIn": {
+        "properties": {
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwsRole"
+              },
+              {
+                "$ref": "#/components/schemas/AwsKey"
+              },
+              {
+                "$ref": "#/components/schemas/AzureApp"
+              },
+              {
+                "$ref": "#/components/schemas/AzureSecret"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleIdentity"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleKeyFile"
+              }
+            ],
+            "title": "Details",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "aws_key": "#/components/schemas/AwsKey",
+                "aws_role": "#/components/schemas/AwsRole",
+                "azure_app": "#/components/schemas/AzureApp",
+                "azure_secret": "#/components/schemas/AzureSecret",
+                "google_identity": "#/components/schemas/GoogleIdentity",
+                "google_key_file": "#/components/schemas/GoogleKeyFile"
+              }
+            }
+          },
+          "secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000,
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "details"
+        ],
+        "title": "CloudSignInIn",
+        "description": "A way to sign in to a cloud."
+      },
+      "CloudSignInOut": {
+        "properties": {
+          "cloud": {
+            "type": "string",
+            "enum": [
+              "aws",
+              "azure",
+              "gcp"
+            ],
+            "title": "Cloud"
+          },
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwsRole"
+              },
+              {
+                "$ref": "#/components/schemas/AwsKey"
+              },
+              {
+                "$ref": "#/components/schemas/AzureApp"
+              },
+              {
+                "$ref": "#/components/schemas/AzureSecret"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleIdentity"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleKey"
+              }
+            ],
+            "title": "Details",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "aws_key": "#/components/schemas/AwsKey",
+                "aws_role": "#/components/schemas/AwsRole",
+                "azure_app": "#/components/schemas/AzureApp",
+                "azure_secret": "#/components/schemas/AzureSecret",
+                "google_identity": "#/components/schemas/GoogleIdentity",
+                "google_key": "#/components/schemas/GoogleKey"
+              }
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cloud",
+          "details",
+          "updated_at",
+          "last_used_at"
+        ],
+        "title": "CloudSignInOut",
+        "description": "A sign-in, without what is secret about it."
+      },
+      "CloudSignInsOut": {
+        "properties": {
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          },
+          "sign_ins": {
+            "items": {
+              "$ref": "#/components/schemas/CloudSignInOut"
+            },
+            "type": "array",
+            "title": "Sign Ins"
+          },
+          "issuer": {
+            "type": "string",
+            "title": "Issuer"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "oidc_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oidc Problem"
+          },
+          "commands": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "aws",
+                "azure",
+                "gcp"
+              ]
+            },
+            "type": "object",
+            "title": "Commands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "environment",
+          "sign_ins",
+          "issuer",
+          "subject",
+          "oidc_problem",
+          "commands"
+        ],
+        "title": "CloudSignInsOut",
+        "description": "The sign-ins of an environment, and what a cloud has to be told for OIDC."
       },
       "ClusterFit": {
         "properties": {
@@ -21740,6 +22674,101 @@
         ],
         "title": "Gate",
         "description": "One thing that has to be open for the internet to reach a resource.\n\nAttributes:\n    name: What it is: its public ``address``, the ``route`` of its subnet, the ``network``\n        rules of its subnet, the ``firewall`` in front of it, what it ``listens`` on, a\n        web ``filter`` in front of it, or a ``setting`` of a service that has no network of\n        its own.\n    state: ``unknown`` when it was not read. That is never taken for closed.\n    ports: The ports that get through.\n    note: What was found, in words.\n    source: Who says so: the running cloud, cloudg's own judgement, or the code where the\n        running cloud does not say."
+      },
+      "GoogleIdentity": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "google_identity",
+            "title": "Kind",
+            "default": "google_identity"
+          },
+          "project_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{4,61}[a-z0-9]$",
+            "title": "Project Id"
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^projects/[0-9]{1,20}/locations/global/workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}$",
+            "title": "Provider"
+          },
+          "service_account": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.gserviceaccount\\.com$",
+            "title": "Service Account"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "provider",
+          "service_account"
+        ],
+        "title": "GoogleIdentity",
+        "description": "A service account of Google Cloud that a workload identity pool lets the server act as."
+      },
+      "GoogleKey": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "google_key",
+            "title": "Kind",
+            "default": "google_key"
+          },
+          "project_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{4,61}[a-z0-9]$",
+            "title": "Project Id"
+          },
+          "service_account": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9-]+(\\.[a-z0-9-]+)*\\.gserviceaccount\\.com$",
+            "title": "Service Account"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8,64}$",
+            "title": "Key Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "service_account",
+          "key_id"
+        ],
+        "title": "GoogleKey",
+        "description": "A key of a service account of Google Cloud. The private key is kept apart."
+      },
+      "GoogleKeyFile": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "google_key_file",
+            "title": "Kind",
+            "default": "google_key_file"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GoogleKeyFile",
+        "description": "The key file of a service account, as Google Cloud made it. It is the secret."
       },
       "GrantIn": {
         "properties": {
@@ -30898,6 +31927,30 @@
         "title": "ScanUpdateIn",
         "description": "A scan's new display name; ``null`` or blank goes back to ``Scan #<number>``."
       },
+      "ScannerKeyIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "expires_in_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Expires In Days",
+            "default": 90
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ScannerKeyIn",
+        "description": "A new scanner key's name and lifetime in days."
+      },
       "ScenarioCreateIn": {
         "properties": {
           "name": {
@@ -31677,6 +32730,13 @@
           "environment": {
             "type": "string",
             "title": "Environment"
+          },
+          "signed_in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signed In"
           }
         },
         "type": "object",
@@ -31686,7 +32746,8 @@
           "scanner_seen_at",
           "scan",
           "reading",
-          "environment"
+          "environment",
+          "signed_in"
         ],
         "title": "SecurityStateOut",
         "description": "Where a project's security map stands."
@@ -32176,6 +33237,55 @@
         "type": "number",
         "ge": 0,
         "le": 1
+      },
+      "SignInOut": {
+        "properties": {
+          "details": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AwsRole"
+              },
+              {
+                "$ref": "#/components/schemas/AwsKey"
+              },
+              {
+                "$ref": "#/components/schemas/AzureApp"
+              },
+              {
+                "$ref": "#/components/schemas/AzureSecret"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleIdentity"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleKey"
+              }
+            ],
+            "title": "Details",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "aws_key": "#/components/schemas/AwsKey",
+                "aws_role": "#/components/schemas/AwsRole",
+                "azure_app": "#/components/schemas/AzureApp",
+                "azure_secret": "#/components/schemas/AzureSecret",
+                "google_identity": "#/components/schemas/GoogleIdentity",
+                "google_key": "#/components/schemas/GoogleKey"
+              }
+            }
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "details",
+          "secret"
+        ],
+        "title": "SignInOut",
+        "description": "A sign-in for one scan."
       },
       "SnapshotDetailOut": {
         "properties": {

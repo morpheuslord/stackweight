@@ -56,7 +56,7 @@ If every price reads "Unknown", the server has no prices yet. An administrator s
 | [Organisation](#the-organisation) | `/{org}/members`, `teams`, `invitations`, `audit`, `settings` | People, teams, invitations, the audit log and the rules. |
 | [Account](#your-account) | `/account` | Password, two-step sign-in, connected terminals. |
 | [Connect a terminal](history.md#let-a-terminal-in) | `/activate` | Let a machine in with a short code. |
-| [Instance administration](#instance-administration) | `/admin` | Prices, users, organisations, mail, AI and the instance's audit log. |
+| [Instance administration](#instance-administration) | `/admin` | Prices, users, organisations, the cloud scanner, mail, AI and the instance's audit log. |
 
 The bar at the top is the same everywhere. It has the organisation (its menu switches to another
 one), the project, the search box, the light and dark theme, and your account menu. **Search or run
@@ -646,6 +646,7 @@ For superadmins, in the account menu. It is about the whole installation, not on
 | **Organisations** | Every organisation with its members and projects. |
 | **Mail** | Whether e-mail is set up, and **Send test email**. It is configured on the server: [Email](../deploy/email.md). |
 | **AI** | The provider, model and key for [AI explanations](../deploy/ai-explanations.md), and a test prompt. |
+| **Scanner** | The key with which one [cloud scanner](../deploy/security-scan.md) reads the clouds of all projects that have a sign-in on their **Security** tab. |
 | **Audit log** | Administration, sign-ins, mail and price pulls. Each organisation has its own log for the rest. |
 
 ### Prices

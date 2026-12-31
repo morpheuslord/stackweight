@@ -72,6 +72,8 @@ PUBLIC_OPERATIONS: Final = frozenset(
         ("/api/v1/auth/device", "post"),
         ("/api/v1/auth/device/token", "post"),
         ("/api/v1/invites/{token}/accept", "post"),
+        ("/api/v1/cloud-identity/.well-known/openid-configuration", "get"),
+        ("/api/v1/cloud-identity/keys", "get"),
     }
 )
 """Operations that answer without credentials. Every other one documents 401 and 403."""

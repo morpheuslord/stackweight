@@ -36,6 +36,8 @@ delete scans, and nothing a scope does not name."""
 _SECRET_BYTES = 32
 _PREFIX_SECRET_CHARS = 8
 _SHORT_ID_CHARS = 8
+_EVERY_PROJECT = "0" * _SHORT_ID_CHARS
+"""Stands where another key has the short id of its project or person."""
 _KEY_PATTERN = re.compile(r"^swk_([0-9a-f]{8})_([A-Z2-7]{52})$")
 
 
@@ -118,6 +120,24 @@ class AgentKeyService:
             created_by=user_id,
             expires_in_days=expires_in_days,
             scopes=(*PERSONAL_SCOPES, *((AgentKeyScope.PROJECT_SETTINGS,) if changes else ())),
+        )
+
+    async def generate_scanner(
+        self, name: str, *, created_by: uuid.UUID, expires_in_days: int = DEFAULT_EXPIRY_DAYS
+    ) -> tuple[str, AgentKey]:
+        """Create a key with which a scanner reads the clouds of every project with a sign-in.
+
+        Returns:
+            The plaintext key, which is shown once and never stored, and the record.
+        """
+        return await self._issue(
+            _EVERY_PROJECT,
+            name,
+            project_id=None,
+            user_id=None,
+            created_by=created_by,
+            expires_in_days=expires_in_days,
+            scopes=(AgentKeyScope.SECURITY_SCAN,),
         )
 
     async def _issue(

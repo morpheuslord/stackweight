@@ -32,6 +32,7 @@ from stackweight.security.running import (
     full_command,
     write_config,
 )
+from stackweight.security.sign_in import cloudg_python
 
 __all__ = ["Stopped", "accounts", "read_cloud"]
 
@@ -67,17 +68,17 @@ def _program() -> str:
     return found
 
 
-def _environment() -> dict[str, str]:
+def _environment(given: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return what cloudg gets of the environment: the cloud's sign-in, and no key of ours.
 
     A setting that a compose file passes on empty is left out, because an empty profile is one
-    that does not exist.
+    that does not exist. ``given`` stands in for the environment of this program.
     """
     ours = ("STACKWEIGHT_",)
     clouds = ("AWS_", "AZURE_", "GOOGLE_")
     return {
         k: v
-        for k, v in os.environ.items()
+        for k, v in (os.environ if given is None else given).items()
         if not k.startswith(ours) and (v or not k.startswith(clouds))
     }
 
@@ -102,15 +103,10 @@ def accounts(clouds: Sequence[str]) -> list[str]:
 
 def _aws_account() -> str | None:
     """Ask AWS who we are, with the AWS library that cloudg brings along."""
-    program = shutil.which("cloudg")
-    if program is None:
+    python = cloudg_python()
+    if python is None:
         return None
     try:
-        with Path(program).open("rb") as handle:
-            first = handle.readline(500)
-        python = Path(os.fsdecode(first[2:].strip()))
-        if not first.startswith(b"#!") or not python.is_file():
-            return None
         # The Python that cloudg itself starts with, and a fixed text.
         done = subprocess.run(  # noqa: S603  # nosec B603
             [str(python), "-I", "-c", _WHO],
@@ -126,7 +122,13 @@ def _aws_account() -> str | None:
     return said if done.returncode == 0 and said.isdigit() else None
 
 
-def read_cloud(scope: Scope, watcher: Watcher, *, full: bool = False) -> LiveCloud:
+def read_cloud(
+    scope: Scope,
+    watcher: Watcher,
+    *,
+    full: bool = False,
+    environment: Mapping[str, str] | None = None,
+) -> LiveCloud:
     """Have cloudg read the account and return what the map needs of it.
 
     Args:
@@ -134,6 +136,7 @@ def read_cloud(scope: Scope, watcher: Watcher, *, full: bool = False) -> LiveClo
         watcher: Told what happens, about twice a second.
         full: Also run Prowler, Checkov and Trivy. When they do not get through, the map is
             there all the same and says so.
+        environment: What cloudg gets instead of this program's own environment.
 
     Raises:
         CloudgRun: cloudg is not installed or failed.
@@ -144,21 +147,23 @@ def read_cloud(scope: Scope, watcher: Watcher, *, full: bool = False) -> LiveClo
     with tempfile.TemporaryDirectory(prefix="stackweight-cloudg-") as name:
         out = Path(name) / "out"
         config = write_config(Path(name))
-        _run(command(program, scope, config, out), "Reading the account", watcher)
+        _run(command(program, scope, config, out), "Reading the account", watcher, environment)
         live = read_cloudg(out)
         if not full:
             return live
         said = "Running Prowler, Checkov and Trivy"
         line = full_command(program, scope, config, out, _images(out))
         try:
-            left = _run(line, said, watcher)
+            left = _run(line, said, watcher, environment)
             return read_cloudg(out).model_copy(update={"missed": left})
         except (CloudgRun, CloudgError) as exc:
             missed = f"The full scan did not get through, so only cloudg's own part is here: {exc}"
             return live.model_copy(update={"missed": [missed[:900]]})
 
 
-def _run(line: Sequence[str], step: str, watcher: Watcher) -> list[str]:
+def _run(
+    line: Sequence[str], step: str, watcher: Watcher, environment: Mapping[str, str] | None
+) -> list[str]:
     """Run cloudg to its end, or to the watcher's. Returns which scanners did not look, and why.
 
     Raises:
@@ -174,7 +179,7 @@ def _run(line: Sequence[str], step: str, watcher: Watcher) -> list[str]:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            env={**_environment(), "COLUMNS": "400", "NO_COLOR": "1"},
+            env={**_environment(environment), "COLUMNS": "400", "NO_COLOR": "1"},
             start_new_session=sys.platform != "win32",
         )
     except OSError as exc:

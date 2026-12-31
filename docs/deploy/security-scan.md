@@ -14,9 +14,65 @@ Stackweight signs in to your cloud, and everything else works without this.
 
 ## Set it up
 
-You need a project whose code has been pushed, and a sign-in to its cloud that may only read. On AWS, make a user or a role
-with the managed policies `SecurityAudit` and `ViewOnlyAccess`. The scanner never changes anything, and with these policies it
-could not. With the AWS command line and a user:
+You need a project whose code has been pushed, and an administrator of the server for the first two steps, which are done once
+for all projects.
+
+1. **Make a scanner key.** Open **Instance administration**, **Scanner**, give the key a name and press **Create key**. Copy it: it
+   is shown once.
+2. **Start the scanner with it.** In `.env`, or in the Environment box of Komodo:
+
+    ```sh
+    SCANNER_KEYS=swk_...
+    ```
+
+    With Docker Compose, start the profile with `docker compose --profile security-scan up -d`. In Komodo, add
+    `COMPOSE_PROFILES=security-scan` to the Environment box and deploy. When you use another profile already, put a comma between
+    them. The first start downloads about 700 MB.
+
+3. **Switch the map on for the project.** Open the project, press Ctrl+K and choose **Security map of the running cloud**, then
+   **Switch it on**. It takes a maintainer of the project. From then on the project has a **Security** tab.
+4. **Sign in to your cloud.** At the end of that tab, under **Sign-in to your clouds**, press **Set up** next to AWS, Azure or Google
+   Cloud. There are [two ways](#sign-in-to-your-clouds).
+
+Now press **Read the cloud now**.
+
+## Sign in to your clouds
+
+A maintainer of the project sets this on its **Security** tab, for each cloud. The scanner gets the sign-in only for a scan of this
+project and only while the scan runs. It needs an access that may read and nothing more: it never changes anything, and with the
+access below it could not.
+
+### OpenID Connect, without a stored key
+
+This is the better way: there is no key that somebody could take. Your cloud trusts your Stackweight server for this one project, and
+the server signs a token of 20 minutes whenever a scan needs one.
+
+1. Choose **OpenID Connect**. The page shows commands made for this project.
+2. Run them once in the cloud's own shell: AWS CloudShell, Azure Cloud Shell with Bash, or Google Cloud Shell. The person who runs
+   them has to be allowed to make roles there.
+3. Enter what they print at the end, and save.
+
+| Cloud | What the commands make | What it may do |
+| --- | --- | --- |
+| AWS | An identity provider for the server, once for each account, and a role | The managed policies `SecurityAudit` and `ViewOnlyAccess` |
+| Azure | An app with a federated credential | The role Reader on the subscription |
+| Google Cloud | A workload identity pool with the server as its provider, once for each Google Cloud project, and a service account | The roles Viewer and Security Reviewer |
+
+The cloud checks a token with the public keys of your server, so it has to reach
+`https://your-server/api/v1/cloud-identity/` from the internet, at an address with HTTPS and without a port. Only the server's
+name and its public keys are there. When the server is behind a sign-in of its own, such as Cloudflare Access, let everybody reach
+this one path: [in Cloudflare](komodo.md#let-the-clouds-check-a-sign-in) it is an application with a bypass. A server
+that is only reachable at home or in a company network can't use this way. The page says so, and a stored key works there.
+
+### A stored key
+
+| Cloud | What to enter | Whose it is |
+| --- | --- | --- |
+| AWS | An access key ID that starts with `AKIA`, and its secret | A user with the managed policies `SecurityAudit` and `ViewOnlyAccess` |
+| Azure | The tenant, client and subscription IDs, and the client secret | An app with the role Reader on the subscription |
+| Google Cloud | The whole JSON key file | A service account with the roles Viewer and Security Reviewer |
+
+For AWS, with its command line:
 
 ```sh
 aws iam create-user --user-name stackweight-scanner
@@ -25,29 +81,24 @@ aws iam attach-user-policy --user-name stackweight-scanner --policy-arn arn:aws:
 aws iam create-access-key --user-name stackweight-scanner
 ```
 
-The last command shows the key and its secret once. Delete the key when you stop using the scanner.
+The last command shows the key and its secret once.
 
-1. **Make a key.** Open the project's **Access** page, **New key**, and tick only **Read the cloud**. The key can take scans of
-   this project and send what they read, and nothing else.
-2. **Give the scanner the key and the sign-in.** In `.env`, or in the Environment box of Komodo:
+The server keeps the key encrypted with `SECRET_KEY_ENCRYPTION`, and nobody can read it on the page again. To replace it, press
+**Change** and enter the new one.
 
-    ```sh
-    SCANNER_KEYS=swk_...
-    SCANNER_AWS_ACCESS_KEY_ID=...
-    SCANNER_AWS_SECRET_ACCESS_KEY=...
-    ```
+### Change or remove a sign-in
 
-3. **Start it.** With Docker Compose:
+**Remove** forgets it on the server. What the cloud trusts or issued stays there until you delete it: the role, the app or the service
+account, whose names start with `stackweight-`, or the key.
 
-    ```sh
-    docker compose --profile security-scan up -d
-    ```
+When the code is read for environments that run in accounts of their own, choose the environment under **Used for** and give each its
+sign-in. An environment without one uses the one for **every other environment**. An environment with a sign-in is named with at most 80
+letters, digits and dashes.
 
-    In Komodo, add `COMPOSE_PROFILES=security-scan` to the Environment box and deploy. When you use another profile already, put
-    a comma between them. The first start downloads about 700 MB.
+### In the scanner's own settings
 
-4. **Switch the map on for the project.** Open the project, press Ctrl+K and choose **Security map of the running cloud**, then
-   **Switch it on**. It takes a maintainer of the project. From then on the project has a **Security** tab.
+The sign-in can also stay out of the server altogether and be given to the container, as [below](#a-sign-in-in-env). It counts where
+the page has none, and only with a key of the project instead of the one for all projects.
 
 ## Scan
 
@@ -90,7 +141,16 @@ These are for the container, in `.env`:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `SCANNER_KEYS` | | One key per project, with commas between them |
+| `SCANNER_KEYS` | | The key for all projects, or keys of single projects with commas between them |
+| `SCANNER_MEM_LIMIT` | `4g` | The most memory it may use |
+
+### A sign-in in .env
+
+These give the scanner a sign-in of its own, instead of the one on the project's page. It then needs a key of the project: open the
+project's **Access** page, **New key**, and tick only **Read the cloud**. The page's sign-in goes first for each cloud that has one.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
 | `SCANNER_CLOUDS` | `aws` | The clouds that it is signed in to: `aws`, `azure`, `gcp`, with commas |
 | `SCANNER_ENVIRONMENT` | | The environment that it is signed in to, such as `prod`, [see below](#one-scanner-for-each-environment). Empty for all of them |
 | `SCANNER_AWS_ACCESS_KEY_ID`, `SCANNER_AWS_SECRET_ACCESS_KEY`, `SCANNER_AWS_SESSION_TOKEN` | | An AWS access key |
@@ -100,7 +160,6 @@ These are for the container, in `.env`:
 | `SCANNER_SIGN_IN_DIR` | `./sign-in`, in Komodo `./data/sign-in` | A folder with the files below |
 | `SCANNER_LOGS` | | A bucket or folder with logs of AWS, [see below](#read-the-logs-too). Not read as long as it is empty |
 | `SCANNER_LOGS_DAYS` | `7` | How many days back they are read, at most 30 |
-| `SCANNER_MEM_LIMIT` | `4g` | The most memory it may use |
 
 Files work as well as variables. Put any of these into the folder: `keys` with the Stackweight keys, `aws-credentials` and
 `aws-config` as the AWS command line writes them, and `google.json`, the key of a service account with the roles Viewer and Security
@@ -109,7 +168,7 @@ Reviewer. The container reads them as user 1000, so they have to be readable for
 ### Read the logs too
 
 The scanner can also read logs of AWS, so that the map says who changed something, when, and whether anybody on the internet used
-what is open. It is off until you name the bucket:
+what is open. It works with [a sign-in in .env](#a-sign-in-in-env) only, and is off until you name the bucket:
 
 ```sh
 SCANNER_LOGS=s3://my-logs/AWSLogs
@@ -136,8 +195,8 @@ server deletes those 30 days after the last log. When the logs can't be read, th
 
 ### Several accounts
 
-One container has one sign-in per cloud. For projects in different accounts, run one container for each, with the keys of its
-projects. The scanner also runs without a container, on any machine with cloudg and Stackweight:
+With sign-ins on the projects' pages, one container reads any number of accounts, one after the other. With a sign-in in `.env`, one
+container has one per cloud: run one for each account, with the keys of its projects. The scanner also runs without a container, on any machine with cloudg and Stackweight:
 
 ```sh
 STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackweight.example.com
@@ -145,8 +204,9 @@ STACKWEIGHT_SCANNER_KEYS=swk_... stackweight agent scanner --url https://stackwe
 
 ### One scanner for each environment
 
-When production and staging run in accounts of their own, start one scanner for each. Give each a key of its own, the sign-in to
-its account, and the name of its environment:
+When production and staging run in accounts of their own, the easy way is a sign-in for each
+[on the project's page](#change-or-remove-a-sign-in), and one scanner. With sign-ins in `.env`, start one scanner for each environment. Give
+each a key of the project of its own, the sign-in to its account, and the name of its environment:
 
 ```sh
 SCANNER_KEYS=swk_...
@@ -168,7 +228,12 @@ Over the API, add the name to the address: `.../security/scans?environment=prod`
 - The scanner has no password of the database, of Redis or of the server, no encryption key, and no port that is open. It is on a
   network of its own, with nothing on it but the server.
 - It asks the server for work. The server never calls it, and can only name clouds and regions, not commands.
-- Its sign-in to your cloud stays with it. The server never gets it, and it is not in any log.
+- A sign-in in `.env` stays with it, and the server never gets it. One from the project's page is kept on the server, and goes to
+  the scanner that runs a scan of this project, for the time of the scan. It is in memory there and gone afterwards. Neither is in
+  a log or in what is kept of the cloud.
+- Whoever has a scanner key can start a scanner of their own and so get the sign-ins of the projects that the key is for. Keep it like
+  the sign-ins themselves, and revoke it under **Scanner** or on the project's **Access** page when it may have leaked. The audit
+  log of the organisation has every sign-in that is set, removed or used.
 - cloudg's files are kept in memory while a scan runs, and are gone after it. What goes to the server is what the map needs:
   identifiers, addresses, firewall rules, the settings that are compared, and findings. No values of variables, no secrets, no
   content of buckets or databases.
@@ -186,10 +251,12 @@ The page shows the reason of a failed scan. The log of the container says the sa
 
 | What it says | What to do |
 | --- | --- |
-| No scanner is asking for work | The container is not running, or its key is not one of this project. Its log says which |
+| No scanner is asking for work | The container is not running, its key is one of another project, or its key is the one for all projects and this project has no sign-in on its page yet |
+| `AWS did not accept the sign-in of this project`, with the cloud's own reason | With OpenID Connect, most often the cloud can't reach `/api/v1/cloud-identity/`, or its trust names another project or environment. Run the commands of the page again |
+| `Waiting for a newer scanner` | The container is older than the server. Give both the same version |
 | `no key: set STACKWEIGHT_SCANNER_KEYS` | Fill in `SCANNER_KEYS`, or the file `keys`, and start it again |
 | `cloudg could read nothing of the account` | The first reason is behind it, mostly a sign-in that is missing or has expired |
-| `The code runs on Azure, and the scanner is signed in to AWS` | Add the cloud to `SCANNER_CLOUDS`, with a sign-in |
+| `The code runs on Azure`, and there is a sign-in to AWS only | Add a sign-in to Azure on the page. With one in `.env`, name the cloud in `SCANNER_CLOUDS` too |
 | The scanner stopped answering while it read the account, twice | Most often it ran out of memory. Raise `SCANNER_MEM_LIMIT`, or choose **Map** |
 | Reading the account took longer than 4 hours | Read fewer regions, or no full scan |
 

@@ -12,6 +12,10 @@ export type SecurityProblem = Schema<"SecurityProblem">;
 export type Accepted = Schema<"Accepted">;
 export type AcceptedProblem = Schema<"AcceptedProblem">;
 export type Running = Schema<"Running">;
+export type CloudSignIns = Schema<"CloudSignInsOut">;
+export type CloudSignIn = Schema<"CloudSignInOut">;
+export type NewSignIn = Schema<"CloudSignInIn">;
+export type Cloud = CloudSignIn["cloud"];
 
 export interface SecuritySource {
   /** What stands for an environment: its own reading, or else the general one. */
@@ -23,14 +27,21 @@ export interface SecuritySource {
   /** The running cloud over the code of a scan. */
   map(scanId: string): Promise<SecurityMap>;
   forget(projectId: string): Promise<void>;
+  /** How the clouds are signed in to for an environment, without the keys. */
+  signIns(projectId: string, environment: string): Promise<CloudSignIns>;
+  saveSignIn(projectId: string, environment: string, signIn: NewSignIn): Promise<CloudSignIn>;
+  forgetSignIn(projectId: string, environment: string, cloud: Cloud): Promise<void>;
 }
 
 const enc = encodeURIComponent;
 const of = (environment: string) => (environment ? `?environment=${enc(environment)}` : "");
 
 export function createHttpSecurity(client: JsonClient): SecuritySource {
-  const call = async <T>(method: "GET" | "POST" | "DELETE", path: string): Promise<T> =>
-    (await client.send(method, path)).data as T;
+  const call = async <T>(
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body?: unknown,
+  ): Promise<T> => (await client.send(method, path, body === undefined ? {} : { body })).data as T;
   const home = (projectId: string) => `/projects/${enc(projectId)}`;
   return {
     state: (projectId, environment) => call("GET", `${home(projectId)}/security${of(environment)}`),
@@ -40,6 +51,12 @@ export function createHttpSecurity(client: JsonClient): SecuritySource {
     cancel: (projectId, id) => call("POST", `${home(projectId)}/security/scans/${enc(id)}/cancel`),
     map: (scanId) => call("GET", `/scans/${enc(scanId)}/security`),
     forget: (projectId) => call("DELETE", `${home(projectId)}/live-cloud`),
+    signIns: (projectId, environment) =>
+      call("GET", `${home(projectId)}/cloud-sign-ins${of(environment)}`),
+    saveSignIn: (projectId, environment, signIn) =>
+      call("PUT", `${home(projectId)}/cloud-sign-ins${of(environment)}`, signIn),
+    forgetSignIn: (projectId, environment, cloud) =>
+      call("DELETE", `${home(projectId)}/cloud-sign-ins/${cloud}${of(environment)}`),
   };
 }
 

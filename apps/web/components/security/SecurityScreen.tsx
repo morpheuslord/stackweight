@@ -20,6 +20,7 @@ import type { Project } from "@/lib/api/types";
 import { useSettle } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 import { CloudScanStrip } from "./CloudScanStrip";
+import { CloudSignIns } from "./CloudSignIns";
 import type { Leaving } from "./LeaveIt";
 import { SecurityFindings } from "./SecurityFindings";
 import { SecuritySettings, SwitchOn } from "./SecuritySettings";
@@ -72,6 +73,9 @@ export function SecurityScreen({ org, slug }: { org: string; slug: string }) {
                 settings={security.data.settings}
               />
               <SecuritySettings org={org} project={p} settings={security.data.settings} />
+              {p.my_permissions.includes("project.settings.update") ? (
+                <CloudSignIns project={p} environment={security.data.environment} />
+              ) : null}
             </div>
           ) : (
             <SwitchOn org={org} project={p} settings={security.data.settings} />
