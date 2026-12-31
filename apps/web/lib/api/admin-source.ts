@@ -85,6 +85,8 @@ export type MailStatus = Schema<"MailStatusOut">;
 /** The outcome of a test message (POST /admin/mail/test). */
 export type MailTestResult = Schema<"MailTestOut">;
 export type InstanceAuditEvent = Schema<"AuditEventOut">;
+export type ScannerKey = Schema<"AgentKeyOut">;
+export type NewScannerKey = Schema<"AgentKeyCreatedOut">;
 
 export interface AdminSource {
   mailStatus(): Promise<MailStatus>;
@@ -104,6 +106,10 @@ export interface AdminSource {
   /** Disable or enable an account, or grant or revoke instance administration. */
   updateUser(id: string, change: InstanceUserUpdate): Promise<InstanceUser>;
   orgs(): Promise<InstanceOrg[]>;
+  /** The keys of scanners that work for every project with a sign-in of its own. */
+  scannerKeys(): Promise<ScannerKey[]>;
+  createScannerKey(name: string): Promise<NewScannerKey>;
+  revokeScannerKey(id: string): Promise<void>;
 }
 
 export const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
@@ -135,6 +141,14 @@ export function createHttpAdminSource(base: () => ApiClient): AdminSource {
     mailStatus: () => unwrap(base().GET("/api/v1/admin/mail")),
     sendTestMail: (to) =>
       unwrap(base().POST("/api/v1/admin/mail/test", { body: to ? { to } : {} })),
+    scannerKeys: () => unwrap(base().GET("/api/v1/admin/scanner-keys")),
+    createScannerKey: (name) =>
+      unwrap(base().POST("/api/v1/admin/scanner-keys", { body: { name, expires_in_days: 365 } })),
+    revokeScannerKey: async (id) => {
+      await unwrap(
+        base().DELETE("/api/v1/admin/scanner-keys/{key_id}", { params: { path: { key_id: id } } }),
+      );
+    },
     audit: (filter) => unwrap(base().GET("/api/v1/admin/audit", { params: { query: filter } })),
   };
 }
@@ -271,6 +285,7 @@ const MOCK_SELF = "usr_cj";
 export function createMockAdminSource(): AdminSource {
   let status = mockStatus();
   let users = structuredClone(mockUsers);
+  let scanners: ScannerKey[] = [];
   let job = 0;
   const queued = (n: number): Queued => ({
     job_ids: Array.from({ length: n }, () => `job_${String(++job).padStart(4, "0")}`),
@@ -347,6 +362,30 @@ export function createMockAdminSource(): AdminSource {
       return delay(next);
     },
     orgs: () => delay(mockOrgs),
+    scannerKeys: () => delay(scanners),
+    createScannerKey: (name) => {
+      const at = Date.now();
+      const key: ScannerKey = {
+        id: crypto.randomUUID(),
+        name,
+        prefix: "swk_00000000_mock",
+        scopes: ["security.scan"],
+        personal: false,
+        created_by: MOCK_SELF,
+        created_at: new Date(at).toISOString(),
+        expires_at: new Date(at + 365 * 86_400_000).toISOString(),
+        last_used_at: null,
+        last_used_ip: null,
+        revoked_at: null,
+      };
+      scanners = [...scanners, key];
+      return delay({ key, token: "swk_00000000_mock_only_in_memory" });
+    },
+    revokeScannerKey: (id) => {
+      const revoked_at = new Date().toISOString();
+      scanners = scanners.map((k) => (k.id === id ? { ...k, revoked_at } : k));
+      return delay(undefined);
+    },
     mailStatus: () =>
       delay({
         provider: "resend",

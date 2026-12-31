@@ -104,8 +104,11 @@ export function CloudScanStrip({
         {state.scanner_connected ? null : (
           <Note tone={active ? "warn" : "info"}>
             No scanner is asking for work{state.environment ? ` for ${state.environment}` : ""}.
-            Start the container with the compose profile <code>security-scan</code> and a key of
-            this project that may read the cloud.{" "}
+            Start the container with the compose profile <code>security-scan</code> and a scanner
+            key
+            {state.signed_in.length
+              ? ", which an administrator makes under Administration, Scanner. "
+              : ", and add a sign-in to your cloud at the end of this page. "}
             <a href={SCANNER_DOCS} rel="noreferrer" target="_blank">
               How to set it up
             </a>

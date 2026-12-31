@@ -37,12 +37,13 @@ export function SwitchOn({ org, project, settings }: Props) {
       </p>
       <ol className="mt-3 flex max-w-[65ch] list-decimal flex-col gap-1 pl-5 text-ink-2">
         <li>
-          Start the scanner next to the server, with a sign-in to your cloud that may only read.{" "}
+          Start the scanner next to the server, once for all projects.{" "}
           <a href={SCANNER_DOCS} rel="noreferrer" target="_blank">
             How to set it up
           </a>
         </li>
         <li>Switch the map on here.</li>
+        <li>Give it a sign-in to your cloud that may only read, without a key when you can.</li>
         <li>Read the cloud whenever you want, or on a schedule.</li>
       </ol>
       <div className="mt-4">
