@@ -336,6 +336,13 @@ async def test_a_cloud_can_check_a_token_with_what_it_reads(repo: Repo) -> None:
     assert now < read.claims["exp"] <= now + 20 * 60 + 1
 
 
+async def test_there_is_a_key_as_soon_as_somebody_sees_the_commands(repo: Repo) -> None:
+    async with client_for(repo.app) as http:
+        assert (await http.get(f"{ISSUER}/keys")).json() == {"keys": []}
+        await repo.get("cloud-sign-ins", repo.world.maintainer)
+        assert len((await http.get(f"{ISSUER}/keys")).json()["keys"]) == 1
+
+
 async def test_a_new_key_is_shown_a_day_before_it_signs(repo: Repo) -> None:
     svc = services(repo.app)
 

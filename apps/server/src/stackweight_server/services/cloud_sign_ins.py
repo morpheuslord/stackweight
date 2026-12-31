@@ -147,6 +147,9 @@ class CloudSignInService:
         """Return the sign-ins of an environment, without their secrets."""
         project = await self._project(project_id)
         named = self._environment(environment)
+        if self.identity.problem is None:  # the commands below have a cloud look for its key
+            await self.identity.ready()
+            await self.ctx.commit()
         subject = subject_of(project.id, named)
         issuer = self.identity.issuer
         return SignIns(
