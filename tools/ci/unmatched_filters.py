@@ -2,7 +2,9 @@
 
 A provider renames its services and meters without notice, and a filter that finds nothing
 leaves a cost unknown. This compares every filter of one provider's cost models with a price
-list and prints each filter that no row matches, with the closest names that the list has. A
+list and prints each filter that no row matches, with the closest names that the list has. It
+also prints each that only matches prices outside any region, such as Azure's "Global", and does
+not say so: an estimate looks in the region of the resource and never finds them. A
 filter that nobody has compared with real rows yet (it has no ``filters_checked``) is printed
 with the names and units it did find. No amount is printed.
 
@@ -20,6 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from stackweight.catalog.loader import Catalog
+from stackweight.pricing.fetchers.azure import PLACELESS_REGIONS
 from stackweight.pricing.matcher import filters_match
 from stackweight.pricing.selector import PriceSelector
 from stackweight.pricing.snapshot_file import read_snapshot
@@ -36,6 +39,12 @@ NAMES = {
 
 UNIT = "unit of the row"
 """The attribute that keeps a row's unit here; no price list has one of this name."""
+
+REGION = "region of the row"
+"""The attribute that keeps a row's region here."""
+
+OUTSIDE = {"azure": {*PLACELESS_REGIONS, "global"}}
+"""The regions of a price list that are no place, where an estimate looks only when told to."""
 
 Rows = list[dict[str, str]]
 
@@ -78,12 +87,21 @@ def report(provider: str, prices: Path) -> tuple[list[str], int]:
     _, rows = read_snapshot(prices)
     for row in rows:
         if row.service in services:
-            by_service[row.service].append({**row.attributes, UNIT: row.unit})
+            by_service[row.service].append({**row.attributes, UNIT: row.unit, REGION: row.region})
     lines: list[str] = []
     missing = 0
     for name, selector, checked in selectors:
         known = by_service[selector.service]
-        found = names(matching(known, selector), provider)
+        rows_found = matching(known, selector)
+        found = names(rows_found, provider)
+        regions = {row[REGION] for row in rows_found}
+        if found and selector.region is None and regions <= OUTSIDE.get(provider, set()):
+            missing += 1
+            where = ", ".join(sorted(regions))
+            lines.append(
+                f"{name}: only outside any region ({where}), and the filter does not say so"
+            )
+            continue
         if found and checked:
             continue
         if found:

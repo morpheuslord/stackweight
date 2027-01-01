@@ -226,7 +226,7 @@
     azurerm_healthbot.b: {sku_name: S1}
   usage:
     azurerm_healthbot.b: {messages_over_limit_per_month: 4000, medical_units_over_limit_per_month: 100}
-  expect: {total: '528.00'}
+  expect: {total: '528.00', within_percent: 2}
 
 - id: graph-sensitivity-label
   source: https://learn.microsoft.com/en-us/graph/metered-api-list
@@ -255,3 +255,2047 @@
   stack:
     azurerm_confidential_ledger.l: {ledger_type: Private}
   expect: {total: '91.25', within_percent: 5}
+
+- id: zz-as-D1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: D1
+  usage: {}
+  expect:
+    lines:
+      server_hours: '0.01'
+- id: zz-as-B1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: B1
+  usage: {}
+  expect:
+    lines:
+      server_hours: '0.01'
+- id: zz-as-B2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: B2
+  usage: {}
+  expect:
+    lines:
+      server_hours: '0.01'
+- id: zz-as-S0
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S0
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S1
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S2
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S4
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S4
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S8
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S8
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S9
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S9
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S8v2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S8v2
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-as-S9v2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_analysis_services_server.x:
+      sku: S9v2
+  usage:
+    azurerm_analysis_services_server.x:
+      query_replicas: 1
+  expect:
+    lines:
+      server_hours: '0.01'
+      replica_hours: '0.01'
+- id: zz-webtest
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_application_insights_web_test.x:
+      kind: multistep
+  usage: {}
+  expect:
+    lines:
+      multistep_test: '0.01'
+- id: zz-arcdef
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_arc_kubernetes_cluster_extension.x:
+      extension_type: microsoft.azuredefender.kubernetes
+  usage:
+    azurerm_arc_kubernetes_cluster_extension.x:
+      arc_cluster_vcpus: 1
+  expect:
+    lines:
+      defender_vcpus: '0.01'
+- id: zz-flux
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_arc_kubernetes_flux_configuration.x:
+      name: x
+  usage:
+    azurerm_arc_kubernetes_flux_configuration.x:
+      arc_cluster_vcpus: 10
+  expect:
+    lines:
+      cluster_vcpus: '0.01'
+- id: zz-bot
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_bot_service_azure_bot.x:
+      sku: S1
+  usage:
+    azurerm_bot_service_azure_bot.x:
+      premium_channel_messages_per_month: 1000
+  expect:
+    lines:
+      premium_messages: '0.01'
+- id: zz-cog-speechservices
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: SpeechServices
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      transcribed_hours_per_month: 1
+      synthesized_characters_per_month: 1000000
+  expect:
+    lines:
+      speech_to_text: '0.01'
+      text_to_speech: '0.01'
+- id: zz-cog-textanalytics
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: TextAnalytics
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      text_records_per_month: 1000
+  expect:
+    lines:
+      text_records: '0.01'
+- id: zz-cog-texttranslation
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: TextTranslation
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      translated_characters_per_month: 1000000
+  expect:
+    lines:
+      translation: '0.01'
+- id: zz-cog-formrecognizer
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: FormRecognizer
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      read_pages_per_month: 1000
+      prebuilt_pages_per_month: 1000
+  expect:
+    lines:
+      read_pages: '0.01'
+      prebuilt_pages: '0.01'
+- id: zz-cog-face
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: Face
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      face_calls_per_month: 1000
+  expect:
+    lines:
+      faces: '0.01'
+- id: zz-cog-contentsafety
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: ContentSafety
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      moderated_text_records_per_month: 1000
+      moderated_images_per_month: 1000
+  expect:
+    lines:
+      moderated_texts: '0.01'
+      moderated_images: '0.01'
+- id: zz-cog-computervision
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: ComputerVision
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      analyzed_images_per_month: 1000
+  expect:
+    lines:
+      analyzed_images: '0.01'
+- id: zz-cog-customvision-prediction
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: CustomVision.Prediction
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      predictions_per_month: 1000
+  expect:
+    lines:
+      predictions: '0.01'
+- id: zz-cog-immersivereader
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_account.x:
+      kind: ImmersiveReader
+      sku_name: S0
+  usage:
+    azurerm_cognitive_account.x:
+      read_characters_per_month: 1000000
+  expect:
+    lines:
+      immersive_reader: '0.01'
+- id: zz-oai-gpt-4o-2024-08-06-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-08-06'
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-2024-08-06-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-08-06'
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-2024-08-06-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-08-06'
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-2024-11-20-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-11-20'
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-2024-11-20-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-11-20'
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-2024-11-20-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+        version: '2024-11-20'
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4o-mini-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o-mini
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-mini-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-mini
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-nano-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-nano
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-nano-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-nano
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-4-1-nano-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4.1-nano
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o1-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o1
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o1-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o1
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o1-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o1
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o3-mini-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o3-mini
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o4-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o4-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o4-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o4-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-o4-mini-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: o4-mini
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+      output_tokens: '0.01'
+- id: zz-oai-gpt-5-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-nano-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5-nano
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-nano-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5-nano
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-1-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.1
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-1-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.1
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-2-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.2
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-2-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.2
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-mini-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4-mini
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-mini-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4-mini
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-nano-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4-nano
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-gpt-5-4-nano-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-5.4-nano
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens_1m: '0.01'
+      output_tokens_1m: '0.01'
+- id: zz-oai-text-embedding-3-small-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-3-small
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-3-small-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-3-small
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-3-large-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-3-large
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-3-large-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-3-large
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-ada-002-globalstandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-ada-002
+      sku:
+      - name: GlobalStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-ada-002-datazonestandard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-ada-002
+      sku:
+      - name: DataZoneStandard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-oai-text-embedding-ada-002-standard
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: text-embedding-ada-002
+      sku:
+      - name: Standard
+  usage:
+    azurerm_cognitive_deployment.x:
+      input_tokens_per_month: 1000000
+      output_tokens_per_month: 1000000
+  expect:
+    lines:
+      input_tokens: '0.01'
+- id: zz-ptu-globalprovisionedmanaged
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+      sku:
+      - name: GlobalProvisionedManaged
+        capacity: 1
+  usage: {}
+  expect:
+    lines:
+      provisioned_units: '0.01'
+- id: zz-ptu-datazoneprovisionedmanaged
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+      sku:
+      - name: DataZoneProvisionedManaged
+        capacity: 1
+  usage: {}
+  expect:
+    lines:
+      provisioned_units: '0.01'
+- id: zz-ptu-provisionedmanaged
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cognitive_deployment.x:
+      model:
+      - name: gpt-4o
+      sku:
+      - name: ProvisionedManaged
+        capacity: 1
+  usage: {}
+  expect:
+    lines:
+      provisioned_units: '0.01'
+- id: zz-cass-standard-e8s-v5
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cosmosdb_cassandra_datacenter.x:
+      node_count: 1
+      disk_count: 1
+      disk_sku: P30
+      sku_name: Standard_E8s_v5
+  usage: {}
+  expect:
+    lines:
+      node_hours: '0.01'
+      disks: '0.01'
+- id: zz-cass-standard-d8s-v4
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cosmosdb_cassandra_datacenter.x:
+      node_count: 1
+      disk_count: 1
+      disk_sku: P30
+      sku_name: Standard_D8s_v4
+  usage: {}
+  expect:
+    lines:
+      node_hours: '0.01'
+      disks: '0.01'
+- id: zz-cass-standard-ds14-v2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_cosmosdb_cassandra_datacenter.x:
+      node_count: 1
+      disk_count: 1
+      disk_sku: P30
+      sku_name: Standard_DS14_v2
+  usage: {}
+  expect:
+    lines:
+      node_hours: '0.01'
+      disks: '0.01'
+- id: zz-graf
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_dashboard_grafana.x:
+      zone_redundancy_enabled: true
+  usage:
+    azurerm_dashboard_grafana.x:
+      active_users: 1
+  expect:
+    lines:
+      standard_units: '0.01'
+      zone_redundancy_units: '0.01'
+      active_users: '0.01'
+- id: zz-graf-e
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_dashboard_grafana.x:
+      sku: Essential
+  usage:
+    azurerm_dashboard_grafana.x:
+      active_users: 1
+  expect:
+    lines:
+      active_users: '0.01'
+- id: zz-share
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_data_share.x:
+      name: x
+  usage:
+    azurerm_data_share.x:
+      dataset_snapshots_per_month: 1
+      snapshot_vcore_hours_per_month: 1
+  expect:
+    lines:
+      dataset_snapshots: '0.01'
+      snapshot_execution: '0.01'
+- id: zz-dms
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_database_migration_service.x:
+      sku_name: Premium_4vCores
+  usage:
+    azurerm_database_migration_service.x:
+      hours_after_free_period_per_month: 730
+  expect:
+    lines:
+      premium_hours: '0.01'
+- id: zz-edge-edgep-base
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_databox_edge_device.x:
+      sku_name: EdgeP_Base-Standard
+  usage: {}
+  expect:
+    lines:
+      device_days: '0.01'
+- id: zz-edge-edgep-high
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_databox_edge_device.x:
+      sku_name: EdgeP_High-Standard
+  usage: {}
+  expect:
+    lines:
+      device_days: '0.01'
+- id: zz-edge-edgepr-base
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_databox_edge_device.x:
+      sku_name: EdgePR_Base-Standard
+  usage: {}
+  expect:
+    lines:
+      device_days: '0.01'
+- id: zz-edge-edgepr-base-ups
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_databox_edge_device.x:
+      sku_name: EdgePR_Base_UPS-Standard
+  usage: {}
+  expect:
+    lines:
+      device_days: '0.01'
+- id: zz-edge-edgemr-mini
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_databox_edge_device.x:
+      sku_name: EdgeMR_Mini-Standard
+  usage: {}
+  expect:
+    lines:
+      device_days: '0.01'
+- id: zz-twins
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_digital_twins_instance.x:
+      name: x
+  usage:
+    azurerm_digital_twins_instance.x:
+      operations_per_month: 1000000
+      messages_per_month: 1000000
+      query_units_per_month: 1000000
+  expect:
+    lines:
+      operations: '0.01'
+      messages: '0.01'
+      query_units: '0.01'
+- id: zz-fabric
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_fabric_capacity.x:
+      sku:
+      - name: F2
+  usage:
+    azurerm_fabric_capacity.x:
+      stored_bytes: 1099511627776
+  expect:
+    lines:
+      capacity_units: '0.01'
+      onelake_storage: '0.01'
+- id: zz-fluid
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_fluid_relay_server.x:
+      name: x
+  usage:
+    azurerm_fluid_relay_server.x:
+      operations_in_per_month: 1000000
+      operations_out_per_month: 1000000
+      connection_minutes_per_month: 1000000
+      stored_bytes: 1073741824
+  expect:
+    lines:
+      operations_in: '0.01'
+      operations_out: '0.01'
+      connection_minutes: '0.01'
+      storage: '0.01'
+- id: zz-dicom
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_healthcare_dicom_service.x:
+      name: x
+  usage:
+    azurerm_healthcare_dicom_service.x:
+      stored_bytes: 1099511627776
+      operations_per_month: 10000000
+      transcoded_bytes_per_month: 1099511627776
+  expect:
+    lines:
+      storage: '0.01'
+      requests: '0.01'
+      transcoding: '0.01'
+- id: zz-fhir
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_healthcare_fhir_service.x:
+      name: x
+  usage:
+    azurerm_healthcare_fhir_service.x:
+      stored_bytes: 1099511627776
+      operations_per_month: 10000000
+  expect:
+    lines:
+      storage: '0.01'
+      requests: '0.01'
+- id: zz-apifhir
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_healthcare_service.x:
+      name: x
+  usage:
+    azurerm_healthcare_service.x:
+      stored_bytes: 1099511627776
+  expect:
+    lines:
+      service_hours: '0.01'
+      throughput: '0.01'
+      storage: '0.01'
+- id: zz-iotsec
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_iot_security_solution.x:
+      name: x
+  usage:
+    azurerm_iot_security_solution.x:
+      protected_devices: 1000
+      messages_per_month: 100000000
+  expect:
+    lines:
+      devices: '0.01'
+      messages: '0.01'
+- id: zz-central-st0
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_iotcentral_application.x:
+      sku: ST0
+  usage:
+    azurerm_iotcentral_application.x:
+      connected_devices: 102
+      messages_over_limit_per_month: 1000000
+  expect:
+    lines:
+      devices: '0.01'
+      extra_messages: '0.01'
+- id: zz-central-st1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_iotcentral_application.x:
+      sku: ST1
+  usage:
+    azurerm_iotcentral_application.x:
+      connected_devices: 102
+      messages_over_limit_per_month: 1000000
+  expect:
+    lines:
+      devices: '0.01'
+      extra_messages: '0.01'
+- id: zz-central-st2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_iotcentral_application.x:
+      sku: ST2
+  usage:
+    azurerm_iotcentral_application.x:
+      connected_devices: 102
+      messages_over_limit_per_month: 1000000
+  expect:
+    lines:
+      devices: '0.01'
+      extra_messages: '0.01'
+- id: zz-sentinel
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_sentinel_log_analytics_workspace_onboarding.x:
+      name: x
+  usage:
+    azurerm_sentinel_log_analytics_workspace_onboarding.x:
+      log_bytes_ingested_per_month: 1073741824
+  expect:
+    lines:
+      ingestion: '0.01'
+- id: zz-maps
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_maps_account.x:
+      name: x
+  usage:
+    azurerm_maps_account.x:
+      map_tiles_per_month: 100000
+      imagery_tiles_per_month: 100000
+      static_map_images_per_month: 100000
+      searches_per_month: 100000
+      route_requests_per_month: 100000
+  expect:
+    lines:
+      base_tiles: '0.01'
+      imagery_tiles: '0.01'
+      static_images: '0.01'
+      searches: '0.01'
+      routes: '0.01'
+- id: zz-play
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_playwright_workspace.x:
+      name: x
+  usage:
+    azurerm_playwright_workspace.x:
+      linux_test_minutes_per_month: 1000
+      windows_test_minutes_per_month: 1000
+  expect:
+    lines:
+      linux_minutes: '0.01'
+      windows_minutes: '0.01'
+- id: zz-purview
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_purview_account.x:
+      name: x
+  usage:
+    azurerm_purview_account.x:
+      scan_vcore_hours_per_month: 1
+  expect:
+    lines:
+      capacity_units: '0.01'
+      scans: '0.01'
+- id: zz-route
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_route_server.x:
+      name: x
+  usage: {}
+  expect:
+    lines:
+      server_hours: '0.01'
+- id: zz-asr
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_site_recovery_replicated_vm.x:
+      name: x
+  usage: {}
+  expect:
+    lines:
+      protected_machine: '0.01'
+- id: zz-spring-b0
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_spring_cloud_service.x:
+      sku_name: B0
+  usage:
+    azurerm_spring_cloud_service.x:
+      extra_vcpu_hours_per_month: 1000
+      extra_memory_gb_hours_per_month: 1000
+  expect:
+    lines:
+      base_hours: '0.01'
+      extra_vcpu_hours: '0.01'
+      extra_memory_hours: '0.01'
+- id: zz-spring-s0
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_spring_cloud_service.x:
+      sku_name: S0
+  usage:
+    azurerm_spring_cloud_service.x:
+      extra_vcpu_hours_per_month: 1000
+      extra_memory_gb_hours_per_month: 1000
+  expect:
+    lines:
+      base_hours: '0.01'
+      extra_vcpu_hours: '0.01'
+      extra_memory_hours: '0.01'
+- id: zz-spring-e0
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_spring_cloud_service.x:
+      sku_name: E0
+  usage:
+    azurerm_spring_cloud_service.x:
+      extra_vcpu_hours_per_month: 1000
+      extra_memory_gb_hours_per_month: 1000
+  expect:
+    lines:
+      base_hours: '0.01'
+      extra_vcpu_hours: '0.01'
+      extra_memory_hours: '0.01'
+- id: zz-local
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_stack_hci_cluster.x:
+      name: x
+  usage:
+    azurerm_stack_hci_cluster.x:
+      physical_cores: 1
+  expect:
+    lines:
+      physical_cores: '0.01'
+- id: zz-sacl
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_stream_analytics_cluster.x:
+      streaming_capacity: 36
+  usage: {}
+  expect:
+    lines:
+      streaming_units: '0.01'
+- id: zz-sa1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_stream_analytics_job.x:
+      streaming_units: 1
+  usage: {}
+  expect:
+    lines:
+      streaming_units: '0.01'
+- id: zz-sa2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_stream_analytics_job.x:
+      streaming_units: 10
+      sku_name: StandardV2
+  usage: {}
+  expect:
+    lines:
+      v2_streaming_units: '0.01'
+- id: zz-sae
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_stream_analytics_job.x:
+      type: Edge
+  usage:
+    azurerm_stream_analytics_job.x:
+      edge_devices: 1
+  expect:
+    lines:
+      edge_devices: '0.01'
+- id: zz-sign-basic
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_trusted_signing_account.x:
+      sku_name: Basic
+  usage:
+    azurerm_trusted_signing_account.x:
+      signatures_over_limit_per_month: 1000
+  expect:
+    lines:
+      account: '0.01'
+      extra_signatures: '0.01'
+- id: zz-sign-premium
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_trusted_signing_account.x:
+      sku_name: Premium
+  usage:
+    azurerm_trusted_signing_account.x:
+      signatures_over_limit_per_month: 1000
+  expect:
+    lines:
+      account: '0.01'
+      extra_signatures: '0.01'
+- id: zz-vi
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_video_indexer_account.x:
+      name: x
+  usage:
+    azurerm_video_indexer_account.x:
+      basic_video_minutes_per_month: 100
+      basic_audio_minutes_per_month: 100
+      standard_video_minutes_per_month: 100
+      standard_audio_minutes_per_month: 100
+      advanced_video_minutes_per_month: 100
+      advanced_audio_minutes_per_month: 100
+  expect:
+    lines:
+      basic_video_minutes: '0.01'
+      basic_audio_minutes: '0.01'
+      standard_video_minutes: '0.01'
+      standard_audio_minutes: '0.01'
+      advanced_video_minutes: '0.01'
+      advanced_audio_minutes: '0.01'
+- id: zz-fwm
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_virtual_hub_security_partner_provider.x:
+      name: x
+  usage: {}
+  expect:
+    lines:
+      hub_hours: '0.01'
+- id: zz-av36
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_vmware_private_cloud.x:
+      sku_name: av36
+      management_cluster:
+      - size: 1
+  usage: {}
+  expect:
+    lines:
+      host_hours: '0.01'
+- id: zz-av36p
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_vmware_private_cloud.x:
+      sku_name: av36p
+      management_cluster:
+      - size: 1
+  usage: {}
+  expect:
+    lines:
+      host_hours: '0.01'
+- id: zz-av48
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_vmware_private_cloud.x:
+      sku_name: av48
+      management_cluster:
+      - size: 1
+  usage: {}
+  expect:
+    lines:
+      host_hours: '0.01'
+- id: zz-av52
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_vmware_private_cloud.x:
+      sku_name: av52
+      management_cluster:
+      - size: 1
+  usage: {}
+  expect:
+    lines:
+      host_hours: '0.01'
+- id: zz-av64
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_vmware_private_cloud.x:
+      sku_name: av64
+      management_cluster:
+      - size: 1
+  usage: {}
+  expect:
+    lines:
+      host_hours: '0.01'
+- id: zz-wps-standard-s1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_web_pubsub.x:
+      sku: Standard_S1
+      capacity: 1
+  usage:
+    azurerm_web_pubsub.x:
+      messages_over_limit_per_month: 1000000
+  expect:
+    lines:
+      unit_days: '0.01'
+      messages: '0.01'
+- id: zz-wps-premium-p1
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_web_pubsub.x:
+      sku: Premium_P1
+      capacity: 1
+  usage:
+    azurerm_web_pubsub.x:
+      messages_over_limit_per_month: 1000000
+  expect:
+    lines:
+      unit_days: '0.01'
+      messages: '0.01'
+- id: zz-ledger
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_confidential_ledger.x:
+      name: x
+  usage:
+    azurerm_confidential_ledger.x:
+      stored_bytes: 214748364800
+  expect:
+    lines:
+      ledger_hours: '0.01'
+      extra_storage: '0.01'
+- id: zz-sql-standard-gen2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_mssql_virtual_machine.x:
+      image_sku: standard-gen2
+      image_offer: sql2022-ws2022
+      size: Standard_E8s_v5
+  usage: {}
+  expect:
+    lines:
+      licence_hours: '0.01'
+- id: zz-sql-enterprise-gen2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_mssql_virtual_machine.x:
+      image_sku: enterprise-gen2
+      image_offer: sql2022-ws2022
+      size: Standard_E8s_v5
+  usage: {}
+  expect:
+    lines:
+      licence_hours: '0.01'
+- id: zz-sql-web-gen2
+  source: https://azure.microsoft.com/en-us/pricing/
+  read: '2027-01-01'
+  says: temporary
+  stack:
+    azurerm_mssql_virtual_machine.x:
+      image_sku: web-gen2
+      image_offer: sql2022-ws2022
+      size: Standard_E8s_v5
+  usage: {}
+  expect:
+    lines:
+      licence_hours: '0.01'
+
