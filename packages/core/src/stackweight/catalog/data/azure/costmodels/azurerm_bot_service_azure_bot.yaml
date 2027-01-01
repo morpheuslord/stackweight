@@ -13,6 +13,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
+      region: Global
       filters:
         productName: Azure Bot Service
         meterName: S1 Premium Channel Messages

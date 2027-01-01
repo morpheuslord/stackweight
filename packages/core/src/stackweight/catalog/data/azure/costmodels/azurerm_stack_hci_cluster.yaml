@@ -12,6 +12,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Azure Local
+      region: Global
       filters:
         productName: Azure Local
         meterName: Standard Monthly Service Fee

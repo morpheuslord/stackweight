@@ -12,6 +12,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Azure Arc
+      region: Global
       filters:
         productName: Azure Arc
         meterName: Kubernetes Configuration Management/vCPU

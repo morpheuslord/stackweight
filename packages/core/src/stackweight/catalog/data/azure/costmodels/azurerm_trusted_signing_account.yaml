@@ -11,6 +11,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Trusted Signing
+      region: Global
       filters:
         productName: Trusted Signing
         meterName: "${attrs.sku_name} Account"
@@ -22,6 +23,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Trusted Signing
+      region: Global
       filters:
         productName: Trusted Signing
         meterName: Signature Overage

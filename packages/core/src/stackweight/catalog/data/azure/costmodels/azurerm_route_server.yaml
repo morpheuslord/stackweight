@@ -10,6 +10,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Azure Route Server
+      region: Global
       filters:
         productName: Azure Route Server
         meterName: Basic Gateway

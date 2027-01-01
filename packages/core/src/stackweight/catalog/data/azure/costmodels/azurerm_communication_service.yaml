@@ -60,6 +60,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Voice
+      region: Global
       filters:
         productName: Call Recording
         meterName_contains: Mixed Audio and Video

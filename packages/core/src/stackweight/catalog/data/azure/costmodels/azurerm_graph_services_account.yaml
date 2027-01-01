@@ -12,6 +12,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Microsoft Graph Services
+      region: Global
       filters:
         productName: SharePoint Online and OneDrive Enterprise Set Sensitivity Label
         meterName: Standard API Call

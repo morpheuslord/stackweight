@@ -26,6 +26,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Azure Stack Edge
+      region: Global
       filters:
         productName: "${tables.products[attrs.sku_name.part('-', 0)]}"
         meterName: "${tables.fees[attrs.sku_name.part('-', 0)]}"

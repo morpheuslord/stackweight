@@ -16,6 +16,7 @@ components:
     filters_checked: 2027-01-01
     price:
       service: Virtual Machines Licenses
+      region: global
       filters:
         productName: "SQL Server ${attrs.image_sku.contains('enterprise') ? 'Enterprise' : attrs.image_sku.contains('web') ? 'Web' : 'Standard'}"
         skuName: "${spec.vcpu <= 4 ? '1-4' : string(int(spec.vcpu))} vCPU VM"
