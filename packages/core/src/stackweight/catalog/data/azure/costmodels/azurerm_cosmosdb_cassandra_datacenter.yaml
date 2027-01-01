@@ -1,13 +1,26 @@
-# azurerm_cosmosdb_cassandra_datacenter: the machines and disks of its nodes, three at least, with a
-# fee of the managed service.
+# azurerm_cosmosdb_cassandra_datacenter: the nodes by the hour, three at least, and the P30 disks of
+# each.
 type: azurerm_cosmosdb_cassandra_datacenter
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/managed-instance-apache-cassandra/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      each node has an hourly price by its SKU and its P30 disks a monthly one; add node_count nodes
-      with the rates of the Managed Instance for Apache Cassandra page as an outside service
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: node_hours
+    unit: hour
+    quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : 3)"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Managed Instance for Apache Cassandra
+      filters:
+        productName: Azure Managed Instance for Apache Cassandra - Compute
+        skuName: "${attrs.sku_name.endsWith('_v5') ? 'Apache_Cassandra_' + attrs.sku_name : attrs.sku_name.replace('Standard_', '')}"
+  - id: disks
+    unit: disk-month
+    quantity: "(has(attrs.node_count) ? attrs.node_count : 3) * (has(attrs.disk_count) ? attrs.disk_count : 4)"
+    filters_checked: 2027-01-01
+    price:
+      service: Storage
+      filters:
+        productName: Premium SSD Managed Disks
+        meterName: "${attrs.disk_sku} LRS Disk"

@@ -3,10 +3,14 @@ type: azurerm_route_server
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/route-server/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a route server has an hourly price; add it as an outside service with the price from its
-      page
+components:
+  - id: server_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Route Server
+      region: Global
+      filters:
+        productName: Azure Route Server
+        meterName: Basic Gateway

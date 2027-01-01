@@ -3,10 +3,34 @@ type: azurerm_digital_twins_instance
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/digital-twins/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the instance bills operations, messages and query units; add your monthly numbers with the
-      rates of the Digital Twins page as an outside service
+components:
+  - id: operations
+    unit: 1K operations
+    quantity: "usage.operations_per_month / 1000.0"
+    usage_keys: [operations_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Digital Twins
+      filters:
+        productName: Digital Twins
+        meterName: Standard Operations
+  - id: messages
+    unit: 1K messages
+    quantity: "usage.messages_per_month / 1000.0"
+    usage_keys: [messages_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Digital Twins
+      filters:
+        productName: Digital Twins
+        meterName: Standard Message
+  - id: query_units
+    unit: 1K query units
+    quantity: "usage.query_units_per_month / 1000.0"
+    usage_keys: [query_units_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Digital Twins
+      filters:
+        productName: Digital Twins
+        meterName: Standard Query Units

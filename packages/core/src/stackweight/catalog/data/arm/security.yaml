@@ -83,7 +83,7 @@ types:
   Microsoft.Security/iotSecuritySolutions:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.security/iotsecuritysolutions
     type: azurerm_iot_security_solution
-    attributes: {iothub_ids: properties.iotHubs}
+    attributes: {iothub_ids: properties.iotHubs, enabled: {from: properties.status, values: {Enabled: true, Disabled: false}}}
 free:
   - Microsoft.Authorization/locks
   - Microsoft.Authorization/policyAssignments

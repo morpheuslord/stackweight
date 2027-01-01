@@ -1,12 +1,26 @@
-# azurerm_data_share: snapshots by data sets and the vCore hours they take.
+# azurerm_data_share: each data set in a snapshot, and the vCore hours to copy it.
 type: azurerm_data_share
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/data-share/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a share bills each data set in a snapshot and the vCore hours to copy it; add your snapshots
-      with the rates of the Data Share page as an outside service
+components:
+  - id: dataset_snapshots
+    unit: snapshot
+    quantity: "usage.dataset_snapshots_per_month"
+    usage_keys: [dataset_snapshots_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Data Share
+      filters:
+        productName: Azure Data Share
+        meterName: Dataset Snapshots
+  - id: snapshot_execution
+    unit: vCore-hour
+    quantity: "usage.snapshot_vcore_hours_per_month"
+    usage_keys: [snapshot_vcore_hours_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Data Share
+      filters:
+        productName: Azure Data Share
+        meterName: Snapshot Execution vCore

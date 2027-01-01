@@ -575,3 +575,109 @@
   description: 1 when no App Service plan is in the environment, otherwise 0
 - key: relay_hours_per_month
   description: Hours that WCF relays are open a month, all relays added up
+- key: map_tiles_per_month
+  description: Transactions for map tiles a month; 15 tiles count as one
+- key: imagery_tiles_per_month
+  description: Transactions for satellite tiles a month; 15 tiles count as one
+- key: static_map_images_per_month
+  description: Map pictures asked for a month
+- key: searches_per_month
+  description: Searches for places and addresses a month
+- key: route_requests_per_month
+  description: Routes worked out a month
+- key: basic_video_minutes_per_month
+  description: Minutes of video indexed a month with the basic preset
+- key: basic_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the basic preset
+- key: standard_video_minutes_per_month
+  description: Minutes of video indexed a month with the standard preset
+- key: standard_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the standard preset
+- key: advanced_video_minutes_per_month
+  description: Minutes of video indexed a month with the advanced preset
+- key: advanced_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the advanced preset
+- key: transcribed_hours_per_month
+  description: Hours of speech turned into text a month
+- key: synthesized_characters_per_month
+  description: Characters turned into speech a month
+- key: text_records_per_month
+  description: Text records a month; one is up to 1,000 characters
+- key: translated_characters_per_month
+  description: Characters translated a month, each target language counted
+- key: read_pages_per_month
+  description: Pages a month whose text is read
+- key: prebuilt_pages_per_month
+  description: Pages a month read with a ready-made model such as invoices
+- key: face_calls_per_month
+  description: Calls of the Face service a month
+- key: moderated_text_records_per_month
+  description: Text records checked for harmful content a month; one is up to 1,000 characters
+- key: moderated_images_per_month
+  description: Pictures checked for harmful content a month
+- key: predictions_per_month
+  description: Predictions of your own vision model a month
+- key: read_characters_per_month
+  description: Characters read out by Immersive Reader a month
+- key: query_replicas
+  description: Query replicas of an Analysis Services server, without the server itself
+- key: arc_cluster_vcpus
+  description: vCPUs of the nodes of the Kubernetes cluster that Azure Arc connects
+- key: premium_channel_messages_per_month
+  description: Messages of a bot on premium channels such as Direct Line and web chat a month
+- key: emails_sent_per_month
+  description: E-mails sent a month, each recipient counted
+- key: email_bytes_sent_per_month
+  description: Bytes of e-mail sent a month, each recipient counted
+- key: chat_messages_per_month
+  description: Chat messages sent a month
+- key: call_participant_minutes_per_month
+  description: Minutes of voice and video calls a month, each participant counted
+- key: recorded_call_minutes_per_month
+  description: Minutes of calls recorded with sound and picture a month
+- key: dataset_snapshots_per_month
+  description: Data sets copied in snapshots a month, each data set of each snapshot counted
+- key: snapshot_vcore_hours_per_month
+  description: vCore hours that the snapshots take a month
+- key: hours_after_free_period_per_month
+  description: Hours a month that the service runs after its first six months, which are free
+- key: query_units_per_month
+  description: Query units used a month
+- key: operations_in_per_month
+  description: Operations that clients send a month
+- key: operations_out_per_month
+  description: Operations that the service sends to clients a month
+- key: sensitivity_label_calls_per_month
+  description: Calls a month that set a sensitivity label on a file
+- key: messages_over_limit_per_month
+  description: Messages a month above those included in the plan
+- key: medical_units_over_limit_per_month
+  description: Medical content units a month above those included in the plan
+- key: agent_actions_per_month
+  description: Actions of the agent a month; a classic message is one, a generated answer two to five, a triage session 18
+- key: protected_devices
+  description: Devices of the IoT hubs that Defender protects
+- key: connected_devices
+  description: Devices connected to the application, the two free ones counted
+- key: virtual_user_hours_per_month
+  description: Hours of virtual users in load tests a month, users times hours
+- key: linux_test_minutes_per_month
+  description: Minutes of test browsers on Linux a month, parallel ones added up
+- key: windows_test_minutes_per_month
+  description: Minutes of test browsers on Windows a month, parallel ones added up
+- key: data_map_capacity_units
+  description: Capacity units of the Purview data map; one covers 10 GB of metadata and 25 operations a second
+- key: scan_vcore_hours_per_month
+  description: vCore hours of Purview scans a month
+- key: extra_vcpu_hours_per_month
+  description: vCPU hours a month above those in the base price
+- key: extra_memory_gb_hours_per_month
+  description: GB hours of memory a month above those in the base price
+- key: physical_cores
+  description: Physical cores of all machines in the cluster
+- key: edge_devices
+  description: IoT Edge devices that run the job
+- key: signatures_over_limit_per_month
+  description: Signatures a month above those included in the tier
+- key: analyzed_images_per_month
+  description: Pictures described, tagged or read a month, each feature counted

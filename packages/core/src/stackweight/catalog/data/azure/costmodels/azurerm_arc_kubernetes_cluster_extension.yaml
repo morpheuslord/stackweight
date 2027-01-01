@@ -1,15 +1,29 @@
-# azurerm_arc_kubernetes_cluster_extension: most extensions are free by themselves. Defender,
-# Monitor and data services bill where they work.
+# azurerm_arc_kubernetes_cluster_extension: most extensions are free by themselves. Defender bills
+# the vCPUs of the cluster at its usual price, and data services bill where they work.
 type: azurerm_arc_kubernetes_cluster_extension
 provider: azure
 references:
-  - https://learn.microsoft.com/en-us/azure/azure-arc/kubernetes/extensions
-components: []
+  - https://azure.microsoft.com/en-us/pricing/details/azure-arc/kubernetes-app-services-data-ai/
+  - https://azure.microsoft.com/en-us/pricing/details/defender-for-cloud/
+components:
+  - id: defender_vcpus
+    unit: vCPU-hour
+    quantity: "month_hours * usage.arc_cluster_vcpus"
+    usage_keys: [arc_cluster_vcpus]
+    when: "attrs.extension_type == 'microsoft.azuredefender.kubernetes'"
+    filters_checked: 2027-01-01
+    price:
+      service: Microsoft Defender for Cloud
+      filters:
+        productName: Microsoft Defender for Containers
+        skuName: Standard vCore
+        meterName: Standard vCore vCore Pack
 gaps:
-  - id: price
-    when: "attrs.extension_type in ['microsoft.azuredefender.kubernetes', 'microsoft.arcdataservices']"
+  - id: data_services
+    when: "attrs.extension_type == 'microsoft.arcdataservices'"
     reason: >-
-      some extensions, such as Defender, bill the vCPUs of a cluster outside Azure; add the price of
-      this one as an outside service
+      the extension is free, but each managed instance that people create in the cluster
+      bills its vCPUs, and those instances are not in this code; add them with the rates of
+      the Azure Arc page as an outside service
 no_charge: >-
-  the extension is free by itself; what it sends or stores is billed where it goes
+  the extension is free by itself

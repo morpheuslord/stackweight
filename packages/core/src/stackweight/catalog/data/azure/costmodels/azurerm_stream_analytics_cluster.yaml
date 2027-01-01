@@ -1,13 +1,16 @@
-# azurerm_stream_analytics_cluster: streaming units by the hour, 36 at least.
+# azurerm_stream_analytics_cluster: each streaming unit it holds by the hour, used or not, 36 at
+# least.
 type: azurerm_stream_analytics_cluster
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/stream-analytics/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a cluster has an hourly price for each streaming unit it holds, used or not; add
-      streaming_capacity times the price of a dedicated unit from the Stream Analytics page as an
-      outside service
+components:
+  - id: streaming_units
+    unit: unit-hour
+    quantity: "month_hours * attrs.streaming_capacity"
+    filters_checked: 2027-01-01
+    price:
+      service: Stream Analytics
+      filters:
+        productName: Stream Analytics
+        meterName: Dedicated Streaming Unit

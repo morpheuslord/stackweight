@@ -1,12 +1,66 @@
-# azurerm_communication_service: each message, minute and phone number. Email is billed here too.
+# azurerm_communication_service: what people send and say. E-mail is billed here too, as the e-mail
+# service has no price of its own.
 type: azurerm_communication_service
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/communication-services/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the service bills what it sends and has no price of its own; add your messages, minutes and
-      e-mails with the rates of the Communication Services pages as an outside service
+  - https://learn.microsoft.com/en-us/azure/communication-services/concepts/pricing
+  - https://learn.microsoft.com/en-us/azure/communication-services/concepts/email-pricing
+components:
+  - id: emails
+    unit: email
+    quantity: "usage.emails_sent_per_month"
+    usage_keys: [emails_sent_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Email
+      filters:
+        productName: Email
+        meterName: Basic Sent Email
+  - id: email_data
+    unit: MB
+    unit_bytes: 1048576
+    quantity: "usage.email_bytes_sent_per_month / unit_bytes"
+    usage_keys: [email_bytes_sent_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Email
+      filters:
+        productName: Email
+        meterName: Basic Data Transferred
+  - id: chat_messages
+    unit: message
+    quantity: "usage.chat_messages_per_month"
+    usage_keys: [chat_messages_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Messaging
+      filters:
+        productName: Chat
+        meterName: Basic Sent Message
+  - id: call_minutes
+    unit: participant-minute
+    quantity: "usage.call_participant_minutes_per_month"
+    usage_keys: [call_participant_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Voice
+      filters:
+        productName: Voice and Video Calling
+        meterName_contains: User Minute
+  - id: recorded_minutes
+    unit: minute
+    quantity: "usage.recorded_call_minutes_per_month"
+    usage_keys: [recorded_call_minutes_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Voice
+      region: Global
+      filters:
+        productName: Call Recording
+        meterName_contains: Mixed Audio and Video

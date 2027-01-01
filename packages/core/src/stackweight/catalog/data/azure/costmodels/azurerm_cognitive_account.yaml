@@ -1,12 +1,172 @@
-# azurerm_cognitive_account: AI services bill by request, character, image or token, by kind.
+# azurerm_cognitive_account: AI services bill what people send them, by kind: hours of speech,
+# records of 1,000 characters, characters, pages or calls. An account for several kinds pays each at
+# its own price. Models are priced on their deployments.
 type: azurerm_cognitive_account
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/
-components: []
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/speech-services/
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/language-service/
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/translator/
+  - https://azure.microsoft.com/en-us/pricing/details/ai-document-intelligence/
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/face-api/
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/content-safety/
+  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/custom-vision-service/
+components:
+  - id: speech_to_text
+    unit: hour
+    quantity: "usage.transcribed_hours_per_month"
+    usage_keys: [transcribed_hours_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Speech
+        meterName: S1 Speech To Text
+  - id: text_to_speech
+    unit: million characters
+    quantity: "usage.synthesized_characters_per_month / 1000000.0"
+    usage_keys: [synthesized_characters_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Speech
+        meterName: S1 Neural Text To Speech Characters
+  - id: text_records
+    unit: 1K records
+    quantity: "usage.text_records_per_month / 1000.0"
+    usage_keys: [text_records_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'TextAnalytics'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Language
+        meterName: Standard Text Records
+  - id: translation
+    unit: million characters
+    quantity: "usage.translated_characters_per_month / 1000000.0"
+    usage_keys: [translated_characters_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'TextTranslation'] && !attrs.sku_name.startsWith('F') && !attrs.sku_name.matches('^[CD]|S[2-9]')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Translator Text
+        meterName: S1 Characters
+  - id: read_pages
+    unit: 1K pages
+    quantity: "usage.read_pages_per_month / 1000.0"
+    usage_keys: [read_pages_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'FormRecognizer'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Document Intelligence
+        meterName: S0 Read Pages
+  - id: prebuilt_pages
+    unit: 1K pages
+    quantity: "usage.prebuilt_pages_per_month / 1000.0"
+    usage_keys: [prebuilt_pages_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'FormRecognizer'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Document Intelligence
+        meterName: S0 Pre-built Pages
+  - id: faces
+    unit: 1K calls
+    quantity: "usage.face_calls_per_month / 1000.0"
+    usage_keys: [face_calls_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'Face'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Vision - Face
+        meterName: Standard Transactions
+  - id: moderated_texts
+    unit: 1K records
+    quantity: "usage.moderated_text_records_per_month / 1000.0"
+    usage_keys: [moderated_text_records_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ContentSafety'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Content Safety
+        meterName: Standard Text Records
+  - id: moderated_images
+    unit: 1K images
+    quantity: "usage.moderated_images_per_month / 1000.0"
+    usage_keys: [moderated_images_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ContentSafety'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Content Safety
+        meterName: Standard Images
+  - id: analyzed_images
+    unit: 1K images
+    quantity: "usage.analyzed_images_per_month / 1000.0"
+    usage_keys: [analyzed_images_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ComputerVision'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Vision
+        meterName: Image Analysis Group 1 Transactions
+  - id: predictions
+    unit: 1K calls
+    quantity: "usage.predictions_per_month / 1000.0"
+    usage_keys: [predictions_per_month]
+    skip_without_usage: true
+    when: "attrs.kind == 'CustomVision.Prediction' && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Custom Vision
+        meterName: S0 Transactions
+  - id: immersive_reader
+    unit: million characters
+    quantity: "usage.read_characters_per_month / 1000000.0"
+    usage_keys: [read_characters_per_month]
+    skip_without_usage: true
+    when: "attrs.kind == 'ImmersiveReader' && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Immersive Reader
+        meterName: Commercial Characters
 gaps:
-  - id: price
-    when: "!(has(attrs.sku_name) && attrs.sku_name == 'F0')"
+  - id: kind
+    when: "!attrs.sku_name.startsWith('F') && !(attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices', 'TextAnalytics', 'TextTranslation', 'FormRecognizer', 'Face', 'ContentSafety', 'CustomVision.Prediction', 'ImmersiveReader', 'ComputerVision', 'OpenAI'])"
     reason: >-
-      each kind of AI service has its own unit; add the calls or tokens you expect as an
-      outside service with the price from its page
+      this kind of AI service is not priced here; add the calls you expect as an outside
+      service with the price from its page
+  - id: volume_tier
+    when: "attrs.kind == 'TextTranslation' && attrs.sku_name.matches('^[CD]|S[2-9]')"
+    reason: >-
+      this tier of the translator is a commitment to a volume; add its monthly price from
+      the Translator page as an outside service
+no_charge: >-
+  the account is free by itself: its models are priced on their deployments, and the F0 tier is
+  free up to its limits

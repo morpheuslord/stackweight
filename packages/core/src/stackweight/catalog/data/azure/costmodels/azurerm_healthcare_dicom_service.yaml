@@ -1,12 +1,40 @@
-# azurerm_healthcare_dicom_service: storage and requests of medical images.
+# azurerm_healthcare_dicom_service: images kept and requests, each with a free amount a month, and
+# images changed to another format.
 type: azurerm_healthcare_dicom_service
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the DICOM service bills its storage and each request; add your figures with the rates of the
-      Azure Health Data Services page as an outside service
+components:
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data Services
+        meterName: Blob Storage
+  - id: requests
+    unit: 100K requests
+    quantity: "usage.operations_per_month / 100000.0"
+    usage_keys: [operations_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data Services
+        meterName: API Requests
+  - id: transcoding
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.transcoded_bytes_per_month / unit_bytes"
+    usage_keys: [transcoded_bytes_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data Services
+        meterName: Transcode DICOM

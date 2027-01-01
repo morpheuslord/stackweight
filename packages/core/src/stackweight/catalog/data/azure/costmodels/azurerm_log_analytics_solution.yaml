@@ -1,17 +1,24 @@
 # azurerm_log_analytics_solution: most solutions are free and only add logs to the workspace.
-# SecurityInsights is Microsoft Sentinel. Its price for each GB
-# that the workspace takes in is on the workspace, in place of the price of the logs.
+# SecurityInsights is Microsoft Sentinel. Its price for each GB that the workspace takes in is on
+# the workspace, in place of the price of the logs, or here when the workspace is not in this stack.
 type: azurerm_log_analytics_solution
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/microsoft-sentinel/
   - https://learn.microsoft.com/en-us/azure/sentinel/billing
-components: []
-gaps:
-  - id: workspace
+components:
+  - id: ingestion
+    unit: GB
+    unit_bytes: 1073741824
+    quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
+    usage_keys: [log_bytes_ingested_per_month]
     when: "attrs.solution_name.endsWith('SecurityInsights') && !has(attrs.workspace_sku)"
-    reason: >-
-      the workspace is not in this stack, so its logs are not known; add the GB it takes in each month
-      with the price from the Microsoft Sentinel page as an outside service
+    filters_checked: 2027-01-01
+    price:
+      service: Sentinel
+      filters:
+        productName: Sentinel
+        skuName: Pay-as-you-go
+        meterName: Pay-as-you-go Analysis
 no_charge: >-
   the solution is free by itself; its logs are priced on the workspace

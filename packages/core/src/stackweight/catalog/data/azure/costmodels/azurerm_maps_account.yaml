@@ -1,12 +1,65 @@
-# azurerm_maps_account: transactions, some thousands of them free each month.
+# azurerm_maps_account: requests by kind, each with a free amount a month. The S0 and S1 tiers were
+# retired on 15 September 2026, and their accounts pay the prices of G2. Map tiles count in groups
+# of 15.
 type: azurerm_maps_account
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-maps/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      maps bill requests by kind above a free amount; add your monthly transactions with the rates
-      of the Azure Maps page as an outside service
+  - https://learn.microsoft.com/en-us/azure/azure-maps/how-to-manage-pricing-tier
+  - https://learn.microsoft.com/en-us/azure/azure-maps/understanding-azure-maps-transactions
+components:
+  - id: base_tiles
+    unit: 1K transactions
+    quantity: "usage.map_tiles_per_month / 1000.0"
+    usage_keys: [map_tiles_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Maps
+      filters:
+        productName: Azure Maps
+        meterName: Maps Base Map Tiles
+  - id: imagery_tiles
+    unit: 1K transactions
+    quantity: "usage.imagery_tiles_per_month / 1000.0"
+    usage_keys: [imagery_tiles_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Maps
+      filters:
+        productName: Azure Maps
+        meterName: Maps Imagery Tiles
+  - id: static_images
+    unit: 1K transactions
+    quantity: "usage.static_map_images_per_month / 1000.0"
+    usage_keys: [static_map_images_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Maps
+      filters:
+        productName: Azure Maps
+        meterName: Maps Static Map Images
+  - id: searches
+    unit: 1K transactions
+    quantity: "usage.searches_per_month / 1000.0"
+    usage_keys: [searches_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Maps
+      filters:
+        productName: Azure Maps
+        meterName: Location Insights Search
+  - id: routes
+    unit: 1K transactions
+    quantity: "usage.route_requests_per_month / 1000.0"
+    usage_keys: [route_requests_per_month]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Maps
+      filters:
+        productName: Azure Maps
+        meterName: Location Insights Routing

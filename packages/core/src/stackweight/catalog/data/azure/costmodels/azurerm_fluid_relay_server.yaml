@@ -1,12 +1,48 @@
-# azurerm_fluid_relay_server: operations, minutes of clients and storage.
+# azurerm_fluid_relay_server: operations in and out, the minutes that clients are connected, and
+# storage.
 type: azurerm_fluid_relay_server
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/fluid-relay/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the service bills operations, connection minutes and storage; add your figures with the rates
-      of the Fluid Relay page as an outside service
+components:
+  - id: operations_in
+    unit: million operations
+    quantity: "usage.operations_in_per_month / 1000000.0"
+    usage_keys: [operations_in_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Fluid Relay
+      filters:
+        productName: Azure Fluid Relay
+        meterName: Standard Operations In
+  - id: operations_out
+    unit: million operations
+    quantity: "usage.operations_out_per_month / 1000000.0"
+    usage_keys: [operations_out_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Fluid Relay
+      filters:
+        productName: Azure Fluid Relay
+        meterName: Standard Operations Out
+  - id: connection_minutes
+    unit: million minutes
+    quantity: "usage.connection_minutes_per_month / 1000000.0"
+    usage_keys: [connection_minutes_per_month]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Fluid Relay
+      filters:
+        productName: Azure Fluid Relay
+        meterName: Standard Client Connectivity Minutes
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Fluid Relay
+      filters:
+        productName: Azure Fluid Relay
+        meterName: Standard Storage

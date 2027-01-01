@@ -1,14 +1,61 @@
-# azurerm_healthbot: messages above those of its plan.
+# azurerm_healthbot: the C1 plan bills each action of the agent. The older S1 plan bills by the day,
+# with 10,000 messages and 1,000 medical units a month, and more of both by use.
 type: azurerm_healthbot
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/bot-services/health-bot/
-components: []
+  - https://azure.microsoft.com/en-us/pricing/details/bot-services/healthcare-agent-service/
+  - https://learn.microsoft.com/en-us/azure/health-bot/pricing-details
+components:
+  - id: actions
+    unit: action
+    quantity: "usage.agent_actions_per_month"
+    usage_keys: [agent_actions_per_month]
+    when: "attrs.sku_name == 'C1'"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Bot Service
+      filters:
+        productName: Microsoft Azure Health Bot
+        meterName_contains: Action
+  - id: plan_days
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Bot Service
+      filters:
+        productName: Microsoft Azure Health Bot
+        meterName: Standard Unit
+  - id: extra_messages
+    unit: 1K messages
+    quantity: "usage.messages_over_limit_per_month / 1000.0"
+    usage_keys: [messages_over_limit_per_month]
+    skip_without_usage: true
+    when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Bot Service
+      filters:
+        productName: Microsoft Azure Health Bot
+        meterName: Standard Overage Messages
+  - id: extra_medical_units
+    unit: unit
+    quantity: "usage.medical_units_over_limit_per_month"
+    usage_keys: [medical_units_over_limit_per_month]
+    skip_without_usage: true
+    when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure Bot Service
+      filters:
+        productName: Microsoft Azure Health Bot
+        meterName: Standard Overage MCU
 gaps:
-  - id: price
-    when: "attrs.sku_name != 'F0'"
+  - id: plan
+    when: "attrs.sku_name in ['C0', 'PES']"
     reason: >-
-      a plan above F0 has a monthly price with a number of messages, more of them extra; add it from
-      the healthcare agent service page as an outside service
+      Microsoft does not describe this plan on the pages of the healthcare agent service;
+      add your monthly price as an outside service
 no_charge: >-
-  the F0 plan is free
+  the F0 plan is free up to its limit

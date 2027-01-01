@@ -1,12 +1,36 @@
-# azurerm_healthcare_service: structured storage and requests to the FHIR interface.
+# azurerm_healthcare_service: Azure API for FHIR: the service by the hour, the throughput set for
+# its database, and storage.
 type: azurerm_healthcare_service
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the FHIR service bills its storage and each request, with an allowance; add your figures with
-      the rates of the Azure Health Data Services page as an outside service
+components:
+  - id: service_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data APIs
+        meterName: Standard Service Runtime
+  - id: throughput
+    unit: 100 RU/s-hour
+    quantity: "month_hours * (has(attrs.cosmosdb_throughput) ? attrs.cosmosdb_throughput : 1000) / 100.0"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data APIs
+        meterName: Standard 100 Provisioned Throughput RU/s
+  - id: storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    filters_checked: 2027-01-01
+    price:
+      service: Azure API for FHIR
+      filters:
+        productName: Azure Health Data APIs
+        meterName: Standard Structured Storage

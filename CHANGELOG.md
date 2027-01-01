@@ -9,6 +9,36 @@ came before it are summed up in its entry.
 
 ## [Unreleased]
 
+### Added
+
+- 49 more Azure types have a price, from Azure's own price list, and a cluster on Azure Local is counted as part of it. Before, they were
+  named as known but without a price. Among them:
+  - AI: model deployments by their tokens or provisioned units, for the GPT, o-series and embedding models that Azure sells
+    itself, and the accounts for speech, language, translation, documents, pictures, faces and content safety.
+  - Analytics and data: Fabric, Analysis Services, Stream Analytics, Purview, Data Share, managed Cassandra, and the licence of SQL Server
+    on a virtual machine, by the edition of its image.
+  - Hybrid and migration: Azure VMware Solution, Azure Local, Stack Edge, SAP systems, Azure Arc, Site Recovery and Database Migration.
+  - Messages and devices: Communication Services, bots, Web PubSub, Fluid Relay, IoT Central, Digital Twins and Defender for IoT.
+  - Health, maps, video, Grafana, Route Server, Confidential Ledger, load and browser tests, and code signing.
+- What people send these services is not in the code, so it is worked out with a range and a reason, like every other figure that nobody gave.
+- Free amounts of Azure Arc, Azure Health Data Services and Azure Maps are taken off once for each subscription.
+- ARM and Bicep files give the size of a Grafana workspace, the type and cluster of a Stream Analytics job, the disks of a Cassandra data center, and
+  the kind of a web test.
+
+### Changed
+
+- 26 Azure types are left without a price. The page [What is missing](https://morpheuslord.github.io/stackweight/benchmarks/missing/#azure)
+  gives the reason for each: 21 are sold by other companies through the Azure marketplace, and for
+  the others no price was found in Azure's list.
+
+### Fixed
+
+- A price that Azure changes at the turn of a month showed as not priced. Azure's list then holds the old price and the new one side by
+  side, and both fitted. Only the one that holds on the day of the pull is taken now. Spot machines were hit first, on 1 January 2027.
+  Every version so far has this fault, and the next pull after the upgrade puts it right.
+- The weekly check of Azure's prices stopped at the first file of figures in which one differed. It compares every file now, and
+  names a price that Azure files outside any region when the catalog would look for it in one.
+
 ## [1.1.0.dev2] - 2026-12-31
 
 The second test release of 1.1.0, a pre-release like the first: `pip install stackweight` and the images named `latest` stay on

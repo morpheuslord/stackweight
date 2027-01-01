@@ -1,12 +1,14 @@
-# azurerm_healthcare_medtech_service: messages it turns into FHIR observations.
+# azurerm_healthcare_medtech_service: Microsoft ends this service on 3 May 2028.
 type: azurerm_healthcare_medtech_service
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+  - https://learn.microsoft.com/en-us/azure/healthcare-apis/iot/iot-connector-faqs
 components: []
 gaps:
   - id: price
     when: "true"
     reason: >-
-      the MedTech service bills the messages it reads and normalizes; add your monthly number with
-      the rate of the Azure Health Data Services page as an outside service
+      Microsoft is ending the MedTech service, and its price list and its page no longer
+      name a price for the messages that it reads; take the amount from your bill and add it
+      as an outside service

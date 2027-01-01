@@ -8,7 +8,7 @@ Do not edit it by hand.
 | Provider | Cost models | Free types | Hidden-cost rules | Expansions |
 |---|---|---|---|---|
 | AWS | 396 | 1263 | 20 | 3 |
-| Azure | 273 | 876 | 7 | 6 |
+| Azure | 272 | 877 | 7 | 6 |
 | Google Cloud | 226 | 1266 | 7 | 2 |
 | Cloudflare | 13 | 90 | 0 | 0 |
 | Vercel | 2 | 27 | 0 | 0 |
@@ -1698,7 +1698,7 @@ Free types (no charge of their own):
 |---|---|
 | `azurerm_active_directory_domain_service` | `domain_hours` (fixed) |
 | `azurerm_active_directory_domain_service_replica_set` | `domain_hours` (fixed) |
-| `azurerm_analysis_services_server` |  |
+| `azurerm_analysis_services_server` | `server_hours` (fixed), `replica_hours` (usage) |
 | `azurerm_api_management` | `unit_hours` (fixed), `more_units` (fixed), `calls` (usage), `calls_beyond_included` (usage) |
 | `azurerm_api_management_gateway` | `gateway_hours` (usage) |
 | `azurerm_api_management_standalone_gateway` | `unit_hours` (fixed) |
@@ -1713,30 +1713,29 @@ Free types (no charge of their own):
 | `azurerm_application_gateway` | `fixed_hours` (fixed), `capacity_units` (usage), `v1_instance_hours` (fixed), `v1_data_processed` (usage) |
 | `azurerm_application_insights` | `ingestion` (usage), `sentinel_ingestion` (usage), `retention` (usage) |
 | `azurerm_application_insights_standard_web_test` | `runs` (fixed) |
-| `azurerm_application_insights_web_test` |  |
+| `azurerm_application_insights_web_test` | `multistep_test` (fixed) |
 | `azurerm_application_load_balancer` | `gateway` (fixed), `capacity_units` (usage) |
 | `azurerm_application_load_balancer_frontend` | `frontend` (fixed) |
 | `azurerm_application_load_balancer_subnet_association` | `association` (fixed) |
-| `azurerm_arc_kubernetes_cluster_extension` |  |
-| `azurerm_arc_kubernetes_flux_configuration` |  |
-| `azurerm_arc_kubernetes_provisioned_cluster` |  |
+| `azurerm_arc_kubernetes_cluster_extension` | `defender_vcpus` (usage) |
+| `azurerm_arc_kubernetes_flux_configuration` | `cluster_vcpus` (usage) |
 | `azurerm_automation_account` | `job_minutes` (usage) |
 | `azurerm_automation_watcher` | `watcher_hours` (fixed) |
 | `azurerm_backup_protected_file_share` | `snapshot_instance` (usage), `vaulted_instance` (usage) |
 | `azurerm_backup_protected_vm` | `protected_instance` (usage) |
 | `azurerm_bastion_host` | `host_hours` (fixed), `data_out` (usage) |
 | `azurerm_batch_pool` | `node_hours` (fixed), `windows_node_hours` (fixed), `low_priority_node_hours` (fixed), `windows_low_priority_node_hours` (fixed), `scaled_node_hours` (usage), `windows_scaled_node_hours` (usage), `os_disks` (fixed), `scaled_os_disks` (usage), `data_disk_0` (fixed), `scaled_data_disk_0` (usage), `data_disk_1` (fixed), `scaled_data_disk_1` (usage) |
-| `azurerm_bot_channels_registration` |  |
-| `azurerm_bot_service_azure_bot` |  |
-| `azurerm_bot_web_app` |  |
+| `azurerm_bot_channels_registration` | `premium_messages` (usage) |
+| `azurerm_bot_service_azure_bot` | `premium_messages` (usage) |
+| `azurerm_bot_web_app` | `premium_messages` (usage) |
 | `azurerm_capacity_reservation` | `reserved_vm_hours` (fixed) |
 | `azurerm_cdn_endpoint` | `data_out` (usage) |
 | `azurerm_cdn_frontdoor_edge_action` |  |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) |
-| `azurerm_cognitive_account` |  |
-| `azurerm_cognitive_deployment` |  |
-| `azurerm_communication_service` |  |
-| `azurerm_confidential_ledger` |  |
+| `azurerm_cognitive_account` | `speech_to_text` (usage), `text_to_speech` (usage), `text_records` (usage), `translation` (usage), `read_pages` (usage), `prebuilt_pages` (usage), `faces` (usage), `moderated_texts` (usage), `moderated_images` (usage), `analyzed_images` (usage), `predictions` (usage), `immersive_reader` (usage) |
+| `azurerm_cognitive_deployment` | `input_tokens` (usage), `output_tokens` (usage), `input_tokens_1m` (usage), `output_tokens_1m` (usage), `provisioned_units` (fixed) |
+| `azurerm_communication_service` | `emails` (usage), `email_data` (usage), `chat_messages` (usage), `call_minutes` (usage), `recorded_minutes` (usage) |
+| `azurerm_confidential_ledger` | `ledger_hours` (fixed), `extra_storage` (usage) |
 | `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage), `gpu_seconds` (usage) |
 | `azurerm_container_app_environment` | `plan_management` (fixed), `dedicated_vcpu_hours` (usage), `dedicated_memory_hours` (usage) |
 | `azurerm_container_app_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
@@ -1744,7 +1743,7 @@ Free types (no charge of their own):
 | `azurerm_container_registry` | `registry_days` (fixed), `extra_storage` (usage) |
 | `azurerm_container_registry_agent_pool` | `vcpu_seconds` (fixed) |
 | `azurerm_cosmosdb_account` | `provisioned_throughput` (usage), `serverless_request_units` (usage), `storage` (usage), `backup_storage` (usage) |
-| `azurerm_cosmosdb_cassandra_datacenter` |  |
+| `azurerm_cosmosdb_cassandra_datacenter` | `node_hours` (fixed), `disks` (fixed) |
 | `azurerm_cosmosdb_cassandra_keyspace` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
 | `azurerm_cosmosdb_cassandra_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
 | `azurerm_cosmosdb_gremlin_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
@@ -1756,7 +1755,7 @@ Free types (no charge of their own):
 | `azurerm_cosmosdb_sql_database` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
 | `azurerm_cosmosdb_sql_dedicated_gateway` | `instance_hours` (fixed) |
 | `azurerm_cosmosdb_table` | `provisioned_throughput` (fixed), `autoscale_throughput` (usage) |
-| `azurerm_dashboard_grafana` |  |
+| `azurerm_dashboard_grafana` | `standard_units` (fixed), `zone_redundancy_units` (fixed), `active_users` (usage) |
 | `azurerm_data_factory` | `activity_runs` (usage), `data_movement` (usage), `pipeline_activities` (usage) |
 | `azurerm_data_factory_integration_runtime_azure` | `data_flow_vcores` (usage) |
 | `azurerm_data_factory_integration_runtime_azure_ssis` | `node_hours` (usage), `catalog_database` (fixed) |
@@ -1768,16 +1767,16 @@ Free types (no charge of their own):
 | `azurerm_data_protection_backup_instance_mysql_flexible_server` |  |
 | `azurerm_data_protection_backup_instance_postgresql_flexible_server` | `protected_instance` (usage) |
 | `azurerm_data_protection_backup_vault` | `storage` (usage) |
-| `azurerm_data_share` |  |
-| `azurerm_database_migration_service` |  |
-| `azurerm_databox_edge_device` |  |
+| `azurerm_data_share` | `dataset_snapshots` (usage), `snapshot_execution` (usage) |
+| `azurerm_database_migration_service` | `premium_hours` (usage) |
+| `azurerm_databox_edge_device` | `device_days` (fixed) |
 | `azurerm_databricks_workspace` | `all_purpose_units` (usage), `jobs_units` (usage) |
 | `azurerm_datadog_monitor` |  |
 | `azurerm_dedicated_hardware_security_module` | `module_hours` (fixed) |
 | `azurerm_dev_center_project_pool` |  |
 | `azurerm_dev_test_linux_virtual_machine` | `vm_hours` (usage), `os_disk_months` (fixed), `public_address_hours` (fixed) |
 | `azurerm_dev_test_windows_virtual_machine` | `vm_hours` (usage), `os_disk_months` (fixed), `public_address_hours` (fixed) |
-| `azurerm_digital_twins_instance` |  |
+| `azurerm_digital_twins_instance` | `operations` (usage), `messages` (usage), `query_units` (usage) |
 | `azurerm_dns_zone` | `zone_months` (fixed), `queries` (usage) |
 | `azurerm_dynatrace_monitor` |  |
 | `azurerm_elastic_cloud_elasticsearch` |  |
@@ -1794,28 +1793,28 @@ Free types (no charge of their own):
 | `azurerm_express_route_connection` | `connection_hours` (fixed) |
 | `azurerm_express_route_gateway` | `scale_unit_hours` (fixed) |
 | `azurerm_express_route_port` | `port_pair` (fixed) |
-| `azurerm_fabric_capacity` |  |
+| `azurerm_fabric_capacity` | `capacity_units` (fixed), `onelake_storage` (usage) |
 | `azurerm_firewall` | `deployment_hours` (fixed), `data_processed` (usage) |
-| `azurerm_fluid_relay_server` |  |
+| `azurerm_fluid_relay_server` | `operations_in` (usage), `operations_out` (usage), `connection_minutes` (usage), `storage` (usage) |
 | `azurerm_frontdoor` | `routing_rule_hours` (fixed), `included_rule_hours` (fixed), `data_out` (usage), `data_in` (usage) |
 | `azurerm_frontdoor_firewall_policy` | `policy` (fixed), `custom_rules` (fixed), `managed_rule_sets` (fixed), `requests` (usage) |
 | `azurerm_function_app` | `executions` (usage), `execution_time` (usage) |
 | `azurerm_function_app_flex_consumption` | `executions` (usage), `execution_time` (usage) |
-| `azurerm_graph_services_account` |  |
+| `azurerm_graph_services_account` | `label_calls` (usage) |
 | `azurerm_hdinsight_hadoop_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
 | `azurerm_hdinsight_hbase_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
 | `azurerm_hdinsight_interactive_query_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
 | `azurerm_hdinsight_kafka_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed), `worker_disks` (fixed) |
 | `azurerm_hdinsight_spark_cluster` | `head_node_hours` (fixed), `worker_node_hours` (fixed), `zookeeper_node_hours` (fixed) |
-| `azurerm_healthbot` |  |
-| `azurerm_healthcare_dicom_service` |  |
-| `azurerm_healthcare_fhir_service` |  |
+| `azurerm_healthbot` | `actions` (usage), `plan_days` (fixed), `extra_messages` (usage), `extra_medical_units` (usage) |
+| `azurerm_healthcare_dicom_service` | `storage` (usage), `requests` (usage), `transcoding` (usage) |
+| `azurerm_healthcare_fhir_service` | `storage` (usage), `requests` (usage) |
 | `azurerm_healthcare_medtech_service` |  |
-| `azurerm_healthcare_service` |  |
+| `azurerm_healthcare_service` | `service_hours` (fixed), `throughput` (fixed), `storage` (usage) |
 | `azurerm_horizondb_cluster` | `vcores` (fixed), `storage` (usage) |
 | `azurerm_image` | `storage` (usage) |
-| `azurerm_iot_security_solution` |  |
-| `azurerm_iotcentral_application` |  |
+| `azurerm_iot_security_solution` | `devices` (usage), `messages` (usage) |
+| `azurerm_iotcentral_application` | `devices` (usage), `extra_messages` (usage) |
 | `azurerm_iothub` | `units` (fixed) |
 | `azurerm_iothub_device_update_instance` | `instance` (fixed), `devices` (usage) |
 | `azurerm_iothub_dps` | `operations` (usage) |
@@ -1833,9 +1832,9 @@ Free types (no charge of their own):
 | `azurerm_linux_function_app` | `executions` (usage), `execution_time` (usage) |
 | `azurerm_linux_virtual_machine` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
 | `azurerm_linux_virtual_machine_scale_set` | `vm_hours` (fixed), `spot_vm_hours` (fixed) |
-| `azurerm_load_test` |  |
+| `azurerm_load_test` | `virtual_user_hours` (usage) |
 | `azurerm_log_analytics_cluster` | `commitment` (fixed) |
-| `azurerm_log_analytics_solution` |  |
+| `azurerm_log_analytics_solution` | `ingestion` (usage) |
 | `azurerm_log_analytics_workspace` | `ingestion` (usage), `sentinel_ingestion` (usage), `commitment_tier` (fixed), `sentinel_commitment_tier` (fixed), `retention` (usage) |
 | `azurerm_logic_app_integration_account` | `account` (fixed) |
 | `azurerm_logic_app_workflow` | `built_in_actions` (usage), `standard_connector_calls` (usage), `enterprise_connector_calls` (usage), `run_history` (usage) |
@@ -1846,7 +1845,7 @@ Free types (no charge of their own):
 | `azurerm_managed_disk` | `disk_months` (fixed), `operations` (usage), `v2_capacity` (fixed), `v2_iops` (fixed), `v2_throughput` (fixed), `ultra_capacity` (fixed), `ultra_iops` (fixed), `ultra_throughput` (fixed), `bursting` (fixed) |
 | `azurerm_managed_lustre_file_system` | `capacity` (fixed) |
 | `azurerm_managed_redis` | `cache_hours` (fixed) |
-| `azurerm_maps_account` |  |
+| `azurerm_maps_account` | `base_tiles` (usage), `imagery_tiles` (usage), `static_images` (usage), `searches` (usage), `routes` (usage) |
 | `azurerm_mariadb_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
 | `azurerm_mongo_cluster` | `node_hours` (fixed), `storage` (fixed) |
 | `azurerm_monitor_action_group` | `emails` (usage), `text_messages` (usage), `voice_calls` (usage) |
@@ -1861,7 +1860,7 @@ Free types (no charge of their own):
 | `azurerm_mssql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) |
 | `azurerm_mssql_managed_instance_security_alert_policy` | `defender` (fixed) |
 | `azurerm_mssql_server_security_alert_policy` | `defender` (fixed) |
-| `azurerm_mssql_virtual_machine` |  |
+| `azurerm_mssql_virtual_machine` | `licence_hours` (fixed) |
 | `azurerm_mysql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
 | `azurerm_mysql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
 | `azurerm_nat_gateway` | `gateway_hours` (fixed), `data_processed` (usage) |
@@ -1890,7 +1889,7 @@ Free types (no charge of their own):
 | `azurerm_palo_alto_next_generation_firewall_virtual_network_panorama` |  |
 | `azurerm_palo_alto_next_generation_firewall_virtual_network_strata_cloud_manager` |  |
 | `azurerm_palo_alto_virtual_network_appliance` |  |
-| `azurerm_playwright_workspace` |  |
+| `azurerm_playwright_workspace` | `linux_minutes` (usage), `windows_minutes` (usage) |
 | `azurerm_point_to_site_vpn_gateway` | `scale_unit_hours` (fixed), `user_hours` (usage) |
 | `azurerm_postgresql_flexible_server` | `vcore_hours` (fixed), `burstable_hours` (fixed), `burstable_v2_vcores` (fixed), `storage` (fixed), `premium_v2_storage` (fixed), `backup_storage` (usage), `extended_support` (fixed) |
 | `azurerm_postgresql_server` | `vcore_hours` (fixed), `storage` (fixed), `backup_storage` (usage) |
@@ -1902,7 +1901,7 @@ Free types (no charge of their own):
 | `azurerm_private_endpoint` | `endpoint_hours` (fixed), `data_in` (usage), `data_out` (usage) |
 | `azurerm_public_ip` | `address_hours` (fixed) |
 | `azurerm_public_ip_prefix` | `address_hours` (fixed) |
-| `azurerm_purview_account` |  |
+| `azurerm_purview_account` | `capacity_units` (usage), `scans` (usage) |
 | `azurerm_qumulo_file_system` |  |
 | `azurerm_recovery_services_vault` | `storage` (usage) |
 | `azurerm_redhat_openshift_cluster` | `main_vm_hours` (fixed), `worker_vm_hours` (fixed), `main_disks` (fixed), `worker_disks` (fixed) |
@@ -1911,23 +1910,23 @@ Free types (no charge of their own):
 | `azurerm_relay_namespace` | `wcf_relay_hours` (usage), `wcf_relay_messages` (usage) |
 | `azurerm_resource_deployment_script_azure_cli` | `vcpu_hours` (usage), `memory_hours` (usage) |
 | `azurerm_resource_deployment_script_azure_power_shell` | `vcpu_hours` (usage), `memory_hours` (usage) |
-| `azurerm_route_server` |  |
+| `azurerm_route_server` | `server_hours` (fixed) |
 | `azurerm_search_service` | `search_unit_hours` (fixed) |
 | `azurerm_security_center_storage_defender` | `storage_account` (fixed), `storage_transactions` (usage), `malware_scanning` (usage) |
 | `azurerm_security_center_subscription_pricing` | `servers` (usage), `sql_servers` (usage), `sql_machines` (usage), `mysql_servers` (usage), `postgresql_servers` (usage), `cosmos_request_units` (usage), `storage_accounts` (usage), `storage_transactions` (usage), `malware_scanning` (usage), `container_vcpus` (usage), `image_scans` (usage), `app_service_instances` (usage), `key_vaults` (usage), `subscription` (fixed), `posture` (usage), `dns_queries` (usage) |
-| `azurerm_sentinel_log_analytics_workspace_onboarding` |  |
+| `azurerm_sentinel_log_analytics_workspace_onboarding` | `ingestion` (usage) |
 | `azurerm_service_fabric_managed_cluster` | `node_type_0_vm_hours` (fixed), `node_type_0_data_disks` (fixed), `node_type_1_vm_hours` (fixed), `node_type_1_data_disks` (fixed), `node_type_2_vm_hours` (fixed), `node_type_2_data_disks` (fixed), `node_type_3_vm_hours` (fixed), `node_type_3_data_disks` (fixed), `system_disks` (fixed), `load_balancer` (fixed), `public_address_hours` (fixed) |
 | `azurerm_service_plan` | `linux_worker_hours` (fixed), `windows_worker_hours` (fixed), `shared_app_hours` (fixed), `elastic_premium_vcpu` (fixed), `elastic_premium_memory` (fixed), `workflow_vcpu` (fixed), `workflow_memory` (fixed) |
 | `azurerm_servicebus_namespace` | `messaging_units` (fixed), `base_hours` (fixed), `operations` (usage) |
 | `azurerm_shared_image_version` | `replica_storage` (usage) |
 | `azurerm_signalr_service` | `unit_days` (fixed), `messages` (usage) |
-| `azurerm_site_recovery_replicated_vm` |  |
-| `azurerm_site_recovery_vmware_replicated_vm` |  |
+| `azurerm_site_recovery_replicated_vm` | `protected_machine` (fixed) |
+| `azurerm_site_recovery_vmware_replicated_vm` | `protected_machine` (fixed) |
 | `azurerm_snapshot` | `storage` (usage) |
-| `azurerm_spring_cloud_service` |  |
+| `azurerm_spring_cloud_service` | `base_hours` (fixed), `extra_vcpu_hours` (usage), `extra_memory_hours` (usage) |
 | `azurerm_sql_database` | `dtu_days` (fixed), `default_dtu_days` (fixed) |
 | `azurerm_sql_managed_instance` | `vcore_hours` (fixed), `licence_hours` (fixed), `extra_storage` (fixed), `backup_storage` (usage) |
-| `azurerm_stack_hci_cluster` |  |
+| `azurerm_stack_hci_cluster` | `physical_cores` (usage) |
 | `azurerm_static_site` | `app` (fixed) |
 | `azurerm_static_web_app` | `app` (fixed) |
 | `azurerm_storage_account` | `blob_capacity` (usage), `write_operations` (usage), `read_operations` (usage), `data_retrieval` (usage), `early_deletion` (usage), `geo_replication` (usage), `premium_capacity` (usage), `premium_write_operations` (usage), `premium_read_operations` (usage), `general_purpose_v1_capacity` (usage) |
@@ -1937,8 +1936,8 @@ Free types (no charge of their own):
 | `azurerm_storage_share` | `capacity` (usage), `write_operations` (usage), `read_operations` (usage), `premium_provisioned` (fixed) |
 | `azurerm_storage_sync` | `servers` (usage) |
 | `azurerm_storage_table` | `capacity` (usage), `operations` (usage) |
-| `azurerm_stream_analytics_cluster` |  |
-| `azurerm_stream_analytics_job` |  |
+| `azurerm_stream_analytics_cluster` | `streaming_units` (fixed) |
+| `azurerm_stream_analytics_job` | `streaming_units` (usage), `v2_streaming_units` (usage), `edge_devices` (usage) |
 | `azurerm_synapse_integration_runtime_azure` | `data_flow_vcores` (usage) |
 | `azurerm_synapse_spark_pool` | `vcore_hours` (usage) |
 | `azurerm_synapse_sql_pool` | `pool_hours` (usage), `storage` (usage) |
@@ -1947,28 +1946,28 @@ Free types (no charge of their own):
 | `azurerm_traffic_manager_external_endpoint` | `health_check` (fixed), `fast_interval` (fixed), `https_check` (fixed) |
 | `azurerm_traffic_manager_nested_endpoint` | `health_check` (fixed) |
 | `azurerm_traffic_manager_profile` | `queries` (usage) |
-| `azurerm_trusted_signing_account` |  |
-| `azurerm_video_indexer_account` |  |
+| `azurerm_trusted_signing_account` | `account` (fixed), `extra_signatures` (usage) |
+| `azurerm_video_indexer_account` | `basic_video_minutes` (usage), `standard_video_minutes` (usage), `advanced_video_minutes` (usage), `basic_audio_minutes` (usage), `standard_audio_minutes` (usage), `advanced_audio_minutes` (usage) |
 | `azurerm_virtual_hub` | `hub_hours` (fixed), `data_processed` (usage) |
-| `azurerm_virtual_hub_security_partner_provider` |  |
+| `azurerm_virtual_hub_security_partner_provider` | `hub_hours` (fixed) |
 | `azurerm_virtual_machine` | `vm_hours` (fixed), `windows_vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `os_disk_months` (fixed), `data_disk_0_months` (fixed), `data_disk_1_months` (fixed), `data_disk_2_months` (fixed), `data_disk_3_months` (fixed) |
-| `azurerm_virtual_machine_implicit_data_disk_from_source` |  |
+| `azurerm_virtual_machine_implicit_data_disk_from_source` | `disk` (fixed) |
 | `azurerm_virtual_machine_packet_capture` | `checks` (fixed) |
 | `azurerm_virtual_machine_restore_point` | `storage` (usage) |
 | `azurerm_virtual_machine_scale_set` | `vm_hours` (fixed), `windows_vm_hours` (fixed) |
 | `azurerm_virtual_network_gateway` | `gateway_hours` (fixed), `express_route_gateway_hours` (fixed), `extra_point_to_site` (usage) |
 | `azurerm_virtual_network_gateway_connection` | `extra_tunnel_hours` (usage) |
 | `azurerm_virtual_network_peering` | `data_out` (usage), `data_in` (usage) |
-| `azurerm_vmware_cluster` |  |
-| `azurerm_vmware_private_cloud` |  |
+| `azurerm_vmware_cluster` | `host_hours` (fixed) |
+| `azurerm_vmware_private_cloud` | `host_hours` (fixed) |
 | `azurerm_vpn_gateway` | `scale_unit_hours` (fixed) |
 | `azurerm_vpn_gateway_connection` | `connection_hours` (fixed) |
-| `azurerm_web_pubsub` |  |
+| `azurerm_web_pubsub` | `unit_days` (fixed), `messages` (usage) |
 | `azurerm_windows_function_app` | `executions` (usage), `execution_time` (usage) |
 | `azurerm_windows_virtual_machine` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) |
 | `azurerm_windows_virtual_machine_scale_set` | `vm_hours` (fixed), `licence_brought_vm_hours` (fixed), `spot_vm_hours` (fixed) |
-| `azurerm_workloads_sap_single_node_virtual_instance` |  |
-| `azurerm_workloads_sap_three_tier_virtual_instance` |  |
+| `azurerm_workloads_sap_single_node_virtual_instance` | `machine_hours` (fixed), `volume_1` (fixed), `volume_2` (fixed), `volume_3` (fixed), `volume_4` (fixed), `volume_5` (fixed), `volume_6` (fixed), `volume_7` (fixed), `volume_8` (fixed) |
+| `azurerm_workloads_sap_three_tier_virtual_instance` | `application_hours` (fixed), `central_hours` (fixed), `database_hours` (fixed), `volume_1` (fixed), `volume_2` (fixed), `volume_3` (fixed), `volume_4` (fixed), `volume_5` (fixed), `volume_6` (fixed), `volume_7` (fixed), `volume_8` (fixed) |
 
 Free types (no charge of their own):
 
@@ -2049,6 +2048,7 @@ Free types (no charge of their own):
 - `azurerm_application_load_balancer_security_policy`
 - `azurerm_application_security_group`
 - `azurerm_arc_kubernetes_cluster`
+- `azurerm_arc_kubernetes_provisioned_cluster`
 - `azurerm_arc_machine`
 - `azurerm_arc_machine_automanage_configuration_assignment`
 - `azurerm_arc_machine_extension`
