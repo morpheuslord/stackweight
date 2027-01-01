@@ -567,11 +567,11 @@ Stackweight reads code and never asks the cloud. Whatever only the running cloud
 - **Two assumptions about Azure.** A node of a Batch pool counts one system disk: 30 GB for Linux, 127 GB for Windows,
   Premium SSD where the size takes one. A vCore of an SQL Database on DC hardware counts one licence. Neither was compared with
   a page of Azure's. An own price replaces them where your bill says something else.
-- **The amounts of most Azure types that got a price on 1 January 2027.** The names of their prices were found in Azure's
-  price list. The amounts of Communication Services, the healthcare agent, Microsoft Graph and load tests were compared with figures
-  that Microsoft writes on its pages. For the others no such figure was found, so a mistake in how much of a price they
-  need would not have shown. Three readings of the code's names are the least certain: the models of Azure Stack Edge, the sizes of
-  Grafana workspaces, and the steps of a Stream Analytics V2 job.
+- **The amounts of most Azure types that got a price on 1 January 2027.** Each of their charges was tried with Azure's price list and
+  finds a price. The amounts of Communication Services, the healthcare agent, Microsoft Graph, load tests and Confidential Ledger were
+  compared with figures that Microsoft has published. For the others no such figure was found, so a mistake in how much of a price
+  they need would not have shown. The least certain are the models of Azure Stack Edge, which are read from the names in the code, and
+  the units of Grafana workspaces.
 - **What comes on top of some of them** is named beside the charge and has no price: the licence of VMware Cloud Foundation, the fee of Linux images for
   SAP, the disks that Site Recovery makes, and SQL Server on images of Red Hat and SUSE.
 

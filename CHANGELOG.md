@@ -33,7 +33,8 @@ came before it are summed up in its entry.
 
 ### Fixed
 
-- The weekly check of Azure's prices stopped at the first file of figures in which one differed. It compares every file now.
+- The weekly check of Azure's prices stopped at the first file of figures in which one differed. It compares every file now, and
+  names a price that Azure files outside any region when the catalog would look for it in one.
 
 ## [1.1.0.dev2] - 2026-12-31
 
