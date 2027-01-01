@@ -7,6 +7,7 @@ Microsoft's pages.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -309,3 +310,56 @@ def test_what_microsoft_gives_away_each_month_is_taken_off(
     charges, _, _ = _one(type_, attrs, usage, allowances=True)
     assert charges.pop("adjustment:free_allowance") == -free
     assert sum(charges.values()) == used
+
+
+TEMPLATE = {
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "resources": [
+        {
+            "type": "Microsoft.Dashboard/grafana",
+            "apiVersion": "2024-10-01",
+            "name": "g",
+            "location": "eastus",
+            "sku": {"name": "Standard", "size": "X2"},
+            "properties": {"zoneRedundancy": "Enabled"},
+        },
+        {
+            "type": "Microsoft.StreamAnalytics/streamingjobs",
+            "apiVersion": "2021-10-01-preview",
+            "name": "edge",
+            "location": "eastus",
+            "properties": {"jobType": "Edge"},
+        },
+        {
+            "type": "Microsoft.DocumentDB/cassandraClusters/dataCenters",
+            "apiVersion": "2024-05-15",
+            "name": "c/d",
+            "properties": {
+                "dataCenterLocation": "eastus",
+                "nodeCount": 3,
+                "sku": "Standard_E8s_v5",
+                "diskSku": "P30",
+                "diskCapacity": 2,
+            },
+        },
+        {
+            "type": "Microsoft.Insights/webtests",
+            "apiVersion": "2022-06-15",
+            "name": "steps",
+            "location": "eastus",
+            "properties": {"Kind": "multistep", "Enabled": True},
+        },
+    ],
+}
+
+
+def test_a_template_of_azure_gives_the_same_settings(tmp_path: Path) -> None:
+    (tmp_path / "azuredeploy.json").write_text(json.dumps(TEMPLATE), encoding="utf-8")
+    charges, _, _ = _charges(parse_stack(tmp_path, ParseOptions()), {})
+    found = {key.split(".")[-1].split(" ", 1)[1]: value for key, value in charges.items()}
+    assert found["standard_units"] == 400
+    assert found["zone_redundancy_units"] == 200
+    assert found["edge_devices"] == 10
+    assert found["disks"] == 6
+    assert found["multistep_test"] == 1

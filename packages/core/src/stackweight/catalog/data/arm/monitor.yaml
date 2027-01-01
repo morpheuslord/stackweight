@@ -53,7 +53,7 @@ types:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/webtests
     type: azurerm_application_insights_web_test
     type_choice: {path: properties.Kind, values: {standard: azurerm_application_insights_standard_web_test}}
-    attributes: {frequency: properties.Frequency, geo_locations: properties.Locations.*.Id, enabled: properties.Enabled}
+    attributes: {kind: [properties.Kind, kind], frequency: properties.Frequency, geo_locations: properties.Locations.*.Id, enabled: properties.Enabled}
   Microsoft.Insights/diagnosticSettings:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.insights/diagnosticsettings
     type: azurerm_monitor_diagnostic_setting
@@ -158,7 +158,7 @@ types:
   Microsoft.Dashboard/grafana:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.dashboard/grafana
     type: azurerm_dashboard_grafana
-    attributes: {sku: sku.name, zone_redundancy_enabled: {from: properties.zoneRedundancy, values: {Enabled: true, Disabled: false}}}
+    attributes: {sku: sku.name, sku_size: sku.size, zone_redundancy_enabled: {from: properties.zoneRedundancy, values: {Enabled: true, Disabled: false}}}
   Microsoft.Portal/dashboards:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.portal/dashboards
     type: azurerm_portal_dashboard

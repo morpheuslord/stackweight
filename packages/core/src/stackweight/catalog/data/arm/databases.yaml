@@ -315,7 +315,7 @@ types:
   Microsoft.DocumentDB/cassandraClusters/dataCenters:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.documentdb/cassandraclusters/datacenters
     type: azurerm_cosmosdb_cassandra_datacenter
-    attributes: {cassandra_cluster_id: _.parent, node_count: properties.nodeCount, sku_name: properties.sku}
+    attributes: {cassandra_cluster_id: _.parent, node_count: properties.nodeCount, sku_name: properties.sku, disk_sku: properties.diskSku, disk_count: properties.diskCapacity}
   Microsoft.DataMigration/services:
     docs: https://learn.microsoft.com/en-us/azure/templates/microsoft.datamigration/services
     type: azurerm_database_migration_service
