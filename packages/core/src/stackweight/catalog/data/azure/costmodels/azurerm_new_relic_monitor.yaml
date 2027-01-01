@@ -10,8 +10,7 @@ components:
     service: Foundry Tools
     filters:
       productName: Azure Vision
-      skuName: S1
-      meterName: S1 Group 1 Transactions
+      meterName: Standard Group 1 Transactions
 - id: p1
   unit: unit
   quantity: '1'
@@ -19,8 +18,7 @@ components:
     service: Foundry Tools
     filters:
       productName: Azure Vision
-      skuName: S1
-      meterName: S1 Group 2 Transactions
+      meterName: Standard Transactions
 - id: p2
   unit: unit
   quantity: '1'
@@ -28,8 +26,7 @@ components:
     service: Foundry Tools
     filters:
       productName: Azure Vision
-      skuName: S1
-      meterName: S1 Image Analysis Transactions
+      meterName: Image Analysis Group 1 Transactions
 - id: p3
   unit: unit
   quantity: '1'
@@ -37,8 +34,7 @@ components:
     service: Foundry Tools
     filters:
       productName: Azure Vision
-      skuName: S1
-      meterName: S1 Read Transactions
+      meterName: S0 Transactions
 - id: p4
   unit: unit
   quantity: '1'
@@ -46,89 +42,79 @@ components:
     service: Foundry Tools
     filters:
       productName: Azure Vision
-      skuName: S1
-      meterName: S1 Tag Transactions
+      meterName: S1 Describe Transactions
 - id: p5
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Content Safety
-      skuName: Standard
-      meterName: Standard Images
+      productName: Azure Vision
+      meterName: S1 OCR Transactions
 - id: p6
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Azure Custom Vision
-      skuName: S0
-      meterName: S0 Training
+      productName: Azure Vision
+      meterName: Standard Image Analysis Transactions
 - id: p7
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Azure Custom Vision
-      skuName: S0
-      meterName: S0 Storage
+      productName: Azure Vision
+      meterName: Standard Read Transactions
 - id: p8
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Azure Document Intelligence
-      skuName: S0
-      meterName: S0 Layout Pages
+      productName: Azure Vision
+      meterName: S3 Transactions
 - id: p9
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Immersive Reader
-      skuName: S0
-      meterName: S0 Characters
+      productName: Computer Vision
+      meterName: S1 Transactions
 - id: p10
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Azure Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Computer Vision
+      meterName: S1 Group 1 Transactions
 - id: p11
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Translator Text
-      skuName: S1
-      meterName: S1 Document Characters
+      productName: Azure Translator
+      meterName: S1 Characters
 - id: p12
   unit: unit
   quantity: '1'
   price:
     service: Foundry Tools
     filters:
-      productName: Azure Language
-      skuName: Standard
-      meterName: Standard Summarization Text Records
+      productName: Azure Translator
+      meterName: Standard Characters
 - id: p13
   unit: unit
   quantity: '1'
   price:
-    service: Foundry Tools
+    service: Azure Monitor
     filters:
-      productName: Azure Speech
-      skuName: S1
-      meterName: S1 Speech To Text Batch
+      productName: Azure Monitor
+      meterName: Multi-step Web Test
 gaps:
 - id: price
   when: 'true'

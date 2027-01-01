@@ -7,74 +7,66 @@ components:
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro
-      skuName: Standard
-      meterName: Standard Monthly Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV36 VCF BYOL Node
 - id: p1
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro - GPU
-      skuName: Standard
-      meterName: Standard Monthly Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV36P VCF BYOL Node
 - id: p2
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro with 2 GPU
-      skuName: 2 GPU
-      meterName: 2 GPU Monthly Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV48 VCF BYOL Node
 - id: p3
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro 2
-      skuName: 64G2T
-      meterName: 64G2T Monthly Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV52 VCF BYOL Node
 - id: p4
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro 2
-      skuName: 256G6T2GPU
-      meterName: 256G6T2GPU Monthly Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV64 VCF BYOL Node
 - id: p5
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro R
-      skuName: Standard
-      meterName: Standard Monthly Service Fee - 1 Node
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV20 Node
 - id: p6
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge Pro R
-      skuName: Standard
-      meterName: Standard Monthly Service Fee - 1 Node + UPS
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV36 Trial Node
 - id: p7
   unit: unit
   quantity: '1'
   price:
-    service: Azure Stack Edge
+    service: Specialized Compute
     filters:
-      productName: Azure Stack Edge
-      skuName: Standard
-      meterName: Device Standard Service Fee
+      productName: Specialized Compute Azure VMware Solution
+      meterName: AV52 Trial Node
 - id: p8
   unit: unit
   quantity: '1'
@@ -82,8 +74,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Search
+      meterName: Location Insights Search
 - id: p9
   unit: unit
   quantity: '1'
@@ -91,8 +82,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Routing
+      meterName: Location Insights Routing
 - id: p10
   unit: unit
   quantity: '1'
@@ -100,8 +90,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Geolocation
+      meterName: Location Insights Geolocation
 - id: p11
   unit: unit
   quantity: '1'
@@ -109,8 +98,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Weather
+      meterName: Location Insights Time Zone
 - id: p12
   unit: unit
   quantity: '1'
@@ -118,8 +106,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Location Insights
-      meterName: Location Insights Data
+      meterName: Location Insights Weather
 - id: p13
   unit: unit
   quantity: '1'
@@ -127,8 +114,7 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Imagery Tiles
+      meterName: Location Insights Traffic
 - id: p14
   unit: unit
   quantity: '1'
@@ -136,116 +122,71 @@ components:
     service: Azure Maps
     filters:
       productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Static Map Images
+      meterName: Location Insights Spatial Calculations
 - id: p15
   unit: unit
   quantity: '1'
   price:
-    service: Azure Maps
+    service: Azure API for FHIR
     filters:
-      productName: Azure Maps
-      skuName: Maps
-      meterName: Maps Traffic Tiles
+      productName: Azure Health Data Services
+      meterName: Events
 - id: p16
   unit: unit
   quantity: '1'
   price:
-    service: Specialized Compute
+    service: Azure API for FHIR
     filters:
-      productName: Specialized Compute Azure VMware Solution
-      skuName: AV36P
-      meterName: AV36P Node
+      productName: Azure Health Data Services
+      meterName: MedTech Messages
 - id: p17
   unit: unit
   quantity: '1'
   price:
-    service: Specialized Compute
+    service: Azure API for FHIR
     filters:
-      productName: Specialized Compute Azure VMware Solution
-      skuName: AV64
-      meterName: AV64 Node
+      productName: Azure Health Data Services
+      meterName: FHIR Transformations
 - id: p18
   unit: unit
   quantity: '1'
   price:
-    service: Specialized Compute
+    service: Azure API for FHIR
     filters:
-      productName: Specialized Compute Azure VMware Solution
-      skuName: AV52 VCF BYOL
-      meterName: AV52 VCF BYOL Node
+      productName: Azure Health Data Services
+      meterName: Structured Storage
 - id: p19
   unit: unit
   quantity: '1'
   price:
-    service: Specialized Compute
+    service: Azure API for FHIR
     filters:
-      productName: Specialized Compute Azure VMware Solution
-      skuName: AV36T
-      meterName: AV36T Node
+      productName: Azure Health Data Services
+      meterName: Structured De-Id
 - id: p20
   unit: unit
   quantity: '1'
   price:
-    service: Specialized Compute
+    service: Azure API for FHIR
     filters:
-      productName: Specialized Compute Azure VMware Solution
-      skuName: AV48
-      meterName: AV48 Node
+      productName: Azure Health Data Services
+      meterName: Export Batch
 - id: p21
   unit: unit
   quantity: '1'
   price:
-    service: Voice
+    service: Data Box
     filters:
-      productName: Voice and Video Calling
-      skuName: Basic
-      meterName: Basic User Minute
+      productName: Azure Data Box Gateway
+      meterName: Standard Monthly Service Fee
 - id: p22
   unit: unit
   quantity: '1'
   price:
-    service: Voice
+    service: Azure Stack Edge
     filters:
-      productName: Call Recording
-      skuName: Mixed Audio and Video
-      meterName: Mixed Audio and Video Recording Minute
-- id: p23
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure App Testing
-    filters:
-      productName: Azure App Testing
-      skuName: Locust
-      meterName: Locust Virtual User Additional Usage
-- id: p24
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Managed Instance for Apache Cassandra
-    filters:
-      productName: Azure Managed Instance for Apache Cassandra - Compute
-      skuName: E16s_v5
-      meterName: E16s_v5 vCore
-- id: p25
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Managed Instance for Apache Cassandra
-    filters:
-      productName: Azure Managed Instance for Apache Cassandra - License
-      skuName: License
-      meterName: License vCore
-- id: p26
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Managed Instance for Apache Cassandra
-    filters:
-      productName: Azure Managed Instance for Apache Cassandra - Compute
-      skuName: DS14_v2
-      meterName: DS14_v2 vCore
+      productName: Azure Data Box Gateway
+      meterName: Standard Monthly Service Fee
 gaps:
 - id: price
   when: 'true'

@@ -7,217 +7,233 @@ components:
   unit: unit
   quantity: '1'
   price:
-    service: Azure Bot Service
+    service: Azure confidential ledger
     filters:
-      productName: Microsoft Azure Health Bot
-      skuName: Agent
-      meterName: Agent Action
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p1
   unit: unit
   quantity: '1'
   price:
-    service: Azure Bot Service
+    service: Ledger
     filters:
-      productName: Microsoft Azure Health Bot
-      skuName: Healthcare agent
-      meterName: PAYGO Actions
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p2
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Azure Blockchain
     filters:
-      productName: Azure Health Data Services
-      skuName: FHIR Service
-      meterName: FHIR Service API Requests
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p3
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Azure Blockchain Service
     filters:
-      productName: Azure Health Data Services
-      skuName: DICOM
-      meterName: DICOM Blob Storage
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p4
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Blockchain
     filters:
-      productName: Azure Health Data Services
-      skuName: Standard
-      meterName: Standard API Requests
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p5
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Microsoft Azure Attestation
     filters:
-      productName: Azure Health Data Services
-      skuName: Standard
-      meterName: Standard Blob Storage
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p6
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Azure Attestation
     filters:
-      productName: Azure Health Data Services
-      skuName: Standard
-      meterName: Standard Events
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p7
   unit: unit
   quantity: '1'
   price:
-    service: Azure API for FHIR
+    service: Azure Ledger
     filters:
-      productName: Azure Health Data Services Workspace
-      skuName: Standard
-      meterName: Standard Structured Storage
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p8
   unit: unit
   quantity: '1'
   price:
-    service: Microsoft Azure Confidential Ledger
+    service: Azure Managed CCF
     filters:
-      productName: Microsoft Azure Confidential Ledger
-      skuName: Standard
-      meterName: Standard Ledger
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p9
   unit: unit
   quantity: '1'
   price:
-    service: Azure Confidential Computing
+    service: Azure Managed Confidential Consortium Framework
     filters:
-      productName: Azure Confidential Ledger
-      skuName: Standard
-      meterName: Standard Ledger
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p10
   unit: unit
   quantity: '1'
   price:
-    service: Confidential Computing
+    service: Azure Security
     filters:
       productName: Confidential Ledger
-      skuName: Standard
-      meterName: Standard Ledger
+      meterName: Confidential Ledger Instance
 - id: p11
   unit: unit
   quantity: '1'
   price:
-    service: Managed CCF
+    service: Azure Confidential Ledgers
     filters:
-      productName: Managed CCF
-      skuName: Standard
-      meterName: Standard Node
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p12
   unit: unit
   quantity: '1'
   price:
-    service: Azure Video Analyzer
+    service: Microsoft Confidential Ledger
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Confidential Ledger
+      meterName: Confidential Ledger Instance
 - id: p13
   unit: unit
   quantity: '1'
   price:
-    service: Media Services
+    service: Azure Dev Box
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
 - id: p14
   unit: unit
   quantity: '1'
   price:
-    service: Azure Media Services
+    service: DevBox
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
 - id: p15
   unit: unit
   quantity: '1'
   price:
-    service: Azure Applied AI Services
+    service: Microsoft DevBox
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
 - id: p16
   unit: unit
   quantity: '1'
   price:
-    service: Video Indexer
+    service: Dev Center
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
 - id: p17
   unit: unit
   quantity: '1'
   price:
-    service: Azure AI Video Indexer
+    service: Azure DevCenter
     filters:
-      productName: Video Indexer
-      skuName: Standard
-      meterName: Standard Video Analysis Minutes
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
 - id: p18
   unit: unit
   quantity: '1'
   price:
-    service: Dev Box
+    service: DevCenter
     filters:
-      productName: Dev Box
-      skuName: 8 vCPU 32 GB
+      productName: Microsoft Dev Box
       meterName: 8 vCPU 32 GB Compute
 - id: p19
   unit: unit
   quantity: '1'
   price:
-    service: Microsoft Dev Center
+    service: Microsoft DevCenter
     filters:
       productName: Microsoft Dev Box
-      skuName: 8 vCPU 32 GB
       meterName: 8 vCPU 32 GB Compute
 - id: p20
   unit: unit
   quantity: '1'
   price:
-    service: Azure Dev Center
+    service: Azure DevOps
     filters:
       productName: Microsoft Dev Box
-      skuName: 8 vCPU 32 GB
       meterName: 8 vCPU 32 GB Compute
 - id: p21
   unit: unit
   quantity: '1'
   price:
-    service: Azure Deployment Environments
+    service: Azure Lab Services
     filters:
       productName: Microsoft Dev Box
-      skuName: 8 vCPU 32 GB
       meterName: 8 vCPU 32 GB Compute
 - id: p22
   unit: unit
   quantity: '1'
   price:
-    service: Windows 365
+    service: Windows Virtual Desktop
     filters:
       productName: Microsoft Dev Box
-      skuName: 8 vCPU 32 GB
       meterName: 8 vCPU 32 GB Compute
 - id: p23
   unit: unit
   quantity: '1'
   price:
-    service: Microsoft Developer Box
+    service: Azure Virtual Desktop
     filters:
       productName: Microsoft Dev Box
-      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p24
+  unit: unit
+  quantity: '1'
+  price:
+    service: Visual Studio
+    filters:
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
+- id: p25
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev box
+    filters:
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
+- id: p26
+  unit: unit
+  quantity: '1'
+  price:
+    service: Project Fidalgo
+    filters:
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
+- id: p27
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure DevTest Labs
+    filters:
+      productName: Microsoft Dev Box
+      meterName: 8 vCPU 32 GB Compute
+- id: p28
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev Box Compute
+    filters:
+      productName: Microsoft Dev Box
       meterName: 8 vCPU 32 GB Compute
 gaps:
 - id: price

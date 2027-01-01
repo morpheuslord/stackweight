@@ -159,3 +159,91 @@
   stack:
     azurerm_log_analytics_workspace.w: {sku: CapacityReservation, reservation_capacity_in_gb_per_day: 100, retention_in_days: 30, has_sentinel: true}
   expect: {total: '9003.33'}
+
+- id: cassandra-node-markup
+  source: https://learn.microsoft.com/en-us/azure/managed-instance-apache-cassandra/faq
+  read: '2027-01-01'
+  says: 'Charges are the cost of the machine with a small markup: three Standard_D16s_v5, $0.768 an hour each as machines'
+  stack:
+    azurerm_cosmosdb_cassandra_datacenter.d: {node_count: 3, disk_count: 4, disk_sku: P30, sku_name: Standard_D16s_v5}
+  expect: {lines: {node_hours: '1900'}, within_percent: 25}
+
+- id: communication-chat
+  source: https://learn.microsoft.com/en-us/azure/communication-services/concepts/pricing
+  read: '2027-01-01'
+  says: 'A group chat of 158 messages: $0.1264; here 100 such chats'
+  stack:
+    azurerm_communication_service.c: {data_location: United States}
+  usage:
+    azurerm_communication_service.c: {chat_messages_per_month: 15800}
+  expect: {total: '12.64'}
+
+- id: communication-group-call
+  source: https://learn.microsoft.com/en-us/azure/communication-services/concepts/pricing
+  read: '2027-01-01'
+  says: 'Two people for 60 minutes and one for 43: 163 minutes at $0.004, $0.652; here 100 such calls'
+  stack:
+    azurerm_communication_service.c: {data_location: United States}
+  usage:
+    azurerm_communication_service.c: {call_participant_minutes_per_month: 16300}
+  expect: {total: '65.20'}
+
+- id: communication-call-recording
+  source: https://learn.microsoft.com/en-us/azure/communication-services/concepts/pricing
+  read: '2027-01-01'
+  says: 'A video call of 60 minutes recorded: 60 x $0.01 = $0.60; here 100 such calls'
+  stack:
+    azurerm_communication_service.c: {data_location: United States}
+  usage:
+    azurerm_communication_service.c: {recorded_call_minutes_per_month: 6000}
+  expect: {total: '60.00'}
+
+- id: communication-email
+  source: https://learn.microsoft.com/en-us/azure/communication-services/concepts/email-pricing
+  read: '2027-01-01'
+  says: '100 e-mails of 1 MB a day for 30 days: 3,000 x $0.00025 = $0.75 and 3,000 MB x $0.00012 = $0.36'
+  stack:
+    azurerm_communication_service.c: {data_location: United States}
+  usage:
+    azurerm_communication_service.c: {emails_sent_per_month: 3000, email_bytes_sent_per_month: 3145728000}
+  expect: {lines: {emails: '0.75', email_data: '0.36'}}
+
+- id: healthcare-agent-actions
+  source: https://learn.microsoft.com/en-us/azure/health-bot/pricing-details
+  read: '2027-01-01'
+  says: 'The Agent tier (C1): every action is billed at $0.01; here 10,000'
+  stack:
+    azurerm_healthbot.b: {sku_name: C1}
+  usage:
+    azurerm_healthbot.b: {agent_actions_per_month: 10000}
+  expect: {total: '100.00'}
+
+- id: healthcare-agent-standard
+  source: https://learn.microsoft.com/en-us/azure/health-bot/pricing-details
+  read: '2027-01-01'
+  says: 'The older Standard tier (S1): $500 a month, $2.50 for 1,000 more messages and $0.18 for a medical unit; here 4,000 and 100 more'
+  stack:
+    azurerm_healthbot.b: {sku_name: S1}
+  usage:
+    azurerm_healthbot.b: {messages_over_limit_per_month: 4000, medical_units_over_limit_per_month: 100}
+  expect: {total: '528.00'}
+
+- id: graph-sensitivity-label
+  source: https://learn.microsoft.com/en-us/graph/metered-api-list
+  read: '2027-01-01'
+  says: 'assignSensitivityLabel: $0.00185 a call; here 10,000'
+  stack:
+    azurerm_graph_services_account.g: {application_id: x}
+  usage:
+    azurerm_graph_services_account.g: {sensitivity_label_calls_per_month: 10000}
+  expect: {total: '18.50'}
+
+- id: load-testing-virtual-user-hours
+  source: https://learn.microsoft.com/en-us/answers/questions/5533172/azure-loat-testing-pricing
+  read: '2027-01-01'
+  says: 'Answers on Microsoft Q&A: $0.15 for each of the first 10,000 virtual user hours of a month and $0.06 above; here 12,000'
+  stack:
+    azurerm_load_test.t: {name: t}
+  usage:
+    azurerm_load_test.t: {virtual_user_hours_per_month: 12000}
+  expect: {total: '1620.00'}

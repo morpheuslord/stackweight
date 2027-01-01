@@ -10,7 +10,6 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 Inpt Glbl
       meterName: GPT 5 Inpt Glbl 1M Tokens
 - id: p1
   unit: unit
@@ -19,7 +18,6 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 outpt Glbl
       meterName: GPT 5 outpt Glbl 1M Tokens
 - id: p2
   unit: unit
@@ -28,7 +26,6 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 Inpt DZone
       meterName: GPT 5 Inpt DZone 1M Tokens
 - id: p3
   unit: unit
@@ -37,8 +34,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 Mini outpt Glbl
-      meterName: GPT 5 Mini outpt Glbl 1M Tokens
+      meterName: GPT 5 outpt DZone 1M Tokens
 - id: p4
   unit: unit
   quantity: '1'
@@ -46,8 +42,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 Nano Inpt Glbl
-      meterName: GPT 5 Nano Inpt Glbl 1M Tokens
+      meterName: GPT 5 Mini Inpt Glbl 1M Tokens
 - id: p5
   unit: unit
   quantity: '1'
@@ -55,8 +50,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5 Nano outpt Glbl
-      meterName: GPT 5 Nano outpt Glbl 1M Tokens
+      meterName: GPT 5 Mini outpt Glbl 1M Tokens
 - id: p6
   unit: unit
   quantity: '1'
@@ -64,8 +58,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5.1 inp Glbl
-      meterName: GPT 5.1 inp Glbl 1M Tokens
+      meterName: GPT 5 Mini Inpt DZone 1M Tokens
 - id: p7
   unit: unit
   quantity: '1'
@@ -73,8 +66,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5.1 outp Glbl
-      meterName: GPT 5.1 outp Glbl 1M Tokens
+      meterName: GPT 5 Mini outpt DZone 1M Tokens
 - id: p8
   unit: unit
   quantity: '1'
@@ -82,8 +74,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5.2 inp Glbl
-      meterName: GPT 5.2 inp Glbl 1M Tokens
+      meterName: GPT 5 Nano Inpt Glbl 1M Tokens
 - id: p9
   unit: unit
   quantity: '1'
@@ -91,8 +82,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: GPT 5.2 outp Glbl
-      meterName: GPT 5.2 outp Glbl 1M Tokens
+      meterName: GPT 5 Nano outpt Glbl 1M Tokens
 - id: p10
   unit: unit
   quantity: '1'
@@ -100,8 +90,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.4 Inp Gl
-      meterName: 5.4 Inp Gl 1M Tokens
+      meterName: GPT 5 Nano Inpt DZone 1M Tokens
 - id: p11
   unit: unit
   quantity: '1'
@@ -109,8 +98,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.4 Outp Gl
-      meterName: 5.4 Outp Gl 1M Tokens
+      meterName: GPT 5 Nano outpt DZone 1M Tokens
 - id: p12
   unit: unit
   quantity: '1'
@@ -118,8 +106,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.4 mini Outp Gl
-      meterName: 5.4 mini Outp Gl 1M Tokens
+      meterName: GPT 5.1 inp Gl 1M Tokens
 - id: p13
   unit: unit
   quantity: '1'
@@ -127,8 +114,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.4 nano Inp Gl
-      meterName: 5.4 nano Inp Gl 1M Tokens
+      meterName: GPT 5.1 opt Gl 1M Tokens
 - id: p14
   unit: unit
   quantity: '1'
@@ -136,8 +122,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.4 nano Outp Gl
-      meterName: 5.4 nano Outp Gl 1M Tokens
+      meterName: GPT 5.1 inp Dz 1M Tokens
 - id: p15
   unit: unit
   quantity: '1'
@@ -145,8 +130,7 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.5 Inp Gl
-      meterName: 5.5 Inp Gl 1M Tokens
+      meterName: GPT 5.1 opt Dz 1M Tokens
 - id: p16
   unit: unit
   quantity: '1'
@@ -154,8 +138,199 @@ components:
     service: Foundry Models
     filters:
       productName: Azure OpenAI GPT5
-      skuName: 5.5 Outp Gl
-      meterName: 5.5 Outp Gl 1M Tokens
+      meterName: GPT 5.2 inp Gl 1M Tokens
+- id: p17
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: GPT 5.2 opt Gl 1M Tokens
+- id: p18
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: GPT 5.2 inp Dz 1M Tokens
+- id: p19
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: GPT 5.2 opt Dz 1M Tokens
+- id: p20
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 inp Gl 1M Tokens
+- id: p21
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 opt Gl 1M Tokens
+- id: p22
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 inp Dz 1M Tokens
+- id: p23
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 opt Dz 1M Tokens
+- id: p24
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 mini Inp Gl 1M Tokens
+- id: p25
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 mini Opt Gl 1M Tokens
+- id: p26
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 mini Inp Dz 1M Tokens
+- id: p27
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 mini Opt Dz 1M Tokens
+- id: p28
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 nano Inp Gl 1M Tokens
+- id: p29
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 nano Opt Gl 1M Tokens
+- id: p30
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 nano Inp Dz 1M Tokens
+- id: p31
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      meterName: 5.4 nano Opt Dz 1M Tokens
+- id: p32
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-small-glbl Tokens
+- id: p33
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-small-datazone Tokens
+- id: p34
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-small-regional Tokens
+- id: p35
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-large-glbl Tokens
+- id: p36
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-large-datazone Tokens
+- id: p37
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: text-embedding-3-large-regional Tokens
+- id: p38
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: embedding-ada-glbl Tokens
+- id: p39
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: embedding-ada-datazone Tokens
+- id: p40
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      meterName: embedding-ada-regional Tokens
 gaps:
 - id: price
   when: 'true'

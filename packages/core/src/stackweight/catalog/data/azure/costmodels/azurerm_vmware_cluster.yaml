@@ -1,14 +1,29 @@
-# azurerm_vmware_cluster: more hosts of a private cloud by the hour.
+# azurerm_vmware_cluster: more hosts of a private cloud by the hour, without the licence of VMware
+# Cloud Foundation that you bring.
 type: azurerm_vmware_cluster
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-vmware/
+  - https://learn.microsoft.com/en-us/azure/azure-vmware/license-included-service-retirement
 components:
   - id: host_hours
     unit: host-hour
     quantity: "month_hours * attrs.cluster_node_count"
+    when: "attrs.sku_name in ['av36', 'av36p', 'av48', 'av52', 'av64']"
     price:
       service: Specialized Compute
       filters:
         productName: Specialized Compute Azure VMware Solution
-        skuName: "${attrs.sku_name.replace('av', 'AV').replace('p', 'P').replace('t', 'T')}"
+        meterName: "${attrs.sku_name.replace('av', 'AV').replace('p', 'P')} VCF BYOL Node"
+gaps:
+  - id: vcf_licence
+    when: "attrs.sku_name in ['av36', 'av36p', 'av48', 'av52', 'av64']"
+    reason: >-
+      the hosts are priced without VMware Cloud Foundation, as Microsoft no longer sells it
+      with them; add your subscription from Broadcom for the cores of each host as an
+      outside service
+  - id: host
+    when: "!(attrs.sku_name in ['av36', 'av36p', 'av48', 'av52', 'av64'])"
+    reason: >-
+      the price list has no price for a trial host or an AV20; add your price for the host
+      as an outside service

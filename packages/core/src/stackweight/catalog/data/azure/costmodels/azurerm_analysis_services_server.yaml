@@ -11,7 +11,7 @@ components:
     price:
       service: Azure Analysis Services
       filters:
-        meterName: "${attrs.sku.replace('v2', ' v2')}"
+        meterName: "${attrs.sku == 'D1' ? 'Developer' : attrs.sku.replace('v2', ' v2')}"
   - id: replica_hours
     unit: hour
     quantity: "month_hours * usage.query_replicas"

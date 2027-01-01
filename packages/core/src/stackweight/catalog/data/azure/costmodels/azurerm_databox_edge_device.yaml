@@ -1,12 +1,36 @@
-# azurerm_databox_edge_device: a monthly subscription for the device.
+# azurerm_databox_edge_device: a subscription for the device, billed by the day. EdgeP is an Azure
+# Stack Edge Pro with one or two GPUs, EdgePR a Pro R and EdgeMR a Mini R. Shipping is paid once and
+# is not in a month.
 type: azurerm_databox_edge_device
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/azure-stack/edge/
-components: []
+tables:
+  products:
+    EdgeP_Base: Azure Stack Edge Pro
+    EdgeP_High: Azure Stack Edge Pro
+    EdgePR_Base: Azure Stack Edge Pro R
+    EdgePR_Base_UPS: Azure Stack Edge Pro R
+    EdgeMR_Mini: Azure Stack Edge Mini R
+  fees:
+    EdgeP_Base: Standard Monthly Service Fee - 1 GPU
+    EdgeP_High: Standard Monthly Service Fee - 2 GPU
+    EdgePR_Base: Standard Monthly Service Fee - 1 Node
+    EdgePR_Base_UPS: Standard Monthly Service Fee - 1 Node + UPS
+    EdgeMR_Mini: Standard Monthly Service Fee
+components:
+  - id: device_days
+    unit: day
+    quantity: "month_hours / 24.0"
+    when: "attrs.sku_name.part('-', 0) in tables.fees"
+    price:
+      service: Azure Stack Edge
+      filters:
+        productName: "${tables.products[attrs.sku_name.part('-', 0)]}"
+        meterName: "${tables.fees[attrs.sku_name.part('-', 0)]}"
 gaps:
-  - id: price
-    when: "true"
+  - id: model
+    when: "!(attrs.sku_name.part('-', 0) in tables.fees)"
     reason: >-
-      the device has a monthly price by model and a one-time shipping fee; add them from the Azure
-      Stack Edge page as an outside service
+      the price list does not say which device this code name stands for; add its monthly
+      price from the Azure Stack Edge page as an outside service

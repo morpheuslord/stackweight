@@ -1,12 +1,65 @@
-# azurerm_video_indexer_account: minutes of video and audio it indexes.
+# azurerm_video_indexer_account: each minute it indexes, by preset.
 type: azurerm_video_indexer_account
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/video-indexer/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the account bills each minute it indexes by preset; add your minutes with the rates of the
-      Video Indexer page as an outside service
+components:
+  - id: basic_video_minutes
+    unit: minute
+    quantity: "usage.basic_video_minutes_per_month"
+    usage_keys: [basic_video_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Basic Video Indexing Analysis Input Content Minutes
+  - id: standard_video_minutes
+    unit: minute
+    quantity: "usage.standard_video_minutes_per_month"
+    usage_keys: [standard_video_minutes_per_month]
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Standard Video Indexing Analysis Input Content Minutes
+  - id: advanced_video_minutes
+    unit: minute
+    quantity: "usage.advanced_video_minutes_per_month"
+    usage_keys: [advanced_video_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Advanced Video Indexing Analysis Input Content Minutes
+  - id: basic_audio_minutes
+    unit: minute
+    quantity: "usage.basic_audio_minutes_per_month"
+    usage_keys: [basic_audio_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Basic Audio Indexing Analysis Input Content Minutes
+  - id: standard_audio_minutes
+    unit: minute
+    quantity: "usage.standard_audio_minutes_per_month"
+    usage_keys: [standard_audio_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Standard Audio Indexing Analysis Input Content Minutes
+  - id: advanced_audio_minutes
+    unit: minute
+    quantity: "usage.advanced_audio_minutes_per_month"
+    usage_keys: [advanced_audio_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Video Indexer
+        meterName: Advanced Audio Indexing Analysis Input Content Minutes

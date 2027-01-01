@@ -575,6 +575,50 @@
   description: 1 when no App Service plan is in the environment, otherwise 0
 - key: relay_hours_per_month
   description: Hours that WCF relays are open a month, all relays added up
+- key: map_tiles_per_month
+  description: Transactions for map tiles a month; 15 tiles count as one
+- key: imagery_tiles_per_month
+  description: Transactions for satellite tiles a month; 15 tiles count as one
+- key: static_map_images_per_month
+  description: Map pictures asked for a month
+- key: searches_per_month
+  description: Searches for places and addresses a month
+- key: route_requests_per_month
+  description: Routes worked out a month
+- key: basic_video_minutes_per_month
+  description: Minutes of video indexed a month with the basic preset
+- key: basic_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the basic preset
+- key: standard_video_minutes_per_month
+  description: Minutes of video indexed a month with the standard preset
+- key: standard_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the standard preset
+- key: advanced_video_minutes_per_month
+  description: Minutes of video indexed a month with the advanced preset
+- key: advanced_audio_minutes_per_month
+  description: Minutes of audio indexed a month with the advanced preset
+- key: transcribed_hours_per_month
+  description: Hours of speech turned into text a month
+- key: synthesized_characters_per_month
+  description: Characters turned into speech a month
+- key: text_records_per_month
+  description: Text records a month; one is up to 1,000 characters
+- key: translated_characters_per_month
+  description: Characters translated a month, each target language counted
+- key: read_pages_per_month
+  description: Pages a month whose text is read
+- key: prebuilt_pages_per_month
+  description: Pages a month read with a ready-made model such as invoices
+- key: face_calls_per_month
+  description: Calls of the Face service a month
+- key: moderated_text_records_per_month
+  description: Text records checked for harmful content a month; one is up to 1,000 characters
+- key: moderated_images_per_month
+  description: Pictures checked for harmful content a month
+- key: predictions_per_month
+  description: Predictions of your own vision model a month
+- key: read_characters_per_month
+  description: Characters read out by Immersive Reader a month
 - key: query_replicas
   description: Query replicas of an Analysis Services server, without the server itself
 - key: arc_cluster_vcpus

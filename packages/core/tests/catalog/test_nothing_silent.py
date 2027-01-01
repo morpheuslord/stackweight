@@ -19,13 +19,17 @@ CATALOG: Final = Catalog.load_builtin()
 REGIONS: Final = {"aws": "us-east-1", "azure": "westeurope", "gcp": "europe-west1"}
 
 STILL_LEFT_OUT: Final = {
+    ("azurerm_analysis_services_server", "replica_hours"): "query replicas, which no code names",
     ("azurerm_cosmosdb_account", "provisioned_throughput"): "priced on its databases",
+    ("azurerm_healthbot", "extra_medical_units"): "above 1,000 a month",
+    ("azurerm_healthbot", "extra_messages"): "above 10,000 a month",
     ("azurerm_mssql_database", "backup_storage"): "only what is beyond the size of the data",
     ("azurerm_security_center_subscription_pricing", "storage_transactions"): "above a limit",
     ("azurerm_security_center_subscription_pricing", "image_scans"): "above a limit",
     ("azurerm_signalr_service", "messages"): "above a million a day for each unit",
     ("azurerm_storage_account", "early_deletion"): "depends on what people delete",
     ("azurerm_virtual_network_gateway", "extra_point_to_site"): "above 128 connections",
+    ("azurerm_web_pubsub", "messages"): "above a million a day for each unit",
     ("google_container_cluster", "pod_storage"): "above what each pod gets",
 }
 """Charges the settings allow but do not cause; the page "What is missing" lists them too."""

@@ -13,7 +13,7 @@ components:
       service: Azure Managed Instance for Apache Cassandra
       filters:
         productName: Azure Managed Instance for Apache Cassandra - Compute
-        skuName: "${attrs.sku_name.replace('Standard_', '')}"
+        skuName: "${attrs.sku_name.endsWith('_v5') ? 'Apache_Cassandra_' + attrs.sku_name : attrs.sku_name.replace('Standard_', '')}"
   - id: disks
     unit: disk-month
     quantity: "(has(attrs.node_count) ? attrs.node_count : 3) * (has(attrs.disk_count) ? attrs.disk_count : 4)"
