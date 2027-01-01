@@ -1153,13 +1153,13 @@
   expect: {total: '378.32'}
 - id: flexible-scale-sets
   source: https://azure.microsoft.com/en-us/pricing/details/virtual-machine-scale-sets/linux/
-  read: '2026-12-29'
-  says: "Ten machines D2s v3, two always regular and half of the rest: six at 0.096 dollars an hour and four spot at 0.019277, each with a P4 disk at 5.28; two Windows spot machines at 0.037581 with an E10 disk at 9.60 and a data disk P10 at 19.71. By hand from the price list."
+  read: '2027-01-01'
+  says: "Ten machines D2s v3, two always regular and half of the rest: six at 0.096 dollars an hour and four spot at 0.017741, each with a P4 disk at 5.28; two Windows spot machines at 0.034742 with an E10 disk at 9.60 and a data disk P10 at 19.71. By hand from the price list. Azure changes its Spot prices in some months, so a difference of 5% is allowed."
   stack:
     azurerm_orchestrated_virtual_machine_scale_set.m: {sku_name: Standard_D2s_v3, instances: 10, priority: Spot, priority_mix: [{base_regular_count: 2, regular_percentage_above_base: 50}], os_disk: [{storage_account_type: Premium_LRS, disk_size_gb: 30}]}
     azurerm_orchestrated_virtual_machine_scale_set.w: {sku_name: Standard_D2s_v3, instances: 2, priority: Spot, os_profile: [{windows_configuration: [{}]}], os_disk: [{storage_account_type: StandardSSD_LRS, disk_size_gb: 127}], data_disk: [{storage_account_type: Premium_LRS, disk_size_gb: 100}]}
     azurerm_orchestrated_virtual_machine_scale_set.e: {}
-  expect: {total: '643.06'}
+  expect: {total: '634.43', within_percent: 5}
 - id: wcf-relays
   source: https://azure.microsoft.com/en-us/pricing/details/service-bus/
   read: '2026-12-29'

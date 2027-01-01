@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import httpx
@@ -149,6 +150,41 @@ def test_azure_skips_other_currencies(fake_time):
     respx.get(URL).mock(return_value=httpx.Response(200, json={"Items": [item]}))
     with httpx.Client() as client:
         assert list(fetcher(client, fake_time).fetch({"Storage"}, None)) == []
+
+
+def _spot(price: float, start: str, end: str | None = None) -> dict[str, object]:
+    dates = {"effectiveStartDate": start, **({"effectiveEndDate": end} if end else {})}
+    return {
+        "currencyCode": "USD",
+        "type": "Consumption",
+        "retailPrice": price,
+        "unitOfMeasure": "1 Hour",
+        "armRegionName": "eastus",
+        "meterId": "spot",
+        **dates,
+    }
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("now", "price"),
+    [
+        (datetime(2026, 12, 31, 23, 58, tzinfo=UTC), "0.019277"),
+        (datetime(2027, 1, 1, tzinfo=UTC), "0.017741"),
+    ],
+)
+def test_azure_takes_the_price_that_holds_now(fake_time, now, price):
+    """A price that changed stands twice in the list, the old one with its end."""
+    items = [
+        _spot(0.019277, "2026-12-01T00:00:00Z", "2026-12-31T23:59:00Z"),
+        _spot(0.017741, "2027-01-01T00:00:00Z"),
+    ]
+    respx.get(URL).mock(return_value=httpx.Response(200, json={"Items": items}))
+    with httpx.Client() as client:
+        http = PoliteHttp(client, sleep=fake_time.sleep, clock=fake_time.clock)
+        source = AzureRetailFetcher(client, http=http, now=lambda: now)
+        rows = list(source.fetch({"Virtual Machines"}, None))
+    assert [row.usd_per_unit for row in rows] == [Decimal(price)]
 
 
 def test_odata_quotes_are_doubled():

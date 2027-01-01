@@ -33,6 +33,9 @@ came before it are summed up in its entry.
 
 ### Fixed
 
+- A price that Azure changes at the turn of a month showed as not priced. Azure's list then holds the old price and the new one side by
+  side, and both fitted. Only the one that holds on the day of the pull is taken now. Spot machines were hit first, on 1 January 2027.
+  Every version so far has this fault, and the next pull after the upgrade puts it right.
 - The weekly check of Azure's prices stopped at the first file of figures in which one differed. It compares every file now, and
   names a price that Azure files outside any region when the catalog would look for it in one.
 

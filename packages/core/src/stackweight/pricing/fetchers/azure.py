@@ -24,8 +24,8 @@ reservation term, as the API returns them.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from datetime import date
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
@@ -99,8 +99,10 @@ class AzureRetailFetcher:
         *,
         url: str = DEFAULT_URL,
         http: PoliteHttp | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         """Keep the client and limiter; nothing is fetched until :meth:`fetch`."""
+        self._now = now
         self._url = require_https(url)
         self._http = http or PoliteHttp(client, rate_limit_per_s=rate_limit_per_s)
 
@@ -154,6 +156,7 @@ class AzureRetailFetcher:
                 loop.
         """
         seen: set[str] = set()
+        now = self._now()
         url: str | None = require_same_origin(page_url, self._url)
         while url:
             if url in seen:
@@ -170,12 +173,28 @@ class AzureRetailFetcher:
                 raise FetchError(msg, resume_from=url)
             for item in items:
                 if isinstance(item, dict):
-                    yield from _rows(item, service)
+                    yield from _rows(item, service, now)
             link = page.get("NextPageLink")
             url = require_same_origin(link, self._url) if isinstance(link, str) and link else None
 
 
-def _rows(item: dict[str, Any], service: str) -> Iterator[PriceRow]:
+def _in_force(item: dict[str, Any], now: datetime) -> bool:
+    """Say whether a price holds at ``now``.
+
+    When a price changes, the list holds the old one and the new one side by side, the old one
+    with the minute it ended. Both would fit a filter, and then neither is taken.
+    """
+    start, end = (text(item.get(key)) for key in ("effectiveStartDate", "effectiveEndDate"))
+    ended = end and _moment(end) + timedelta(minutes=1) <= now
+    return not ended and not (start and _moment(start) > now)
+
+
+def _moment(written: str) -> datetime:
+    moment = datetime.fromisoformat(written)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _rows(item: dict[str, Any], service: str, now: datetime) -> Iterator[PriceRow]:
     term = _TERMS.get(text(item.get("type")))
     if term is None or item.get("currencyCode") != "USD":
         return
@@ -183,6 +202,8 @@ def _rows(item: dict[str, Any], service: str) -> Iterator[PriceRow]:
     meter = text(item.get("meterId"))
     sku = meter if term == "on_demand" else f"{meter}/{text(item.get('reservationTerm'))}"
     try:
+        if not _in_force(item, now):
+            return
         effective = date.fromisoformat(text(item.get("effectiveStartDate"))[:10])
         tier_start = _money(item.get("tierMinimumUnits") or 0)
         region = text(item.get("armRegionName")) or "global"
