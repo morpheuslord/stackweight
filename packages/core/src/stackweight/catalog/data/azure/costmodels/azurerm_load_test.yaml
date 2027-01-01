@@ -1,13 +1,46 @@
-# azurerm_load_test: a monthly fee for the first resource with 50 virtual user hours, and each hour
-# beyond.
 type: azurerm_load_test
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/load-testing/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/load-testing/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Load Testing
+    filters:
+      productName: Azure Load Testing
+      skuName: Standard
+      meterName: Standard Virtual User Hour
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Load Testing
+    filters:
+      productName: Azure Load Testing
+      skuName: Standard
+      meterName: Standard Monthly Fee
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure App Testing
+    filters:
+      productName: Azure App Testing
+      skuName: Load Testing
+      meterName: Load Testing Virtual User Hour
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure App Testing
+    filters:
+      productName: Azure App Testing
+      skuName: Playwright
+      meterName: Linux Test Minutes
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      load testing bills the hours of virtual users beyond those included in a monthly fee; add both
-      from the Azure Load Testing page as an outside service
+- id: price
+  when: 'true'
+  reason: load testing bills the hours of virtual users beyond those included in a
+    monthly fee; add both from the Azure Load Testing page as an outside service

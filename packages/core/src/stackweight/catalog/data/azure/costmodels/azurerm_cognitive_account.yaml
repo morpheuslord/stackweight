@@ -1,12 +1,109 @@
-# azurerm_cognitive_account: AI services bill by request, character, image or token, by kind.
 type: azurerm_cognitive_account
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/cognitive-services/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Speech
+      skuName: S1
+      meterName: S1 Speech To Text
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Speech
+      skuName: S1
+      meterName: S1 Neural Text To Speech Characters
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Language
+      skuName: Standard
+      meterName: Standard Text Records
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Translator Text
+      skuName: S1
+      meterName: S1 Characters
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Document Intelligence
+      skuName: S0
+      meterName: S0 Read Pages
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Document Intelligence
+      skuName: S0
+      meterName: S0 Pre-built Pages
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Computer Vision
+      skuName: S1
+      meterName: S1 Transactions
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Face
+      skuName: Standard
+      meterName: Standard Transactions
+- id: p8
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Content Safety
+      skuName: Standard
+      meterName: Standard Text Records
+- id: p9
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Custom Vision
+      skuName: Standard
+      meterName: Standard Prediction Transactions
+- id: p10
+  unit: unit
+  quantity: '1'
+  price:
+    service: Cognitive Services
+    filters:
+      productName: Translator Text
+      skuName: S1
+      meterName: S1 Characters
 gaps:
-  - id: price
-    when: "!(has(attrs.sku_name) && attrs.sku_name == 'F0')"
-    reason: >-
-      each kind of AI service has its own unit; add the calls or tokens you expect as an
-      outside service with the price from its page
+- id: price
+  when: '!(has(attrs.sku_name) && attrs.sku_name == ''F0'')'
+  reason: each kind of AI service has its own unit; add the calls or tokens you expect
+    as an outside service with the price from its page

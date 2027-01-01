@@ -1,13 +1,46 @@
-# azurerm_analysis_services_server: units by the hour, by its SKU, for each replica that answers
-# queries.
 type: azurerm_analysis_services_server
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/analysis-services/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/analysis-services/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Analysis Services
+    filters:
+      productName: Azure Analysis Services
+      skuName: S1
+      meterName: S1
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Analysis Services
+    filters:
+      productName: Azure Analysis Services
+      skuName: S8 v2
+      meterName: S8 v2
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Analysis Services
+    filters:
+      productName: Azure Analysis Services
+      skuName: S1 Scale-Out
+      meterName: S1 Scale-Out
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Analysis Services
+    filters:
+      productName: Azure Analysis Services
+      skuName: B1
+      meterName: B1
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the server has an hourly price by its SKU, once more for each replica; add it with the price
-      from the Analysis Services page as an outside service
+- id: price
+  when: 'true'
+  reason: the server has an hourly price by its SKU, once more for each replica; add
+    it with the price from the Analysis Services page as an outside service

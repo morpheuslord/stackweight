@@ -1,12 +1,28 @@
-# azurerm_iot_security_solution: devices of the hub by the month, and messages.
 type: azurerm_iot_security_solution
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/iot-defender/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/iot-defender/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure IoT Security
+    filters:
+      productName: Azure Defender for IoT
+      skuName: Standard
+      meterName: Standard Device
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure IoT Security
+    filters:
+      productName: Azure Defender for IoT
+      skuName: Standard
+      meterName: Standard Messages
 gaps:
-  - id: price
-    when: "!(has(attrs.enabled) && !attrs.enabled)"
-    reason: >-
-      Defender for IoT bills the devices or messages of the hub; add them with the rates of its page
-      as an outside service
+- id: price
+  when: '!(has(attrs.enabled) && !attrs.enabled)'
+  reason: Defender for IoT bills the devices or messages of the hub; add them with
+    the rates of its page as an outside service

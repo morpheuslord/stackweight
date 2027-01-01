@@ -1,12 +1,37 @@
-# azurerm_trusted_signing_account: a monthly price by tier with a number of signatures.
 type: azurerm_trusted_signing_account
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/trusted-signing/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/trusted-signing/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Trusted Signing
+    filters:
+      productName: Trusted Signing
+      skuName: Basic
+      meterName: Basic Account
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Trusted Signing
+    filters:
+      productName: Trusted Signing
+      skuName: Premium
+      meterName: Premium Signatures Overage
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Artifact Signing
+    filters:
+      productName: Azure Artifact Signing
+      skuName: Basic
+      meterName: Basic Account
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the account has a monthly price by tier that includes a number of signatures; add it from the
-      Artifact Signing page as an outside service
+- id: price
+  when: 'true'
+  reason: the account has a monthly price by tier that includes a number of signatures;
+    add it from the Artifact Signing page as an outside service

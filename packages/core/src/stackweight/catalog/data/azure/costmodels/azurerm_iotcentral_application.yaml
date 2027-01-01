@@ -1,12 +1,37 @@
-# azurerm_iotcentral_application: devices by the month and tier.
 type: azurerm_iotcentral_application
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/iot-central/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/iot-central/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: IoT Central
+    filters:
+      productName: IoT Central
+      skuName: Standard Tier 2
+      meterName: Standard Tier 2 Device
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: IoT Central
+    filters:
+      productName: IoT Central
+      skuName: Standard Tier 1
+      meterName: Standard Tier 1 Overage Message
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure IoT Central
+    filters:
+      productName: Azure IoT Central
+      skuName: Standard Tier 2
+      meterName: Standard Tier 2 Device
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      an application bills each device by the month, the first two free; add your devices with the
-      rate of its plan from the IoT Central page as an outside service
+- id: price
+  when: 'true'
+  reason: an application bills each device by the month, the first two free; add your
+    devices with the rate of its plan from the IoT Central page as an outside service

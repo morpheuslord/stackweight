@@ -1,12 +1,29 @@
-# azurerm_healthcare_service: structured storage and requests to the FHIR interface.
 type: azurerm_healthcare_service
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure API for FHIR
+      skuName: Standard
+      meterName: Standard Service Runtime
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure API for FHIR
+      skuName: Standard
+      meterName: Standard Structured Storage
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the FHIR service bills its storage and each request, with an allowance; add your figures with
-      the rates of the Azure Health Data Services page as an outside service
+- id: price
+  when: 'true'
+  reason: the FHIR service bills its storage and each request, with an allowance;
+    add your figures with the rates of the Azure Health Data Services page as an outside
+    service

@@ -1,11 +1,36 @@
-# azurerm_purview_account: capacity units by the hour.
 type: azurerm_purview_account
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/purview/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/purview/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Purview
+    filters:
+      productName: Azure Purview Data Map
+      skuName: Standard
+      meterName: Standard Capacity Unit
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Purview
+    filters:
+      productName: Azure Purview Scanning Ingestion and Classification
+      skuName: Standard
+      meterName: Standard vCore
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Purview
+    filters:
+      productName: Microsoft Purview
+      skuName: Standard
+      meterName: Standard Capacity Unit
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      Purview pays for capacity units and scans; add them as an outside service
+- id: price
+  when: 'true'
+  reason: Purview pays for capacity units and scans; add them as an outside service

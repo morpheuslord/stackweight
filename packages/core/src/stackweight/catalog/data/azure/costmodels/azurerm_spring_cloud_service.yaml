@@ -1,13 +1,37 @@
-# azurerm_spring_cloud_service: a monthly base price with some vCPUs and memory, more of both by the
-# hour.
 type: azurerm_spring_cloud_service
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/spring-apps/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/spring-apps/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Spring Cloud
+    filters:
+      productName: Azure Spring Cloud
+      skuName: Basic
+      meterName: Basic vCPU and Memory Group Duration
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Spring Cloud
+    filters:
+      productName: Azure Spring Cloud
+      skuName: Standard
+      meterName: Standard Overage vCPU Duration
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Spring Cloud
+    filters:
+      productName: Azure Spring Cloud
+      skuName: Enterprise
+      meterName: Enterprise Overage Memory Duration
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the service is retired in 2028 and bills a base price with vCPUs and memory above it; add your
-      plan from the Azure Spring Apps page as an outside service
+- id: price
+  when: 'true'
+  reason: the service is retired in 2028 and bills a base price with vCPUs and memory
+    above it; add your plan from the Azure Spring Apps page as an outside service

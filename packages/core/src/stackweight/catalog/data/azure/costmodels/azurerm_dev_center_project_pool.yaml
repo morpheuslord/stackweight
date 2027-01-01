@@ -1,13 +1,37 @@
-# azurerm_dev_center_project_pool: each dev box by the hour of use, up to a monthly most, and its
-# disk.
 type: azurerm_dev_center_project_pool
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/dev-box/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/dev-box/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev Box
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev Box
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 16 vCPU 64 GB
+      meterName: 16 vCPU 64 GB Hibernate
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev Box
+    filters:
+      productName: Microsoft Dev Box Storage
+      skuName: 256 GB
+      meterName: 256 GB SSD Disk
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a pool costs nothing until people make dev boxes in it; add their number with the monthly most
-      of their size from the Dev Box page as an outside service
+- id: price
+  when: 'true'
+  reason: a pool costs nothing until people make dev boxes in it; add their number
+    with the monthly most of their size from the Dev Box page as an outside service

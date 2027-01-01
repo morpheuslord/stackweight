@@ -1,13 +1,29 @@
-# azurerm_cosmosdb_cassandra_datacenter: the machines and disks of its nodes, three at least, with a
-# fee of the managed service.
 type: azurerm_cosmosdb_cassandra_datacenter
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/managed-instance-apache-cassandra/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/managed-instance-apache-cassandra/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Managed Instance for Apache Cassandra
+    filters:
+      productName: Azure Managed Instance for Apache Cassandra
+      skuName: E16s v5
+      meterName: E16s v5 vCore
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Cassandra MI
+    filters:
+      productName: Azure Cassandra MI
+      skuName: E16s v5
+      meterName: E16s v5
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      each node has an hourly price by its SKU and its P30 disks a monthly one; add node_count nodes
-      with the rates of the Managed Instance for Apache Cassandra page as an outside service
+- id: price
+  when: 'true'
+  reason: each node has an hourly price by its SKU and its P30 disks a monthly one;
+    add node_count nodes with the rates of the Managed Instance for Apache Cassandra
+    page as an outside service

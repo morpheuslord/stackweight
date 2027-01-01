@@ -1,12 +1,65 @@
-# azurerm_healthcare_fhir_service: structured storage and requests to the FHIR interface.
 type: azurerm_healthcare_fhir_service
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/health-data-services/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Data Services
+    filters:
+      productName: Azure Health Data Services
+      skuName: FHIR
+      meterName: FHIR Service Structured Storage
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Data Services
+    filters:
+      productName: Azure Health Data Services
+      skuName: FHIR
+      meterName: FHIR Service API Requests
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Data Services
+    filters:
+      productName: Azure Health Data Services
+      skuName: DICOM
+      meterName: DICOM Service API Requests
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Data Services
+    filters:
+      productName: Azure Health Data Services
+      skuName: MedTech
+      meterName: MedTech Service Messages Processed
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Healthcare APIs
+    filters:
+      productName: Azure Healthcare APIs
+      skuName: FHIR
+      meterName: FHIR Service API Requests
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Healthcare APIs
+    filters:
+      productName: Azure Healthcare APIs
+      skuName: DICOM
+      meterName: DICOM Service Storage
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the FHIR service bills its storage and each request, with an allowance; add your figures with
-      the rates of the Azure Health Data Services page as an outside service
+- id: price
+  when: 'true'
+  reason: the FHIR service bills its storage and each request, with an allowance;
+    add your figures with the rates of the Azure Health Data Services page as an outside
+    service

@@ -1,12 +1,28 @@
-# azurerm_site_recovery_replicated_vm: a monthly price for each replicated machine.
 type: azurerm_site_recovery_replicated_vm
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/site-recovery/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/site-recovery/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Site Recovery
+    filters:
+      productName: Azure Site Recovery
+      skuName: Azure
+      meterName: Azure VM Replicated to Azure Protected Instance
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Site Recovery
+    filters:
+      productName: Azure Site Recovery
+      skuName: System Center
+      meterName: VM Replicated to System Center Protected Instance
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a replicated machine has a monthly price after its first 31 days, and its replica disks
-      cost as managed disks; add both
+- id: price
+  when: 'true'
+  reason: a replicated machine has a monthly price after its first 31 days, and its
+    replica disks cost as managed disks; add both

@@ -1,12 +1,46 @@
-# azurerm_digital_twins_instance: operations, messages and query units.
 type: azurerm_digital_twins_instance
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/digital-twins/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/digital-twins/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Digital Twins
+    filters:
+      productName: Digital Twins
+      skuName: Standard
+      meterName: Standard Operations
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Digital Twins
+    filters:
+      productName: Digital Twins
+      skuName: Standard
+      meterName: Standard Query Units
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Digital Twins
+    filters:
+      productName: Digital Twins
+      skuName: Standard
+      meterName: Standard Messages
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Digital Twins
+    filters:
+      productName: Azure Digital Twins
+      skuName: Standard
+      meterName: Standard Operations
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the instance bills operations, messages and query units; add your monthly numbers with the
-      rates of the Digital Twins page as an outside service
+- id: price
+  when: 'true'
+  reason: the instance bills operations, messages and query units; add your monthly
+    numbers with the rates of the Digital Twins page as an outside service

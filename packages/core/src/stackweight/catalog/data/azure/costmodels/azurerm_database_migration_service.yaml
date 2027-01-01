@@ -1,15 +1,20 @@
-# azurerm_database_migration_service: the Standard tier is free. The Premium one is free for its
-# first six months and then costs by the hour.
 type: azurerm_database_migration_service
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/database-migration/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/database-migration/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Database Migration Service
+    filters:
+      productName: Azure Database Migration Service Premium Compute
+      skuName: 4 vCore
+      meterName: 4 vCore
 gaps:
-  - id: premium
-    when: "attrs.sku_name.startsWith('Premium')"
-    reason: >-
-      a Premium service is free for six months; if you keep it longer, add its hourly price from the
-      Database Migration Service page as an outside service
-no_charge: >-
-  the Standard tier is free
+- id: premium
+  when: attrs.sku_name.startsWith('Premium')
+  reason: a Premium service is free for six months; if you keep it longer, add its
+    hourly price from the Database Migration Service page as an outside service
+no_charge: the Standard tier is free

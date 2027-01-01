@@ -1,12 +1,83 @@
-# azurerm_communication_service: each message, minute and phone number. Email is billed here too.
 type: azurerm_communication_service
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/communication-services/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/communication-services/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Communication Services
+    filters:
+      productName: Azure Communication Services
+      skuName: Email
+      meterName: Basic Email Sent
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Email
+    filters:
+      productName: Email
+      skuName: Basic
+      meterName: Basic Email Sent
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Email
+    filters:
+      productName: Email
+      skuName: Basic
+      meterName: Basic Data Transferred
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: SMS
+    filters:
+      productName: SMS
+      skuName: Toll-Free
+      meterName: Toll-Free Outbound Messages
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Messaging
+    filters:
+      productName: Messaging
+      skuName: Chat
+      meterName: Chat Message
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Messaging
+    filters:
+      productName: Advanced Messaging
+      skuName: WhatsApp
+      meterName: WhatsApp Message
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Voice
+    filters:
+      productName: Calling
+      skuName: VoIP
+      meterName: VoIP Participant Minute
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Voice
+    filters:
+      productName: Group Calling
+      skuName: Basic
+      meterName: Basic Participant Minutes
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the service bills what it sends and has no price of its own; add your messages, minutes and
-      e-mails with the rates of the Communication Services pages as an outside service
+- id: price
+  when: 'true'
+  reason: the service bills what it sends and has no price of its own; add your messages,
+    minutes and e-mails with the rates of the Communication Services pages as an outside
+    service

@@ -1,13 +1,46 @@
-# azurerm_fabric_capacity: capacity units by the hour, also when nobody uses them. OneLake storage
-# is apart.
 type: azurerm_fabric_capacity
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Fabric
+    filters:
+      productName: Fabric Capacity
+      skuName: Fabric Capacity
+      meterName: Power BI Capacity Usage CU
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Fabric
+    filters:
+      productName: Fabric Capacity
+      skuName: Fabric Capacity
+      meterName: Spark Capacity Usage CU
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Fabric
+    filters:
+      productName: OneLake
+      skuName: OneLake Storage
+      meterName: OneLake Storage Data Stored
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Fabric
+    filters:
+      productName: Fabric Capacity
+      skuName: Fabric Capacity
+      meterName: Data Warehouse Query Capacity Usage CU
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the capacity has an hourly price for each capacity unit, 64 of them in an F64; add it with the
-      price from the Microsoft Fabric page as an outside service
+- id: price
+  when: 'true'
+  reason: the capacity has an hourly price for each capacity unit, 64 of them in an
+    F64; add it with the price from the Microsoft Fabric page as an outside service

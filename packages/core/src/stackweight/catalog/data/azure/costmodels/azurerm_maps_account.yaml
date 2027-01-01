@@ -1,12 +1,46 @@
-# azurerm_maps_account: transactions, some thousands of them free each month.
 type: azurerm_maps_account
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/azure-maps/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/azure-maps/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Maps
+    filters:
+      productName: Azure Maps
+      skuName: Gen2
+      meterName: Gen2 Base Map Tiles Transactions
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Maps
+    filters:
+      productName: Azure Maps
+      skuName: Gen2
+      meterName: Gen2 Geocoding Transactions
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Maps
+    filters:
+      productName: Azure Maps
+      skuName: S0
+      meterName: S0 Transactions
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Maps
+    filters:
+      productName: Azure Maps
+      skuName: S1
+      meterName: S1 Transactions
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      maps bill requests by kind above a free amount; add your monthly transactions with the rates
-      of the Azure Maps page as an outside service
+- id: price
+  when: 'true'
+  reason: maps bill requests by kind above a free amount; add your monthly transactions
+    with the rates of the Azure Maps page as an outside service

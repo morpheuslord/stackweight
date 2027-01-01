@@ -1,14 +1,47 @@
-# azurerm_healthbot: messages above those of its plan.
 type: azurerm_healthbot
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/bot-services/health-bot/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/bot-services/health-bot/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Health Bot
+    filters:
+      productName: Health Bot
+      skuName: S1
+      meterName: S1 Unit
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Health Bot
+    filters:
+      productName: Health Bot
+      skuName: S1
+      meterName: S1 Overage Messages
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Bot
+    filters:
+      productName: Azure Health Bot
+      skuName: S1
+      meterName: S1 Unit
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Health Bot
+    filters:
+      productName: Azure Health Bot
+      skuName: S1
+      meterName: S1 Overage Messages
 gaps:
-  - id: price
-    when: "attrs.sku_name != 'F0'"
-    reason: >-
-      a plan above F0 has a monthly price with a number of messages, more of them extra; add it from
-      the healthcare agent service page as an outside service
-no_charge: >-
-  the F0 plan is free
+- id: price
+  when: attrs.sku_name != 'F0'
+  reason: a plan above F0 has a monthly price with a number of messages, more of them
+    extra; add it from the healthcare agent service page as an outside service
+no_charge: the F0 plan is free

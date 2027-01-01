@@ -1,12 +1,37 @@
-# azurerm_vmware_private_cloud: hosts by the hour, three at least.
 type: azurerm_vmware_private_cloud
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/azure-vmware/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/azure-vmware/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure VMware Solution
+    filters:
+      productName: Azure VMware Solution
+      skuName: AV36P
+      meterName: AV36P Node
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure VMware Solution
+    filters:
+      productName: Azure VMware Solution
+      skuName: AV64
+      meterName: AV64 Node
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Specialized Compute
+    filters:
+      productName: Azure VMware Solution
+      skuName: AV36
+      meterName: AV36 Node
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      the host price is not in a public price list for every region; add it as an outside
-      service with your price
+- id: price
+  when: 'true'
+  reason: the host price is not in a public price list for every region; add it as
+    an outside service with your price

@@ -1,11 +1,28 @@
-# azurerm_confidential_ledger: a daily price for each ledger.
 type: azurerm_confidential_ledger
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/azure-confidential-ledger/
-components: []
+- https://azure.microsoft.com/en-us/pricing/details/azure-confidential-ledger/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Confidential Ledger
+    filters:
+      productName: Azure Confidential Ledger
+      skuName: Standard
+      meterName: Standard Ledger
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Confidential Ledger
+    filters:
+      productName: Confidential Ledger
+      skuName: Standard
+      meterName: Standard Instance
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a ledger has a daily price; add it as an outside service with the price from its page
+- id: price
+  when: 'true'
+  reason: a ledger has a daily price; add it as an outside service with the price
+    from its page
