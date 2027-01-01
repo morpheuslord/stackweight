@@ -54,10 +54,8 @@ tables:
     gpt-5.4-nano GlobalStandard: Azure OpenAI GPT5
     gpt-5.4-nano DataZoneStandard: Azure OpenAI GPT5
     text-embedding-3-small GlobalStandard: Azure OpenAI
-    text-embedding-3-small DataZoneStandard: Azure OpenAI
     text-embedding-3-small Standard: Azure OpenAI
     text-embedding-3-large GlobalStandard: Azure OpenAI
-    text-embedding-3-large DataZoneStandard: Azure OpenAI
     text-embedding-3-large Standard: Azure OpenAI
     text-embedding-ada-002 GlobalStandard: Azure OpenAI
     text-embedding-ada-002 DataZoneStandard: Azure OpenAI
@@ -94,10 +92,8 @@ tables:
     o4-mini DataZoneStandard: o4-mini 0416 Inp Data Zone Tokens
     o4-mini Standard: o4-mini 0416 Inp regnl Tokens
     text-embedding-3-small GlobalStandard: text-embedding-3-small-glbl Tokens
-    text-embedding-3-small DataZoneStandard: text-embedding-3-small-datazone Tokens
     text-embedding-3-small Standard: text-embedding-3-small-regional Tokens
     text-embedding-3-large GlobalStandard: text-embedding-3-large-glbl Tokens
-    text-embedding-3-large DataZoneStandard: text-embedding-3-large-datazone Tokens
     text-embedding-3-large Standard: text-embedding-3-large-regional Tokens
     text-embedding-ada-002 GlobalStandard: embedding-ada-glbl Tokens
     text-embedding-ada-002 DataZoneStandard: embedding-ada-datazone Tokens

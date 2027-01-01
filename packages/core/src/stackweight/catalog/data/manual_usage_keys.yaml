@@ -679,3 +679,5 @@
   description: IoT Edge devices that run the job
 - key: signatures_over_limit_per_month
   description: Signatures a month above those included in the tier
+- key: analyzed_images_per_month
+  description: Pictures described, tagged or read a month, each feature counted

@@ -247,3 +247,11 @@
   usage:
     azurerm_load_test.t: {virtual_user_hours_per_month: 12000}
   expect: {total: '1620.00'}
+
+- id: confidential-ledger
+  source: https://mc.merill.net/message/AZ483402
+  read: '2027-01-01'
+  says: "Microsoft's announcement of March 2025: approximately $3 a day for each ledger, 30.4 days a month"
+  stack:
+    azurerm_confidential_ledger.l: {ledger_type: Private}
+  expect: {total: '91.25', within_percent: 5}

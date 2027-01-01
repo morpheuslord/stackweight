@@ -26,5 +26,5 @@ gaps:
   - id: host
     when: "!(attrs.sku_name in ['av36', 'av36p', 'av48', 'av52', 'av64'])"
     reason: >-
-      the price list has no price for a trial host or an AV20; add your price for the host
-      as an outside service
+      an AV20 host is not in the price list, and a trial host has the price of your offer;
+      add that price as an outside service

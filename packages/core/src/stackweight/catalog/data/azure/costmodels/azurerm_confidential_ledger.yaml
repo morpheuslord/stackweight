@@ -1,11 +1,28 @@
-# azurerm_confidential_ledger: a daily price for each ledger.
+# azurerm_confidential_ledger: each ledger by the hour, with its computing and the first 100 GB, and
+# storage above that.
 type: azurerm_confidential_ledger
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/azure-confidential-ledger/
-components: []
-gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      a ledger has a daily price; add it as an outside service with the price from its page
+  - https://azure.microsoft.com/en-us/pricing/details/confidential-ledger/
+components:
+  - id: ledger_hours
+    unit: hour
+    quantity: "month_hours"
+    filters_checked: 2027-01-01
+    price:
+      service: Azure confidential ledger
+      filters:
+        productName: Azure confidential ledger
+        meterName: Standard Instance
+  - id: extra_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes > 100.0 ? usage.stored_bytes / unit_bytes - 100.0 : 0.0"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    filters_checked: 2027-01-01
+    price:
+      service: Azure confidential ledger
+      filters:
+        productName: Azure confidential ledger
+        meterName: Additional Storage Data Stored

@@ -1061,6 +1061,14 @@
   reference: https://azure.microsoft.com/en-us/pricing/details/ai-document-intelligence/
 
 - types: [azurerm_cognitive_account]
+  usage_key: analyzed_images_per_month
+  value: "10000.0"
+  range: [0, 100]
+  when: "attrs.kind == 'ComputerVision'"
+  reason: "Assumed, light use: 10,000 pictures a month"
+  reference: https://azure.microsoft.com/en-us/pricing/details/cognitive-services/computer-vision/
+
+- types: [azurerm_cognitive_account]
   usage_key: face_calls_per_month
   value: "10000.0"
   range: [0, 100]

@@ -9,5 +9,6 @@ gaps:
   - id: price
     when: "true"
     reason: >-
-      a pool costs nothing until people make dev boxes in it; add their number with the monthly most
-      of their size from the Dev Box page as an outside service
+      no price of Microsoft Dev Box was found in the price list of Azure, and a pool costs
+      nothing until people make dev boxes in it; add their number with the monthly most of
+      their size from the Dev Box page as an outside service

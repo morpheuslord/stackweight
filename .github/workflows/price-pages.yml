@@ -65,10 +65,14 @@ jobs:
           uv run --no-sync stackweight prices fetch "$PROVIDER" "${args[@]}" \
             --out "$RUNNER_TEMP/prices.jsonl.gz"
           # Figures copied from the pages one by one have a file of their own on Azure.
+          # Each file is compared, also after one that differs.
+          differs=0
           for cases in "packages/core/tests/realism/cases/$PROVIDER"{,_pages}.yaml; do
             test ! -e "$cases" ||
-              uv run --no-sync stackweight prices check "$cases" --prices "$RUNNER_TEMP/prices.jsonl.gz"
+              uv run --no-sync stackweight prices check "$cases" --prices "$RUNNER_TEMP/prices.jsonl.gz" ||
+              differs=1
           done
+          exit "$differs"
       - name: Look for price filters that find nothing
         if: ${{ !cancelled() }}
         env:

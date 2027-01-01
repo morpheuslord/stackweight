@@ -20,7 +20,7 @@ it out. The one exception is named below: charges that are left out until you gi
 - **Left out until you give a figure** is a charge that no setting in the code causes, such as reads by a second kind of reader or
   storage beyond what is included. Where the resource has other lines, nothing in the estimate mentions it, so look at the
   list for the types that you use. A test checks that a resource with nothing else to show asks for the figure or says why
-  it is free, and that a charge which a setting switches on is worked out, apart from eight that the test names.
+  it is free, and that a charge which a setting switches on is worked out, apart from twelve that the test names.
 - **Never compared** is a price filter that nobody has held against a row of the provider's list. If its names are
   wrong, the charge shows as not priced, because no such price is found. It is never $0 for that reason.
 
@@ -30,12 +30,12 @@ it out. The one exception is named below: charges that are left out until you gi
 | --- | ---: | ---: | ---: |
 | Resource types of the Terraform provider | 1,769 | 1,115 | 1,571 |
 | Not known: shown as not priced | 112 | 1 | 81 |
-| Known, but without a price | 20 | 27 | 37 |
+| Known, but without a price | 20 | 26 | 37 |
 | No price for some settings | 29 | 39 | 22 |
-| Charges in the catalog | 874 | 592 | 486 |
+| Charges in the catalog | 874 | 595 | 486 |
 | Billed by use, figure worked out | 412 | 185 | 189 |
 | Billed by use, figure asked for | 0 | 0 | 0 |
-| Left out until you give a figure | 106 | 39 | 30 |
+| Left out until you give a figure | 106 | 40 | 30 |
 | Price filters never compared with a real price row | 0 | 0 | 37 |
 
 ### AWS
@@ -228,18 +228,17 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
 
     `azurerm_virtual_network_gateway_nat_rule`
 
-??? note "Types without a price, and what to add: 27"
+??? note "Types without a price, and what to add: 26"
 
     | Type | Why, and what to do |
     | --- | --- |
     | `azurerm_cdn_frontdoor_edge_action` | Edge actions are in preview and Microsoft lists no price for them yet; add it when it is on the Front Door page as an outside service |
-    | `azurerm_confidential_ledger` | A ledger has a daily price; add it as an outside service with the price from its page |
     | `azurerm_data_protection_backup_instance_mysql_flexible_server` | The backup of MySQL flexible servers is in preview and Microsoft lists no price yet for its fee, one for each 250 GB of the database; add it as an outside service when it is on the Azure Backup page |
     | `azurerm_datadog_monitor` | Datadog sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
-    | `azurerm_dev_center_project_pool` | A pool costs nothing until people make dev boxes in it; add their number with the monthly most of their size from the Dev Box page as an outside service |
+    | `azurerm_dev_center_project_pool` | No price of Microsoft Dev Box was found in the price list of Azure, and a pool costs nothing until people make dev boxes in it; add their number with the monthly most of their size from the Dev Box page as an outside service |
     | `azurerm_dynatrace_monitor` | Dynatrace sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
     | `azurerm_elastic_cloud_elasticsearch` | Elastic sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
-    | `azurerm_healthcare_medtech_service` | The MedTech service bills the messages it reads and normalizes; add your monthly number with the rate of the Azure Health Data Services page as an outside service |
+    | `azurerm_healthcare_medtech_service` | Microsoft is ending the MedTech service, and its price list and its page no longer name a price for the messages that it reads; take the amount from your bill and add it as an outside service |
     | `azurerm_kubernetes_cluster_extension` | The publisher bills this extension through the Azure marketplace; add the price of its plan as an outside service |
     | `azurerm_new_relic_monitor` | New Relic sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
     | `azurerm_nginx_deployment` | F5 sets the price and bills it through the Azure marketplace; add the price of your plan as an outside service |
@@ -294,13 +293,13 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_virtual_machine_implicit_data_disk_from_source` | The source of the disk is not in this stack, so its type is not known; add an azurerm_managed_disk of its size and type instead |
     | `azurerm_virtual_machine_implicit_data_disk_from_source` | A Premium SSD v2 or Ultra Disk is billed by size, IOPS and throughput, and the code gives only the size; add it as azurerm_managed_disk with all three |
     | `azurerm_vmware_cluster`, `azurerm_vmware_private_cloud` | The hosts are priced without VMware Cloud Foundation, as Microsoft no longer sells it with them; add your subscription from Broadcom for the cores of each host as an outside service |
-    | `azurerm_vmware_cluster`, `azurerm_vmware_private_cloud` | The price list has no price for a trial host or an AV20; add your price for the host as an outside service |
+    | `azurerm_vmware_cluster`, `azurerm_vmware_private_cloud` | An AV20 host is not in the price list, and a trial host has the price of your offer; add that price as an outside service |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | The code gives no sizes for the disks, so Azure picks them; add them as azurerm_managed_disk |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | Only the first 8 volumes are priced; add the disks of the others as azurerm_managed_disk |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | Premium SSD v2 and Ultra Disk volumes are billed by size, IOPS and throughput, and the code gives only the size; add them as azurerm_managed_disk with all three |
     | `azurerm_workloads_sap_single_node_virtual_instance`, `azurerm_workloads_sap_three_tier_virtual_instance` | The image of Red Hat or SUSE for SAP has a fee by the vCPU on top of the machine; add it from the page of that image as an outside service. The machines and disks are priced at Linux rates |
 
-??? note "Charges left out until you give a figure: 39"
+??? note "Charges left out until you give a figure: 40"
 
     | Type | Charge | Figure to give |
     | --- | --- | --- |
@@ -309,6 +308,7 @@ Compared with the documentation of `hashicorp/azurerm` of 2026-12-18, after vers
     | `azurerm_communication_service` | `chat_messages` | `chat_messages_per_month` |
     | `azurerm_communication_service` | `call_minutes` | `call_participant_minutes_per_month` |
     | `azurerm_communication_service` | `recorded_minutes` | `recorded_call_minutes_per_month` |
+    | `azurerm_confidential_ledger` | `extra_storage` | `stored_bytes` |
     | `azurerm_container_registry` | `extra_storage` | `stored_bytes` |
     | `azurerm_cosmosdb_account` | `provisioned_throughput` | `provisioned_ru_per_s` |
     | `azurerm_data_factory` | `data_movement` | `diu_hours_per_month` |
@@ -567,6 +567,13 @@ Stackweight reads code and never asks the cloud. Whatever only the running cloud
 - **Two assumptions about Azure.** A node of a Batch pool counts one system disk: 30 GB for Linux, 127 GB for Windows,
   Premium SSD where the size takes one. A vCore of an SQL Database on DC hardware counts one licence. Neither was compared with
   a page of Azure's. An own price replaces them where your bill says something else.
+- **The amounts of most Azure types that got a price on 1 January 2027.** The names of their prices were found in Azure's
+  price list. The amounts of Communication Services, the healthcare agent, Microsoft Graph and load tests were compared with figures
+  that Microsoft writes on its pages. For the others no such figure was found, so a mistake in how much of a price they
+  need would not have shown. Three readings of the code's names are the least certain: the models of Azure Stack Edge, the sizes of
+  Grafana workspaces, and the steps of a Stream Analytics V2 job.
+- **What comes on top of some of them** is named beside the charge and has no price: the licence of VMware Cloud Foundation, the fee of Linux images for
+  SAP, the disks that Site Recovery makes, and SQL Server on images of Red Hat and SUSE.
 
 ## The security map
 

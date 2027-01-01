@@ -120,6 +120,18 @@ components:
       filters:
         productName: Content Safety
         meterName: Standard Images
+  - id: analyzed_images
+    unit: 1K images
+    quantity: "usage.analyzed_images_per_month / 1000.0"
+    usage_keys: [analyzed_images_per_month]
+    skip_without_usage: true
+    when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ComputerVision'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Tools
+      filters:
+        productName: Azure Vision
+        meterName: Image Analysis Group 1 Transactions
   - id: predictions
     unit: 1K calls
     quantity: "usage.predictions_per_month / 1000.0"
@@ -146,7 +158,7 @@ components:
         meterName: Commercial Characters
 gaps:
   - id: kind
-    when: "!attrs.sku_name.startsWith('F') && !(attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices', 'TextAnalytics', 'TextTranslation', 'FormRecognizer', 'Face', 'ContentSafety', 'CustomVision.Prediction', 'ImmersiveReader', 'OpenAI'])"
+    when: "!attrs.sku_name.startsWith('F') && !(attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices', 'TextAnalytics', 'TextTranslation', 'FormRecognizer', 'Face', 'ContentSafety', 'CustomVision.Prediction', 'ImmersiveReader', 'ComputerVision', 'OpenAI'])"
     reason: >-
       this kind of AI service is not priced here; add the calls you expect as an outside
       service with the price from its page

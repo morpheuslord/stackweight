@@ -1732,10 +1732,10 @@ Free types (no charge of their own):
 | `azurerm_cdn_endpoint` | `data_out` (usage) |
 | `azurerm_cdn_frontdoor_edge_action` |  |
 | `azurerm_cdn_frontdoor_profile` | `base_fee` (fixed), `requests` (usage), `data_out` (usage), `data_to_origin` (usage) |
-| `azurerm_cognitive_account` | `speech_to_text` (usage), `text_to_speech` (usage), `text_records` (usage), `translation` (usage), `read_pages` (usage), `prebuilt_pages` (usage), `faces` (usage), `moderated_texts` (usage), `moderated_images` (usage), `predictions` (usage), `immersive_reader` (usage) |
+| `azurerm_cognitive_account` | `speech_to_text` (usage), `text_to_speech` (usage), `text_records` (usage), `translation` (usage), `read_pages` (usage), `prebuilt_pages` (usage), `faces` (usage), `moderated_texts` (usage), `moderated_images` (usage), `analyzed_images` (usage), `predictions` (usage), `immersive_reader` (usage) |
 | `azurerm_cognitive_deployment` | `input_tokens` (usage), `output_tokens` (usage), `input_tokens_1m` (usage), `output_tokens_1m` (usage), `provisioned_units` (fixed) |
 | `azurerm_communication_service` | `emails` (usage), `email_data` (usage), `chat_messages` (usage), `call_minutes` (usage), `recorded_minutes` (usage) |
-| `azurerm_confidential_ledger` |  |
+| `azurerm_confidential_ledger` | `ledger_hours` (fixed), `extra_storage` (usage) |
 | `azurerm_container_app` | `vcpu_seconds` (usage), `memory_seconds` (usage), `requests` (usage), `gpu_seconds` (usage) |
 | `azurerm_container_app_environment` | `plan_management` (fixed), `dedicated_vcpu_hours` (usage), `dedicated_memory_hours` (usage) |
 | `azurerm_container_app_job` | `vcpu_seconds` (usage), `memory_seconds` (usage) |
