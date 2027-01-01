@@ -1,46 +1,12 @@
+# azurerm_databox_edge_device: a monthly subscription for the device.
 type: azurerm_databox_edge_device
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/azure-stack/edge/
-components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack Edge
-    filters:
-      productName: Azure Stack Edge
-      skuName: Pro - 1 GPU
-      meterName: Pro - 1 GPU Subscription
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack Edge
-    filters:
-      productName: Azure Stack Edge
-      skuName: Pro - 2 GPU
-      meterName: Pro - 2 GPU Device
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack Edge
-    filters:
-      productName: Azure Stack Edge
-      skuName: Mini R
-      meterName: Mini R Device
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack Edge
-    filters:
-      productName: Azure Stack Edge
-      skuName: Pro 2
-      meterName: Pro 2 Model 64G2T
+  - https://azure.microsoft.com/en-us/pricing/details/azure-stack/edge/
+components: []
 gaps:
-- id: price
-  when: 'true'
-  reason: the device has a monthly price by model and a one-time shipping fee; add
-    them from the Azure Stack Edge page as an outside service
+  - id: price
+    when: "true"
+    reason: >-
+      the device has a monthly price by model and a one-time shipping fee; add them from the Azure
+      Stack Edge page as an outside service

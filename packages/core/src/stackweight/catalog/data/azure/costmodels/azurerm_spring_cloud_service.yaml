@@ -1,37 +1,42 @@
+# azurerm_spring_cloud_service: a base price by the hour that covers 2 vCPUs and 4 GB in Basic and 6
+# vCPUs and 12 GB in Standard and Enterprise, and more of both by use. The service is retired in
+# 2028.
 type: azurerm_spring_cloud_service
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/spring-apps/
+  - https://azure.microsoft.com/en-us/pricing/details/spring-apps/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Spring Cloud
-    filters:
-      productName: Azure Spring Cloud
-      skuName: Basic
-      meterName: Basic vCPU and Memory Group Duration
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Spring Cloud
-    filters:
-      productName: Azure Spring Cloud
-      skuName: Standard
-      meterName: Standard Overage vCPU Duration
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Spring Cloud
-    filters:
-      productName: Azure Spring Cloud
-      skuName: Enterprise
-      meterName: Enterprise Overage Memory Duration
+  - id: base_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure Spring Cloud
+      filters:
+        productName: Azure Spring Apps
+        meterName: "${attrs.sku_name == 'B0' ? 'Basic' : attrs.sku_name == 'E0' ? 'Enterprise' : 'Standard'} vCPU and Memory Group Duration"
+  - id: extra_vcpu_hours
+    unit: vCPU-hour
+    quantity: "usage.extra_vcpu_hours_per_month"
+    usage_keys: [extra_vcpu_hours_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Spring Cloud
+      filters:
+        productName: Azure Spring Apps
+        meterName: "${attrs.sku_name == 'B0' ? 'Basic' : attrs.sku_name == 'E0' ? 'Enterprise' : 'Standard'} Overage vCPU Duration"
+  - id: extra_memory_hours
+    unit: GB-hour
+    quantity: "usage.extra_memory_gb_hours_per_month"
+    usage_keys: [extra_memory_gb_hours_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Spring Cloud
+      filters:
+        productName: Azure Spring Apps
+        meterName: "${attrs.sku_name == 'B0' ? 'Basic' : attrs.sku_name == 'E0' ? 'Enterprise' : 'Standard'} Overage Memory Duration"
 gaps:
-- id: price
-  when: 'true'
-  reason: the service is retired in 2028 and bills a base price with vCPUs and memory
-    above it; add your plan from the Azure Spring Apps page as an outside service
+  - id: tanzu
+    when: "attrs.sku_name == 'E0'"
+    reason: >-
+      the Enterprise plan also pays VMware for its Tanzu software by the vCPU, through the
+      marketplace; add that as an outside service

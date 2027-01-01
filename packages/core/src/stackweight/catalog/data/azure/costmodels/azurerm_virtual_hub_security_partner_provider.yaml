@@ -4,10 +4,18 @@ type: azurerm_virtual_hub_security_partner_provider
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/firewall-manager/
-components: []
+components:
+  - id: hub_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure Firewall Manager
+      filters:
+        productName: Azure Firewall Manager
+        meterName: Secured Virtual Hub with 3rd Party Integration Deployment
 gaps:
-  - id: price
+  - id: partner
     when: "true"
     reason: >-
-      a hub with a partner's security has an hourly price on the Firewall Manager page and the
-      partner bills its own service; add both as an outside service
+      the partner bills its own security service; add the price of your contract as an
+      outside service. The fee of Firewall Manager is priced

@@ -1,12 +1,262 @@
-# azurerm_qumulo_file_system: a service of Qumulo, billed through the Azure marketplace by its plan.
 type: azurerm_qumulo_file_system
 provider: azure
 references:
-  - https://azuremarketplace.microsoft.com/
-components: []
+- https://azuremarketplace.microsoft.com/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o 1120 Inp glbl
+      meterName: gpt-4o 1120 Inp glbl Tokens
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o 1120 Outp glbl
+      meterName: gpt-4o 1120 Outp glbl Tokens
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-0806 Outp-glbl
+      meterName: gpt-4o-0806 Outp-glbl Tokens
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-0806 Inp-regnl
+      meterName: gpt-4o-0806 Inp-regnl Tokens
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-0806 Inp-Data-Zone
+      meterName: gpt-4o-0806 Inp-Data-Zone Tokens
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-mini-0718 Inp-glbl
+      meterName: gpt-4o-mini-0718 Inp-glbl Tokens
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-mini-0718 Outp-glbl
+      meterName: gpt-4o-mini-0718 Outp-glbl Tokens
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-mini-0718 Inp-regnl
+      meterName: gpt-4o-mini-0718 Inp-regnl Tokens
+- id: p8
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt-4o-mini-0718 Inp-Data-Zone
+      meterName: gpt-4o-mini-0718 Inp-Data-Zone Tokens
+- id: p9
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 Inp glbl
+      meterName: gpt 4.1 Inp glbl Tokens
+- id: p10
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 Outp glbl
+      meterName: gpt 4.1 Outp glbl Tokens
+- id: p11
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 Inp regnl
+      meterName: gpt 4.1 Inp regnl Tokens
+- id: p12
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 Inp Data Zone
+      meterName: gpt 4.1 Inp Data Zone Tokens
+- id: p13
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 mini Inp Data Zone
+      meterName: gpt 4.1 mini Inp Data Zone Tokens
+- id: p14
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 nano Inp glbl
+      meterName: gpt 4.1 nano Inp glbl Tokens
+- id: p15
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: gpt 4.1 nano Outp glbl
+      meterName: gpt 4.1 nano Outp glbl Tokens
+- id: p16
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o1 1217 Inp glbl
+      meterName: o1 1217 Inp glbl Tokens
+- id: p17
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o1 1217 Outp glbl
+      meterName: o1 1217 Outp glbl Tokens
+- id: p18
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o3 0416 Inp glbl
+      meterName: o3 0416 Inp glbl Tokens
+- id: p19
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o3 0416 Outp glbl
+      meterName: o3 0416 Outp glbl Tokens
+- id: p20
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o3 mini 0131 Inp glbl
+      meterName: o3 mini 0131 Inp glbl Tokens
+- id: p21
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: o3 mini 0131 Outp glbl
+      meterName: o3 mini 0131 Outp glbl Tokens
+- id: p22
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: text-embedding-3-large-glbl
+      meterName: text-embedding-3-large-glbl Tokens
+- id: p23
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: text-embedding-3-small-regnl
+      meterName: text-embedding-3-small-regnl Tokens
+- id: p24
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: text-embedding-ada-002-glbl
+      meterName: text-embedding-ada-002-glbl Tokens
+- id: p25
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: Embeddings-Ada-glbl
+      meterName: Embeddings-Ada-glbl Tokens
+- id: p26
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: Provisioned Managed Regional Unit
+      meterName: Provisioned Managed Regional Unit
+- id: p27
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI
+      skuName: Provisioned Managed Data Zone Unit
+      meterName: Provisioned Managed Data Zone Unit
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      Qumulo sets the price and bills it through the Azure marketplace; add the price of your plan
-      as an outside service
+- id: price
+  when: 'true'
+  reason: Qumulo sets the price and bills it through the Azure marketplace; add the
+    price of your plan as an outside service

@@ -1,37 +1,26 @@
+# azurerm_iotcentral_application: each device by the month in its plan, the first two of an
+# application free, with the messages of the plan; more messages by use.
 type: azurerm_iotcentral_application
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/iot-central/
+  - https://azure.microsoft.com/en-us/pricing/details/iot-central/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: IoT Central
-    filters:
-      productName: IoT Central
-      skuName: Standard Tier 2
-      meterName: Standard Tier 2 Device
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: IoT Central
-    filters:
-      productName: IoT Central
-      skuName: Standard Tier 1
-      meterName: Standard Tier 1 Overage Message
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure IoT Central
-    filters:
-      productName: Azure IoT Central
-      skuName: Standard Tier 2
-      meterName: Standard Tier 2 Device
-gaps:
-- id: price
-  when: 'true'
-  reason: an application bills each device by the month, the first two free; add your
-    devices with the rate of its plan from the IoT Central page as an outside service
+  - id: devices
+    unit: device-hour
+    quantity: "month_hours * (usage.connected_devices > 2 ? usage.connected_devices - 2 : 0)"
+    usage_keys: [connected_devices]
+    price:
+      service: IoT Central
+      filters:
+        productName: IoT Central
+        meterName: "Standard Tier ${attrs.sku.replace('ST', '')}"
+  - id: extra_messages
+    unit: 1K messages
+    quantity: "usage.messages_over_limit_per_month / 1000.0"
+    usage_keys: [messages_over_limit_per_month]
+    skip_without_usage: true
+    price:
+      service: IoT Central
+      filters:
+        productName: IoT Central
+        meterName: "Standard Overage Messages${attrs.sku == 'ST0' ? ' ST0' : ''}"

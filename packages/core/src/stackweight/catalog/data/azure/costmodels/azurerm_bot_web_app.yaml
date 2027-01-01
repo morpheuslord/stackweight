@@ -1,15 +1,19 @@
-# azurerm_bot_web_app: messages on premium channels. Standard channels are free, and so is the F0
-# tier up to its limit.
+# azurerm_bot_web_app: messages on premium channels such as Direct Line and web chat. Standard
+# channels are free, and so is the F0 tier up to its limit.
 type: azurerm_bot_web_app
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/bot-services/
-components: []
-gaps:
-  - id: price
+components:
+  - id: premium_messages
+    unit: 1K messages
+    quantity: "usage.premium_channel_messages_per_month / 1000.0"
+    usage_keys: [premium_channel_messages_per_month]
     when: "attrs.sku != 'F0'"
-    reason: >-
-      an S1 bot pays for each message on premium channels such as Direct Line; add your monthly
-      messages with the rate of the Bot Service page as an outside service
+    price:
+      service: Azure Bot Service
+      filters:
+        productName: Azure Bot Service
+        meterName: S1 Premium Channel Messages
 no_charge: >-
   the F0 tier is free up to its limit

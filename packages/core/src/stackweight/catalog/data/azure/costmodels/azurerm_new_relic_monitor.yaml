@@ -1,13 +1,136 @@
-# azurerm_new_relic_monitor: a service of New Relic, billed through the Azure marketplace by its
-# plan.
 type: azurerm_new_relic_monitor
 provider: azure
 references:
-  - https://azuremarketplace.microsoft.com/
-components: []
+- https://azuremarketplace.microsoft.com/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Vision
+      skuName: S1
+      meterName: S1 Group 1 Transactions
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Vision
+      skuName: S1
+      meterName: S1 Group 2 Transactions
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Vision
+      skuName: S1
+      meterName: S1 Image Analysis Transactions
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Vision
+      skuName: S1
+      meterName: S1 Read Transactions
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Vision
+      skuName: S1
+      meterName: S1 Tag Transactions
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Content Safety
+      skuName: Standard
+      meterName: Standard Images
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Custom Vision
+      skuName: S0
+      meterName: S0 Training
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Custom Vision
+      skuName: S0
+      meterName: S0 Storage
+- id: p8
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Document Intelligence
+      skuName: S0
+      meterName: S0 Layout Pages
+- id: p9
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Immersive Reader
+      skuName: S0
+      meterName: S0 Characters
+- id: p10
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p11
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Translator Text
+      skuName: S1
+      meterName: S1 Document Characters
+- id: p12
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Language
+      skuName: Standard
+      meterName: Standard Summarization Text Records
+- id: p13
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Tools
+    filters:
+      productName: Azure Speech
+      skuName: S1
+      meterName: S1 Speech To Text Batch
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      New Relic sets the price and bills it through the Azure marketplace; add the price of your
-      plan as an outside service
+- id: price
+  when: 'true'
+  reason: New Relic sets the price and bills it through the Azure marketplace; add
+    the price of your plan as an outside service

@@ -1,36 +1,26 @@
+# azurerm_purview_account: one capacity unit of the data map at least, by the hour, and the vCore
+# hours of scans. Each 10 GB of metadata needs another unit.
 type: azurerm_purview_account
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/purview/
+  - https://azure.microsoft.com/en-us/pricing/details/purview/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Purview
-    filters:
-      productName: Azure Purview Data Map
-      skuName: Standard
-      meterName: Standard Capacity Unit
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Purview
-    filters:
-      productName: Azure Purview Scanning Ingestion and Classification
-      skuName: Standard
-      meterName: Standard vCore
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Purview
-    filters:
-      productName: Microsoft Purview
-      skuName: Standard
-      meterName: Standard Capacity Unit
-gaps:
-- id: price
-  when: 'true'
-  reason: Purview pays for capacity units and scans; add them as an outside service
+  - id: capacity_units
+    unit: unit-hour
+    quantity: "month_hours * (has(usage.data_map_capacity_units) ? usage.data_map_capacity_units : 1.0)"
+    optional_usage_keys: [data_map_capacity_units]
+    price:
+      service: Azure Purview
+      filters:
+        productName: Azure Purview Data Map
+        meterName: Standard Capacity Unit
+  - id: scans
+    unit: vCore-hour
+    quantity: "usage.scan_vcore_hours_per_month"
+    usage_keys: [scan_vcore_hours_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure Purview
+      filters:
+        productName: Azure Purview Scanning Ingestion and Classification
+        meterName: Standard vCore

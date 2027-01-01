@@ -1,46 +1,28 @@
+# azurerm_web_pubsub: units by the day, each with a million messages a day; more messages by use.
 type: azurerm_web_pubsub
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/web-pubsub/
+  - https://azure.microsoft.com/en-us/pricing/details/web-pubsub/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Web PubSub
-    filters:
-      productName: Azure Web PubSub
-      skuName: Standard
-      meterName: Standard Unit
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Web PubSub
-    filters:
-      productName: Azure Web PubSub
-      skuName: Premium
-      meterName: Premium Unit
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Web PubSub
-    filters:
-      productName: Azure Web PubSub
-      skuName: Standard
-      meterName: Standard Message
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Web PubSub
-    filters:
-      productName: Web PubSub
-      skuName: Standard
-      meterName: Standard Unit
-gaps:
-- id: price
-  when: '!(has(attrs.sku) && attrs.sku.startsWith(''Free''))'
-  reason: a unit has a daily price; add it as an outside service with the price from
-    its page
+  - id: unit_days
+    unit: unit-day
+    quantity: "month_hours / 24.0 * (has(attrs.capacity) ? attrs.capacity : 1)"
+    when: "!attrs.sku.startsWith('Free')"
+    price:
+      service: Web PubSub
+      filters:
+        productName: Web PubSub
+        meterName: "${attrs.sku.startsWith('Premium') ? 'Premium' : 'Standard'} Unit"
+  - id: messages
+    unit: million messages
+    quantity: "usage.messages_over_limit_per_month / 1000000.0"
+    usage_keys: [messages_over_limit_per_month]
+    skip_without_usage: true
+    when: "!attrs.sku.startsWith('Free')"
+    price:
+      service: Web PubSub
+      filters:
+        productName: Web PubSub
+        meterName: "${attrs.sku.startsWith('Premium') ? 'Premium' : 'Standard'} Message"
+no_charge: >-
+  the Free tier costs nothing

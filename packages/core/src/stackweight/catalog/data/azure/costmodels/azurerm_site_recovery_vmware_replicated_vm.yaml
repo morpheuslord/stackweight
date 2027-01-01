@@ -1,13 +1,22 @@
-# azurerm_site_recovery_vmware_replicated_vm: a monthly fee for each machine after 31 days, and the
-# disks and transactions of its copy.
+# azurerm_site_recovery_vmware_replicated_vm: a monthly price for each machine replicated to Azure,
+# after its first 31 days. Its replica disks cost as managed disks.
 type: azurerm_site_recovery_vmware_replicated_vm
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/site-recovery/
-components: []
+  - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
+components:
+  - id: protected_machine
+    unit: machine-month
+    quantity: "1"
+    price:
+      service: Azure Site Recovery
+      filters:
+        productName: Azure Site Recovery
+        meterName: VM Replicated to Azure
 gaps:
-  - id: price
+  - id: replica_disks
     when: "true"
     reason: >-
-      a machine replicated to Azure has a monthly fee, and its replica disks cost as managed disks;
-      add both from the Site Recovery page as an outside service
+      the replica disks in the other region cost as managed disks of their size and type;
+      add them as azurerm_managed_disk. The fee of the machine is priced

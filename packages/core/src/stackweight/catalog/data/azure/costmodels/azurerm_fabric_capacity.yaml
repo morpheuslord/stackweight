@@ -1,46 +1,26 @@
+# azurerm_fabric_capacity: capacity units by the hour, also when nobody uses them: 64 in an F64.
+# Each kind of work has a meter of its own at one price. OneLake storage is apart.
 type: azurerm_fabric_capacity
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/
+  - https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Fabric
-    filters:
-      productName: Fabric Capacity
-      skuName: Fabric Capacity
-      meterName: Power BI Capacity Usage CU
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Fabric
-    filters:
-      productName: Fabric Capacity
-      skuName: Fabric Capacity
-      meterName: Spark Capacity Usage CU
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Fabric
-    filters:
-      productName: OneLake
-      skuName: OneLake Storage
-      meterName: OneLake Storage Data Stored
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Fabric
-    filters:
-      productName: Fabric Capacity
-      skuName: Fabric Capacity
-      meterName: Data Warehouse Query Capacity Usage CU
-gaps:
-- id: price
-  when: 'true'
-  reason: the capacity has an hourly price for each capacity unit, 64 of them in an
-    F64; add it with the price from the Microsoft Fabric page as an outside service
+  - id: capacity_units
+    unit: unit-hour
+    quantity: "month_hours * double(attrs.sku[0].name.capture('F([0-9]+)'))"
+    price:
+      service: Microsoft Fabric
+      filters:
+        productName: Fabric Capacity
+        meterName: Power BI Capacity Usage CU
+  - id: onelake_storage
+    unit: GB-month
+    unit_bytes: 1073741824
+    quantity: "usage.stored_bytes / unit_bytes"
+    usage_keys: [stored_bytes]
+    skip_without_usage: true
+    price:
+      service: Microsoft Fabric
+      filters:
+        productName: OneLake
+        meterName: OneLake Storage Hot Data Stored

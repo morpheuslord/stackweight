@@ -1,83 +1,60 @@
+# azurerm_communication_service: what people send and say. E-mail is billed here too, as the e-mail
+# service has no price of its own.
 type: azurerm_communication_service
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/communication-services/
+  - https://azure.microsoft.com/en-us/pricing/details/communication-services/
+  - https://learn.microsoft.com/en-us/azure/communication-services/concepts/pricing
+  - https://learn.microsoft.com/en-us/azure/communication-services/concepts/email-pricing
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Communication Services
-    filters:
-      productName: Azure Communication Services
-      skuName: Email
-      meterName: Basic Email Sent
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Email
-    filters:
-      productName: Email
-      skuName: Basic
-      meterName: Basic Email Sent
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Email
-    filters:
-      productName: Email
-      skuName: Basic
-      meterName: Basic Data Transferred
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: SMS
-    filters:
-      productName: SMS
-      skuName: Toll-Free
-      meterName: Toll-Free Outbound Messages
-- id: p4
-  unit: unit
-  quantity: '1'
-  price:
-    service: Messaging
-    filters:
-      productName: Messaging
-      skuName: Chat
-      meterName: Chat Message
-- id: p5
-  unit: unit
-  quantity: '1'
-  price:
-    service: Messaging
-    filters:
-      productName: Advanced Messaging
-      skuName: WhatsApp
-      meterName: WhatsApp Message
-- id: p6
-  unit: unit
-  quantity: '1'
-  price:
-    service: Voice
-    filters:
-      productName: Calling
-      skuName: VoIP
-      meterName: VoIP Participant Minute
-- id: p7
-  unit: unit
-  quantity: '1'
-  price:
-    service: Voice
-    filters:
-      productName: Group Calling
-      skuName: Basic
-      meterName: Basic Participant Minutes
-gaps:
-- id: price
-  when: 'true'
-  reason: the service bills what it sends and has no price of its own; add your messages,
-    minutes and e-mails with the rates of the Communication Services pages as an outside
-    service
+  - id: emails
+    unit: email
+    quantity: "usage.emails_sent_per_month"
+    usage_keys: [emails_sent_per_month]
+    skip_without_usage: true
+    price:
+      service: Email
+      filters:
+        productName: Email
+        meterName: Basic Sent Email
+  - id: email_data
+    unit: MB
+    unit_bytes: 1048576
+    quantity: "usage.email_bytes_sent_per_month / unit_bytes"
+    usage_keys: [email_bytes_sent_per_month]
+    skip_without_usage: true
+    price:
+      service: Email
+      filters:
+        productName: Email
+        meterName: Basic Data Transferred
+  - id: chat_messages
+    unit: message
+    quantity: "usage.chat_messages_per_month"
+    usage_keys: [chat_messages_per_month]
+    skip_without_usage: true
+    price:
+      service: Messaging
+      filters:
+        productName: Chat
+        meterName: Basic Sent Message
+  - id: call_minutes
+    unit: participant-minute
+    quantity: "usage.call_participant_minutes_per_month"
+    usage_keys: [call_participant_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Voice
+      filters:
+        productName: Voice and Video Calling
+        meterName_contains: User Minute
+  - id: recorded_minutes
+    unit: minute
+    quantity: "usage.recorded_call_minutes_per_month"
+    usage_keys: [recorded_call_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Voice
+      filters:
+        productName: Call Recording
+        meterName_contains: Mixed Audio and Video

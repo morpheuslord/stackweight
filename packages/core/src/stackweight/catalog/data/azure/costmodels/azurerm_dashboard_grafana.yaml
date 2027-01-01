@@ -1,38 +1,35 @@
+# azurerm_dashboard_grafana: two standard units by the hour for an X1 workspace and four for an X2,
+# half as many units for zone redundancy on top, and each user active in the month. The Essential
+# tier has no units.
 type: azurerm_dashboard_grafana
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/managed-grafana/
+  - https://azure.microsoft.com/en-us/pricing/details/managed-grafana/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Grafana Service
-    filters:
-      productName: Azure Grafana Service
-      skuName: Standard
-      meterName: Standard Instance
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Grafana Service
-    filters:
-      productName: Azure Grafana Service
-      skuName: Standard
-      meterName: Standard Active User
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Grafana Service
-    filters:
-      productName: Azure Grafana Service
-      skuName: Standard
-      meterName: Standard Zone Redundancy Unit
-gaps:
-- id: price
-  when: '!(has(attrs.sku) && attrs.sku == ''Essential'')'
-  reason: a Standard workspace has an hourly price for its instance, twice with zone
-    redundancy or size X2, and a monthly one for each active user; add both from the
-    Azure Managed Grafana page as an outside service
+  - id: standard_units
+    unit: unit-hour
+    quantity: "month_hours * (has(attrs.sku_size) && attrs.sku_size == 'X2' ? 4.0 : 2.0)"
+    when: "!(has(attrs.sku) && attrs.sku == 'Essential')"
+    price:
+      service: Azure Grafana Service
+      filters:
+        productName: Azure Managed Grafana
+        meterName: Standard Node
+  - id: zone_redundancy_units
+    unit: unit-hour
+    quantity: "month_hours * (has(attrs.sku_size) && attrs.sku_size == 'X2' ? 2.0 : 1.0)"
+    when: "!(has(attrs.sku) && attrs.sku == 'Essential') && has(attrs.zone_redundancy_enabled) && attrs.zone_redundancy_enabled"
+    price:
+      service: Azure Grafana Service
+      filters:
+        productName: Azure Managed Grafana
+        meterName: Standard Zone Redundancy
+  - id: active_users
+    unit: user
+    quantity: "usage.active_users"
+    usage_keys: [active_users]
+    price:
+      service: Azure Grafana Service
+      filters:
+        productName: Azure Managed Grafana
+        meterName: "${has(attrs.sku) && attrs.sku == 'Essential' ? 'Essential' : 'Standard'} User"

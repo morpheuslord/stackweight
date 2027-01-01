@@ -1,12 +1,163 @@
-# azurerm_nginx_deployment: a service of F5, billed through the Azure marketplace by its plan.
 type: azurerm_nginx_deployment
 provider: azure
 references:
-  - https://azuremarketplace.microsoft.com/
-components: []
+- https://azuremarketplace.microsoft.com/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 Inpt Glbl
+      meterName: GPT 5 Inpt Glbl 1M Tokens
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 outpt Glbl
+      meterName: GPT 5 outpt Glbl 1M Tokens
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 Inpt DZone
+      meterName: GPT 5 Inpt DZone 1M Tokens
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 Mini outpt Glbl
+      meterName: GPT 5 Mini outpt Glbl 1M Tokens
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 Nano Inpt Glbl
+      meterName: GPT 5 Nano Inpt Glbl 1M Tokens
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5 Nano outpt Glbl
+      meterName: GPT 5 Nano outpt Glbl 1M Tokens
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5.1 inp Glbl
+      meterName: GPT 5.1 inp Glbl 1M Tokens
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5.1 outp Glbl
+      meterName: GPT 5.1 outp Glbl 1M Tokens
+- id: p8
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5.2 inp Glbl
+      meterName: GPT 5.2 inp Glbl 1M Tokens
+- id: p9
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: GPT 5.2 outp Glbl
+      meterName: GPT 5.2 outp Glbl 1M Tokens
+- id: p10
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.4 Inp Gl
+      meterName: 5.4 Inp Gl 1M Tokens
+- id: p11
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.4 Outp Gl
+      meterName: 5.4 Outp Gl 1M Tokens
+- id: p12
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.4 mini Outp Gl
+      meterName: 5.4 mini Outp Gl 1M Tokens
+- id: p13
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.4 nano Inp Gl
+      meterName: 5.4 nano Inp Gl 1M Tokens
+- id: p14
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.4 nano Outp Gl
+      meterName: 5.4 nano Outp Gl 1M Tokens
+- id: p15
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.5 Inp Gl
+      meterName: 5.5 Inp Gl 1M Tokens
+- id: p16
+  unit: unit
+  quantity: '1'
+  price:
+    service: Foundry Models
+    filters:
+      productName: Azure OpenAI GPT5
+      skuName: 5.5 Outp Gl
+      meterName: 5.5 Outp Gl 1M Tokens
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      F5 sets the price and bills it through the Azure marketplace; add the price of your plan as an
-      outside service
+- id: price
+  when: 'true'
+  reason: F5 sets the price and bills it through the Azure marketplace; add the price
+    of your plan as an outside service

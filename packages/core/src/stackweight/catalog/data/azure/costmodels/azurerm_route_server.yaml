@@ -1,28 +1,14 @@
+# azurerm_route_server: a route server by the hour.
 type: azurerm_route_server
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/route-server/
+  - https://azure.microsoft.com/en-us/pricing/details/route-server/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Route Server
-    filters:
-      productName: Azure Route Server
-      skuName: Standard
-      meterName: Standard Unit
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Firewall Manager
-    filters:
-      productName: Azure Firewall Manager
-      skuName: Standard
-      meterName: Standard Secured Virtual Hub
-gaps:
-- id: price
-  when: 'true'
-  reason: a route server has an hourly price; add it as an outside service with the
-    price from its page
+  - id: server_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure Route Server
+      filters:
+        productName: Azure Route Server
+        meterName: Basic Gateway

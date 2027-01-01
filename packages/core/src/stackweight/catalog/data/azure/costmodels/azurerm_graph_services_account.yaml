@@ -1,28 +1,16 @@
+# azurerm_graph_services_account: calls to metered interfaces of Microsoft Graph. Since 25 August
+# 2025 only setting a sensitivity label on a file is one.
 type: azurerm_graph_services_account
 provider: azure
 references:
-- https://learn.microsoft.com/en-us/graph/metered-api-overview
+  - https://learn.microsoft.com/en-us/graph/metered-api-list
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Graph Services
-    filters:
-      productName: Microsoft Graph Services
-      skuName: Standard
-      meterName: Standard API Calls
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Graph Services
-    filters:
-      productName: Microsoft Graph Services
-      skuName: Teams
-      meterName: Teams Export Messages
-gaps:
-- id: price
-  when: 'true'
-  reason: metered interfaces of Microsoft Graph bill each call or object; add yours
-    with the rates of the page of metered interfaces as an outside service
+  - id: label_calls
+    unit: call
+    quantity: "usage.sensitivity_label_calls_per_month"
+    usage_keys: [sensitivity_label_calls_per_month]
+    price:
+      service: Microsoft Graph Services
+      filters:
+        productName: SharePoint Online and OneDrive Enterprise Set Sensitivity Label
+        meterName: Standard API Call

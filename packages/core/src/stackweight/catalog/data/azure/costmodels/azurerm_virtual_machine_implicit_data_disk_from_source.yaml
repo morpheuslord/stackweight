@@ -1,13 +1,27 @@
-# azurerm_virtual_machine_implicit_data_disk_from_source: a managed disk whose type comes with the
-# snapshot it is copied from.
+# azurerm_virtual_machine_implicit_data_disk_from_source: a managed disk of the size written here,
+# and of the type of the disk or snapshot it is copied from.
 type: azurerm_virtual_machine_implicit_data_disk_from_source
 provider: azure
 references:
   - https://azure.microsoft.com/en-us/pricing/details/managed-disks/
-components: []
+components:
+  - id: disk
+    unit: disk-month
+    quantity: "1"
+    when: "has(attrs.storage_account_type) && !attrs.storage_account_type.matches('PremiumV2|Ultra')"
+    price:
+      service: Storage
+      filters:
+        productName: "${attrs.storage_account_type.startsWith('Premium') ? 'Premium SSD Managed Disks' : attrs.storage_account_type.startsWith('StandardSSD') ? 'Standard SSD Managed Disks' : 'Standard HDD Managed Disks'}"
+        meterName: "${(attrs.storage_account_type.startsWith('Premium') ? 'P' : attrs.storage_account_type.startsWith('StandardSSD') ? 'E' : 'S') + (attrs.disk_size_gb <= 4 && !attrs.storage_account_type.startsWith('Standard_') ? '1' : attrs.disk_size_gb <= 8 && !attrs.storage_account_type.startsWith('Standard_') ? '2' : attrs.disk_size_gb <= 16 && !attrs.storage_account_type.startsWith('Standard_') ? '3' : attrs.disk_size_gb <= 32 ? '4' : attrs.disk_size_gb <= 64 ? '6' : attrs.disk_size_gb <= 128 ? '10' : attrs.disk_size_gb <= 256 ? '15' : attrs.disk_size_gb <= 512 ? '20' : attrs.disk_size_gb <= 1024 ? '30' : attrs.disk_size_gb <= 2048 ? '40' : attrs.disk_size_gb <= 4096 ? '50' : attrs.disk_size_gb <= 8192 ? '60' : attrs.disk_size_gb <= 16384 ? '70' : '80') + ' ' + (attrs.storage_account_type.endsWith('ZRS') ? 'ZRS' : 'LRS') + ' Disk'}"
 gaps:
-  - id: price
-    when: "true"
+  - id: type
+    when: "!has(attrs.storage_account_type)"
     reason: >-
-      the code does not name the type of the disk; add an azurerm_managed_disk of its size and type
-      instead
+      the source of the disk is not in this stack, so its type is not known; add an
+      azurerm_managed_disk of its size and type instead
+  - id: fast_disk
+    when: "has(attrs.storage_account_type) && attrs.storage_account_type.matches('PremiumV2|Ultra')"
+    reason: >-
+      a Premium SSD v2 or Ultra Disk is billed by size, IOPS and throughput, and the code
+      gives only the size; add it as azurerm_managed_disk with all three

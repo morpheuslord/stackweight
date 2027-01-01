@@ -1,37 +1,16 @@
+# azurerm_stack_hci_cluster: Azure Local: each physical core of its machines by the month, after a
+# free trial of 60 days.
 type: azurerm_stack_hci_cluster
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/azure-stack/hci/
+  - https://azure.microsoft.com/en-us/pricing/details/azure-local/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack HCI
-    filters:
-      productName: Azure Stack HCI
-      skuName: Azure Stack HCI
-      meterName: Physical Core
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stack HCI
-    filters:
-      productName: Azure Stack HCI
-      skuName: Windows Server Subscription
-      meterName: Windows Server Subscription Physical Core
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Local
-    filters:
-      productName: Azure Local
-      skuName: Standard
-      meterName: Standard Physical Core
-gaps:
-- id: price
-  when: 'true'
-  reason: Azure Local bills every physical core of its machines by the month after
-    60 days; add your cores with the rate of its page as an outside service
+  - id: physical_cores
+    unit: core-day
+    quantity: "month_hours / 24.0 * usage.physical_cores"
+    usage_keys: [physical_cores]
+    price:
+      service: Azure Local
+      filters:
+        productName: Azure Local
+        meterName: Standard Monthly Service Fee

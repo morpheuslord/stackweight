@@ -1,37 +1,25 @@
+# azurerm_trusted_signing_account: a monthly price by tier that includes 5,000 signatures in Basic
+# and 100,000 in Premium, and each one above.
 type: azurerm_trusted_signing_account
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/trusted-signing/
+  - https://azure.microsoft.com/en-us/pricing/details/trusted-signing/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Trusted Signing
-    filters:
-      productName: Trusted Signing
-      skuName: Basic
-      meterName: Basic Account
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Trusted Signing
-    filters:
-      productName: Trusted Signing
-      skuName: Premium
-      meterName: Premium Signatures Overage
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Artifact Signing
-    filters:
-      productName: Azure Artifact Signing
-      skuName: Basic
-      meterName: Basic Account
-gaps:
-- id: price
-  when: 'true'
-  reason: the account has a monthly price by tier that includes a number of signatures;
-    add it from the Artifact Signing page as an outside service
+  - id: account
+    unit: account-month
+    quantity: "1"
+    price:
+      service: Trusted Signing
+      filters:
+        productName: Trusted Signing
+        meterName: "${attrs.sku_name} Account"
+  - id: extra_signatures
+    unit: signature
+    quantity: "usage.signatures_over_limit_per_month"
+    usage_keys: [signatures_over_limit_per_month]
+    skip_without_usage: true
+    price:
+      service: Trusted Signing
+      filters:
+        productName: Trusted Signing
+        meterName: Signature Overage

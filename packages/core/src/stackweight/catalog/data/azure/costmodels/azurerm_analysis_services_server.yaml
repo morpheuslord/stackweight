@@ -1,46 +1,24 @@
+# azurerm_analysis_services_server: units by the hour, by SKU, also when nobody asks a question.
+# Each additional query replica costs the price of the server again.
 type: azurerm_analysis_services_server
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/analysis-services/
+  - https://azure.microsoft.com/en-us/pricing/details/analysis-services/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Analysis Services
-    filters:
-      productName: Azure Analysis Services
-      skuName: S1
-      meterName: S1
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Analysis Services
-    filters:
-      productName: Azure Analysis Services
-      skuName: S8 v2
-      meterName: S8 v2
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Analysis Services
-    filters:
-      productName: Azure Analysis Services
-      skuName: S1 Scale-Out
-      meterName: S1 Scale-Out
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Analysis Services
-    filters:
-      productName: Azure Analysis Services
-      skuName: B1
-      meterName: B1
-gaps:
-- id: price
-  when: 'true'
-  reason: the server has an hourly price by its SKU, once more for each replica; add
-    it with the price from the Analysis Services page as an outside service
+  - id: server_hours
+    unit: hour
+    quantity: "month_hours"
+    price:
+      service: Azure Analysis Services
+      filters:
+        meterName: "${attrs.sku.replace('v2', ' v2')}"
+  - id: replica_hours
+    unit: hour
+    quantity: "month_hours * usage.query_replicas"
+    usage_keys: [query_replicas]
+    skip_without_usage: true
+    when: "attrs.sku.startsWith('S')"
+    price:
+      service: Azure Analysis Services
+      filters:
+        meterName: "${attrs.sku.replace('v2', ' v2')} Scale-Out"

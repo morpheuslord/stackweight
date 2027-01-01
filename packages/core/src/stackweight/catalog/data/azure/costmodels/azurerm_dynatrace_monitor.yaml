@@ -1,13 +1,226 @@
-# azurerm_dynatrace_monitor: a service of Dynatrace, billed through the Azure marketplace by its
-# plan.
 type: azurerm_dynatrace_monitor
 provider: azure
 references:
-  - https://azuremarketplace.microsoft.com/
-components: []
+- https://azuremarketplace.microsoft.com/
+components:
+- id: p0
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Bot Service
+    filters:
+      productName: Microsoft Azure Health Bot
+      skuName: Agent
+      meterName: Agent Action
+- id: p1
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Bot Service
+    filters:
+      productName: Microsoft Azure Health Bot
+      skuName: Healthcare agent
+      meterName: PAYGO Actions
+- id: p2
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services
+      skuName: FHIR Service
+      meterName: FHIR Service API Requests
+- id: p3
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services
+      skuName: DICOM
+      meterName: DICOM Blob Storage
+- id: p4
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services
+      skuName: Standard
+      meterName: Standard API Requests
+- id: p5
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services
+      skuName: Standard
+      meterName: Standard Blob Storage
+- id: p6
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services
+      skuName: Standard
+      meterName: Standard Events
+- id: p7
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure API for FHIR
+    filters:
+      productName: Azure Health Data Services Workspace
+      skuName: Standard
+      meterName: Standard Structured Storage
+- id: p8
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Azure Confidential Ledger
+    filters:
+      productName: Microsoft Azure Confidential Ledger
+      skuName: Standard
+      meterName: Standard Ledger
+- id: p9
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Confidential Computing
+    filters:
+      productName: Azure Confidential Ledger
+      skuName: Standard
+      meterName: Standard Ledger
+- id: p10
+  unit: unit
+  quantity: '1'
+  price:
+    service: Confidential Computing
+    filters:
+      productName: Confidential Ledger
+      skuName: Standard
+      meterName: Standard Ledger
+- id: p11
+  unit: unit
+  quantity: '1'
+  price:
+    service: Managed CCF
+    filters:
+      productName: Managed CCF
+      skuName: Standard
+      meterName: Standard Node
+- id: p12
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Video Analyzer
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p13
+  unit: unit
+  quantity: '1'
+  price:
+    service: Media Services
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p14
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Media Services
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p15
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Applied AI Services
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p16
+  unit: unit
+  quantity: '1'
+  price:
+    service: Video Indexer
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p17
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure AI Video Indexer
+    filters:
+      productName: Video Indexer
+      skuName: Standard
+      meterName: Standard Video Analysis Minutes
+- id: p18
+  unit: unit
+  quantity: '1'
+  price:
+    service: Dev Box
+    filters:
+      productName: Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p19
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Dev Center
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p20
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Dev Center
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p21
+  unit: unit
+  quantity: '1'
+  price:
+    service: Azure Deployment Environments
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p22
+  unit: unit
+  quantity: '1'
+  price:
+    service: Windows 365
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
+- id: p23
+  unit: unit
+  quantity: '1'
+  price:
+    service: Microsoft Developer Box
+    filters:
+      productName: Microsoft Dev Box
+      skuName: 8 vCPU 32 GB
+      meterName: 8 vCPU 32 GB Compute
 gaps:
-  - id: price
-    when: "true"
-    reason: >-
-      Dynatrace sets the price and bills it through the Azure marketplace; add the price of your
-      plan as an outside service
+- id: price
+  when: 'true'
+  reason: Dynatrace sets the price and bills it through the Azure marketplace; add
+    the price of your plan as an outside service

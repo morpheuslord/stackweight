@@ -1,28 +1,25 @@
+# azurerm_playwright_workspace: minutes of cloud browsers by operating system.
 type: azurerm_playwright_workspace
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/playwright-testing/
+  - https://azure.microsoft.com/en-us/pricing/details/load-testing/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Playwright Testing
-    filters:
-      productName: Microsoft Playwright Testing
-      skuName: Linux
-      meterName: Linux Test Minutes
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Microsoft Playwright Testing
-    filters:
-      productName: Microsoft Playwright Testing
-      skuName: Windows
-      meterName: Windows Test Minutes
-gaps:
-- id: price
-  when: 'true'
-  reason: a workspace bills the minutes of its browsers by operating system; add your
-    monthly minutes with the rates of its page as an outside service
+  - id: linux_minutes
+    unit: minute
+    quantity: "usage.linux_test_minutes_per_month"
+    usage_keys: [linux_test_minutes_per_month]
+    price:
+      service: Azure App Testing
+      filters:
+        productName: Azure App Testing
+        meterName: Playwright Linux Test Minutes
+  - id: windows_minutes
+    unit: minute
+    quantity: "usage.windows_test_minutes_per_month"
+    usage_keys: [windows_test_minutes_per_month]
+    skip_without_usage: true
+    price:
+      service: Azure App Testing
+      filters:
+        productName: Azure App Testing
+        meterName: Playwright Windows Test Minutes

@@ -12,6 +12,7 @@ references:
   - https://azure.microsoft.com/en-us/pricing/details/app-service/windows/
   - https://azure.microsoft.com/en-us/pricing/details/automation/
   - https://azure.microsoft.com/en-us/pricing/details/data-factory/data-pipeline/
+  - https://azure.microsoft.com/en-us/pricing/details/azure-local/
 types:
   - azurerm_aadb2c_directory
   - azurerm_active_directory_domain_service_trust
@@ -90,6 +91,7 @@ types:
   - azurerm_application_load_balancer_security_policy
   - azurerm_application_security_group
   - azurerm_arc_kubernetes_cluster
+  - azurerm_arc_kubernetes_provisioned_cluster
   - azurerm_arc_machine
   - azurerm_arc_machine_automanage_configuration_assignment
   - azurerm_arc_machine_extension

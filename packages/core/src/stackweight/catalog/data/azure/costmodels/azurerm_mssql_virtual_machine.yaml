@@ -1,46 +1,34 @@
+# azurerm_mssql_virtual_machine: the extension is free. A pay-as-you-go licence of SQL Server is
+# billed by the vCPUs of the machine, four at least, by the edition of its image. Developer and
+# Express images have no licence fee, nor do a licence of your own (AHUB) and a passive replica
+# (DR).
 type: azurerm_mssql_virtual_machine
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/virtual-machines/sql-server-standard/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/sql-server-standard/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/sql-server-enterprise/
+  - https://azure.microsoft.com/en-us/pricing/details/virtual-machines/sql-server-web/
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Virtual Machines Licenses
-    filters:
-      productName: SQL Server Standard
-      skuName: 8 vCPU VM
-      meterName: 8 vCPU VM License
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Virtual Machines Licenses
-    filters:
-      productName: SQL Server Enterprise
-      skuName: 1-4 vCPU VM
-      meterName: 1-4 vCPU VM License
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Virtual Machines Licenses
-    filters:
-      productName: SQL Server Web
-      skuName: 8 vCPU VM
-      meterName: 8 vCPU VM License
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Virtual Machines Licenses
-    filters:
-      productName: SQL Server Standard Linux
-      skuName: 16 vCPU VM
-      meterName: 16 vCPU VM License
+  - id: licence_hours
+    unit: hour
+    quantity: "month_hours"
+    when: "!(has(attrs.sql_license_type) && attrs.sql_license_type in ['AHUB', 'DR']) && has(attrs.image_sku) && attrs.image_sku.matches('enterprise|standard|web') && !attrs.image_offer.matches('(?i)rhel|sles|suse')"
+    price:
+      service: Virtual Machines Licenses
+      filters:
+        productName: "SQL Server ${attrs.image_sku.contains('enterprise') ? 'Enterprise' : attrs.image_sku.contains('web') ? 'Web' : 'Standard'}"
+        skuName: "${spec.vcpu <= 4 ? '1-4' : string(int(spec.vcpu))} vCPU VM"
 gaps:
-- id: price
-  when: '!(has(attrs.sql_license_type) && attrs.sql_license_type in [''AHUB'', ''DR''])'
-  reason: a pay-as-you-go SQL Server licence is billed by vCPU on top of the machine;
-    add it as an outside service, or set the licence to AHUB if you bring your own
+  - id: edition
+    when: "!(has(attrs.sql_license_type) && attrs.sql_license_type in ['AHUB', 'DR']) && !has(attrs.image_sku)"
+    reason: >-
+      the code does not show the image of the machine, so the edition of SQL Server is not
+      known; add the licence with the price of its edition as an outside service, or set the
+      licence to AHUB if you bring your own
+  - id: linux_image
+    when: "!(has(attrs.sql_license_type) && attrs.sql_license_type in ['AHUB', 'DR']) && has(attrs.image_sku) && attrs.image_sku.matches('enterprise|standard|web') && attrs.image_offer.matches('(?i)rhel|sles|suse')"
+    reason: >-
+      the image bundles SQL Server with Red Hat or SUSE Linux at a price for both; add it
+      from the page of that image as an outside service
+no_charge: >-
+  the extension is free, and this edition or licence has no fee

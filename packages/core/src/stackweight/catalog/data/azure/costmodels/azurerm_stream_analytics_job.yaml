@@ -1,46 +1,41 @@
+# azurerm_stream_analytics_job: streaming units by the hour while the job runs, all month unless you
+# give the hours. A V2 unit is a whole node, and the code writes it times ten: 3, 7 and 10 are a
+# third, two thirds and one. A job in a cluster uses the units of the cluster.
 type: azurerm_stream_analytics_job
 provider: azure
 references:
-- https://azure.microsoft.com/en-us/pricing/details/stream-analytics/
+  - https://azure.microsoft.com/en-us/pricing/details/stream-analytics/
+  - https://learn.microsoft.com/en-us/azure/stream-analytics/stream-analytics-streaming-unit-consumption
 components:
-- id: p0
-  unit: unit
-  quantity: '1'
-  price:
-    service: Stream Analytics
-    filters:
-      productName: Azure Stream Analytics
-      skuName: Standard
-      meterName: Standard Streaming Unit
-- id: p1
-  unit: unit
-  quantity: '1'
-  price:
-    service: Stream Analytics
-    filters:
-      productName: Azure Stream Analytics
-      skuName: Dedicated
-      meterName: Dedicated Streaming Unit
-- id: p2
-  unit: unit
-  quantity: '1'
-  price:
-    service: Stream Analytics
-    filters:
-      productName: Azure Stream Analytics
-      skuName: Standard V2
-      meterName: Standard V2 Streaming Unit
-- id: p3
-  unit: unit
-  quantity: '1'
-  price:
-    service: Azure Stream Analytics
-    filters:
-      productName: Azure Stream Analytics
-      skuName: Standard
-      meterName: Standard Streaming Unit
-gaps:
-- id: price
-  when: 'true'
-  reason: a job pays for its streaming units by the hour while it runs; add streaming_units
-    times running hours as an outside service
+  - id: streaming_units
+    unit: unit-hour
+    quantity: "(has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours) * attrs.streaming_units"
+    optional_usage_keys: [running_hours_per_month]
+    when: "!(has(attrs.type) && attrs.type == 'Edge') && !has(attrs.stream_analytics_cluster_id) && !(has(attrs.sku_name) && attrs.sku_name == 'StandardV2')"
+    price:
+      service: Stream Analytics
+      filters:
+        productName: Stream Analytics
+        meterName: Standard Streaming Unit
+  - id: v2_streaming_units
+    unit: unit-hour
+    quantity: "(has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours) * (attrs.streaming_units == 3 ? 1.0 / 3.0 : attrs.streaming_units == 7 ? 2.0 / 3.0 : attrs.streaming_units / 10.0)"
+    optional_usage_keys: [running_hours_per_month]
+    when: "!(has(attrs.type) && attrs.type == 'Edge') && !has(attrs.stream_analytics_cluster_id) && has(attrs.sku_name) && attrs.sku_name == 'StandardV2'"
+    price:
+      service: Stream Analytics
+      filters:
+        productName: Stream Analytics
+        meterName: Standard V2 Streaming Unit/Job
+  - id: edge_devices
+    unit: device-month
+    quantity: "usage.edge_devices"
+    usage_keys: [edge_devices]
+    when: "has(attrs.type) && attrs.type == 'Edge'"
+    price:
+      service: Stream Analytics
+      filters:
+        productName: Stream Analytics on Edge
+        meterName: S1 Device
+no_charge: >-
+  the job uses the streaming units that its cluster pays for
