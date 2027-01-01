@@ -8,6 +8,7 @@ components:
   - id: service_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:
@@ -16,6 +17,7 @@ components:
   - id: throughput
     unit: 100 RU/s-hour
     quantity: "month_hours * (has(attrs.cosmosdb_throughput) ? attrs.cosmosdb_throughput : 1000) / 100.0"
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:
@@ -26,6 +28,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:

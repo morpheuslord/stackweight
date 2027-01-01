@@ -11,6 +11,7 @@ components:
     quantity: "month_hours * usage.arc_cluster_vcpus"
     usage_keys: [arc_cluster_vcpus]
     when: "attrs.extension_type == 'microsoft.azuredefender.kubernetes'"
+    filters_checked: 2027-01-01
     price:
       service: Microsoft Defender for Cloud
       filters:

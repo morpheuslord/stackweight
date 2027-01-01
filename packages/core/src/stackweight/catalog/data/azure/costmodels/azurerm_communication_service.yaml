@@ -12,6 +12,7 @@ components:
     quantity: "usage.emails_sent_per_month"
     usage_keys: [emails_sent_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Email
       filters:
@@ -23,6 +24,7 @@ components:
     quantity: "usage.email_bytes_sent_per_month / unit_bytes"
     usage_keys: [email_bytes_sent_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Email
       filters:
@@ -33,6 +35,7 @@ components:
     quantity: "usage.chat_messages_per_month"
     usage_keys: [chat_messages_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Messaging
       filters:
@@ -43,6 +46,7 @@ components:
     quantity: "usage.call_participant_minutes_per_month"
     usage_keys: [call_participant_minutes_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Voice
       filters:
@@ -53,6 +57,7 @@ components:
     quantity: "usage.recorded_call_minutes_per_month"
     usage_keys: [recorded_call_minutes_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Voice
       filters:

@@ -9,6 +9,7 @@ components:
   - id: node_hours
     unit: hour
     quantity: "month_hours * (has(attrs.node_count) ? attrs.node_count : 3)"
+    filters_checked: 2027-01-01
     price:
       service: Azure Managed Instance for Apache Cassandra
       filters:
@@ -17,6 +18,7 @@ components:
   - id: disks
     unit: disk-month
     quantity: "(has(attrs.node_count) ? attrs.node_count : 3) * (has(attrs.disk_count) ? attrs.disk_count : 4)"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:

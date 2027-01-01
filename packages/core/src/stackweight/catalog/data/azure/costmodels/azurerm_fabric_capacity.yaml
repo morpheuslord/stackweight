@@ -8,6 +8,7 @@ components:
   - id: capacity_units
     unit: unit-hour
     quantity: "month_hours * double(attrs.sku[0].name.capture('F([0-9]+)'))"
+    filters_checked: 2027-01-01
     price:
       service: Microsoft Fabric
       filters:
@@ -19,6 +20,7 @@ components:
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Microsoft Fabric
       filters:

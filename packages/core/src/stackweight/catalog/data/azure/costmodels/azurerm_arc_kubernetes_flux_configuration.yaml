@@ -9,6 +9,7 @@ components:
     unit: vCPU-month
     quantity: "usage.arc_cluster_vcpus"
     usage_keys: [arc_cluster_vcpus]
+    filters_checked: 2027-01-01
     price:
       service: Azure Arc
       filters:

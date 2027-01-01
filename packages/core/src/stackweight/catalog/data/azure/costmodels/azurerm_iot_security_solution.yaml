@@ -10,6 +10,7 @@ components:
     quantity: "usage.protected_devices"
     usage_keys: [protected_devices]
     when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2027-01-01
     price:
       service: Azure IoT Security
       filters:
@@ -20,6 +21,7 @@ components:
     quantity: "usage.messages_per_month / 25000.0"
     usage_keys: [messages_per_month]
     when: "!(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2027-01-01
     price:
       service: Azure IoT Security
       filters:

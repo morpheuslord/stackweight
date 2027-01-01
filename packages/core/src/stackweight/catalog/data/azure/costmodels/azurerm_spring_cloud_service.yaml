@@ -9,6 +9,7 @@ components:
   - id: base_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2027-01-01
     price:
       service: Azure Spring Cloud
       filters:
@@ -19,6 +20,7 @@ components:
     quantity: "usage.extra_vcpu_hours_per_month"
     usage_keys: [extra_vcpu_hours_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Spring Cloud
       filters:
@@ -29,6 +31,7 @@ components:
     quantity: "usage.extra_memory_gb_hours_per_month"
     usage_keys: [extra_memory_gb_hours_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Spring Cloud
       filters:

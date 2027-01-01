@@ -9,6 +9,7 @@ components:
     unit: device-hour
     quantity: "month_hours * (usage.connected_devices > 2 ? usage.connected_devices - 2 : 0)"
     usage_keys: [connected_devices]
+    filters_checked: 2027-01-01
     price:
       service: IoT Central
       filters:
@@ -19,6 +20,7 @@ components:
     quantity: "usage.messages_over_limit_per_month / 1000.0"
     usage_keys: [messages_over_limit_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: IoT Central
       filters:

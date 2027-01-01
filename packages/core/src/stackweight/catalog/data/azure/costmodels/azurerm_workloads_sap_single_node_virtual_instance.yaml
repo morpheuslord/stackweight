@@ -10,6 +10,7 @@ components:
   - id: machine_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2027-01-01
     price:
       service: Virtual Machines
       unit: "1 Hour"
@@ -22,6 +23,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[0].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 0 && !attrs.single_server_configuration[0].disk_volume_configuration[0].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -31,6 +33,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[1].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 1 && !attrs.single_server_configuration[0].disk_volume_configuration[1].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -40,6 +43,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[2].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 2 && !attrs.single_server_configuration[0].disk_volume_configuration[2].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -49,6 +53,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[3].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 3 && !attrs.single_server_configuration[0].disk_volume_configuration[3].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -58,6 +63,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[4].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 4 && !attrs.single_server_configuration[0].disk_volume_configuration[4].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -67,6 +73,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[5].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 5 && !attrs.single_server_configuration[0].disk_volume_configuration[5].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -76,6 +83,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[6].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 6 && !attrs.single_server_configuration[0].disk_volume_configuration[6].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:
@@ -85,6 +93,7 @@ components:
     unit: disk-month
     quantity: "attrs.single_server_configuration[0].disk_volume_configuration[7].number_of_disks"
     when: "has(attrs.single_server_configuration[0].disk_volume_configuration) && size(attrs.single_server_configuration[0].disk_volume_configuration) > 7 && !attrs.single_server_configuration[0].disk_volume_configuration[7].sku_name.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:

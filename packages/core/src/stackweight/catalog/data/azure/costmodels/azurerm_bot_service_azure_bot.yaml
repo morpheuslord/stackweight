@@ -10,6 +10,7 @@ components:
     quantity: "usage.premium_channel_messages_per_month / 1000.0"
     usage_keys: [premium_channel_messages_per_month]
     when: "attrs.sku != 'F0'"
+    filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
       filters:

@@ -10,6 +10,7 @@ components:
     unit_bytes: 1073741824
     quantity: "usage.stored_bytes / unit_bytes"
     usage_keys: [stored_bytes]
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:
@@ -19,6 +20,7 @@ components:
     unit: 100K requests
     quantity: "usage.operations_per_month / 100000.0"
     usage_keys: [operations_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:
@@ -30,6 +32,7 @@ components:
     quantity: "usage.transcoded_bytes_per_month / unit_bytes"
     usage_keys: [transcoded_bytes_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure API for FHIR
       filters:

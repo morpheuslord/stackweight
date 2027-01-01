@@ -8,6 +8,7 @@ components:
     unit: unit-day
     quantity: "month_hours / 24.0 * (has(attrs.capacity) ? attrs.capacity : 1)"
     when: "!attrs.sku.startsWith('Free')"
+    filters_checked: 2027-01-01
     price:
       service: Web PubSub
       filters:
@@ -19,6 +20,7 @@ components:
     usage_keys: [messages_over_limit_per_month]
     skip_without_usage: true
     when: "!attrs.sku.startsWith('Free')"
+    filters_checked: 2027-01-01
     price:
       service: Web PubSub
       filters:

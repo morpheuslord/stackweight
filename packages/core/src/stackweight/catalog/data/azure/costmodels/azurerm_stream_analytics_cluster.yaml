@@ -8,6 +8,7 @@ components:
   - id: streaming_units
     unit: unit-hour
     quantity: "month_hours * attrs.streaming_capacity"
+    filters_checked: 2027-01-01
     price:
       service: Stream Analytics
       filters:

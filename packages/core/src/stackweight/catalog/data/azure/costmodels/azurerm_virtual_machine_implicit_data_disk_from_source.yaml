@@ -9,6 +9,7 @@ components:
     unit: disk-month
     quantity: "1"
     when: "has(attrs.storage_account_type) && !attrs.storage_account_type.matches('PremiumV2|Ultra')"
+    filters_checked: 2027-01-01
     price:
       service: Storage
       filters:

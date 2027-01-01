@@ -8,6 +8,7 @@ components:
   - id: hub_hours
     unit: hour
     quantity: "month_hours"
+    filters_checked: 2027-01-01
     price:
       service: Azure Firewall Manager
       filters:

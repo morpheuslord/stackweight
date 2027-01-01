@@ -9,6 +9,7 @@ components:
     unit: core-day
     quantity: "month_hours / 24.0 * usage.physical_cores"
     usage_keys: [physical_cores]
+    filters_checked: 2027-01-01
     price:
       service: Azure Local
       filters:

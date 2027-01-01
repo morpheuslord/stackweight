@@ -9,6 +9,7 @@ components:
     unit: unit-hour
     quantity: "month_hours * (has(usage.data_map_capacity_units) ? usage.data_map_capacity_units : 1.0)"
     optional_usage_keys: [data_map_capacity_units]
+    filters_checked: 2027-01-01
     price:
       service: Azure Purview
       filters:
@@ -19,6 +20,7 @@ components:
     quantity: "usage.scan_vcore_hours_per_month"
     usage_keys: [scan_vcore_hours_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Purview
       filters:

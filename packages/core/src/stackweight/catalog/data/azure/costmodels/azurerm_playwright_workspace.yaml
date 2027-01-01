@@ -8,6 +8,7 @@ components:
     unit: minute
     quantity: "usage.linux_test_minutes_per_month"
     usage_keys: [linux_test_minutes_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Azure App Testing
       filters:
@@ -18,6 +19,7 @@ components:
     quantity: "usage.windows_test_minutes_per_month"
     usage_keys: [windows_test_minutes_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure App Testing
       filters:

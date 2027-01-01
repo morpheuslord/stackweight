@@ -107,3 +107,80 @@
   scope: account
   source: https://azure.microsoft.com/en-us/pricing/details/container-apps/
   checked: 2026-12-29
+- id: arc_kubernetes_configuration
+  label: "Azure Arc, configuration of 6 vCPUs"
+  service: Azure Arc
+  filters:
+    productName: Azure Arc
+    meterName: Kubernetes Configuration Management/vCPU
+  unit: vCPU-month
+  amount: 6
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-arc/kubernetes-app-services-data-ai/
+  checked: 2027-01-01
+- id: health_data_requests
+  label: "Health Data Services, 50,000 requests"
+  service: Azure API for FHIR
+  filters:
+    productName: Azure Health Data Services
+    meterName: API Requests
+  unit: 100K requests
+  amount: 0.5
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+  checked: 2027-01-01
+- id: health_data_records
+  label: "Health Data Services, 1 GB of records"
+  service: Azure API for FHIR
+  filters:
+    productName: Azure Health Data Services
+    meterName: Structured Storage
+  unit: GB-month
+  amount: 1
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+  checked: 2027-01-01
+- id: health_data_images
+  label: "Health Data Services, 1 GB of images"
+  service: Azure API for FHIR
+  filters:
+    productName: Azure Health Data Services
+    meterName: Blob Storage
+  unit: GB-month
+  amount: 1
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/health-data-services/
+  checked: 2027-01-01
+- id: maps_tiles
+  label: "Azure Maps, 5,000 map tile transactions"
+  service: Azure Maps
+  filters:
+    productName: Azure Maps
+    meterName: Maps Base Map Tiles
+  unit: 1K transactions
+  amount: 5
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-maps/
+  checked: 2027-01-01
+- id: maps_imagery
+  label: "Azure Maps, 1,000 imagery tile transactions"
+  service: Azure Maps
+  filters:
+    productName: Azure Maps
+    meterName: Maps Imagery Tiles
+  unit: 1K transactions
+  amount: 1
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-maps/
+  checked: 2027-01-01
+- id: maps_pictures
+  label: "Azure Maps, 1,000 map pictures"
+  service: Azure Maps
+  filters:
+    productName: Azure Maps
+    meterName: Maps Static Map Images
+  unit: 1K transactions
+  amount: 1
+  scope: account
+  source: https://azure.microsoft.com/en-us/pricing/details/azure-maps/
+  checked: 2027-01-01

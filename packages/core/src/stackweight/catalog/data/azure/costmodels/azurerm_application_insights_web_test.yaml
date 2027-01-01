@@ -9,6 +9,7 @@ components:
     unit: test-month
     quantity: "1"
     when: "attrs.kind == 'multistep' && !(has(attrs.enabled) && !attrs.enabled)"
+    filters_checked: 2027-01-01
     price:
       service: Application Insights
       filters:

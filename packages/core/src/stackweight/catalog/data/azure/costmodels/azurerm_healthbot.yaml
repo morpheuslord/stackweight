@@ -11,6 +11,7 @@ components:
     quantity: "usage.agent_actions_per_month"
     usage_keys: [agent_actions_per_month]
     when: "attrs.sku_name == 'C1'"
+    filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
       filters:
@@ -20,6 +21,7 @@ components:
     unit: day
     quantity: "month_hours / 24.0"
     when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
       filters:
@@ -31,6 +33,7 @@ components:
     usage_keys: [messages_over_limit_per_month]
     skip_without_usage: true
     when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
       filters:
@@ -42,6 +45,7 @@ components:
     usage_keys: [medical_units_over_limit_per_month]
     skip_without_usage: true
     when: "attrs.sku_name == 'S1'"
+    filters_checked: 2027-01-01
     price:
       service: Azure Bot Service
       filters:

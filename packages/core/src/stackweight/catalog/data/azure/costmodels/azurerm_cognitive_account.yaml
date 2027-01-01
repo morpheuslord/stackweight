@@ -18,6 +18,7 @@ components:
     usage_keys: [transcribed_hours_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -29,6 +30,7 @@ components:
     usage_keys: [synthesized_characters_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'SpeechServices'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -40,6 +42,7 @@ components:
     usage_keys: [text_records_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'TextAnalytics'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -51,6 +54,7 @@ components:
     usage_keys: [translated_characters_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'TextTranslation'] && !attrs.sku_name.startsWith('F') && !attrs.sku_name.matches('^[CD]|S[2-9]')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -62,6 +66,7 @@ components:
     usage_keys: [read_pages_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'FormRecognizer'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -73,6 +78,7 @@ components:
     usage_keys: [prebuilt_pages_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'FormRecognizer'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -84,6 +90,7 @@ components:
     usage_keys: [face_calls_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'Face'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -95,6 +102,7 @@ components:
     usage_keys: [moderated_text_records_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ContentSafety'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -106,6 +114,7 @@ components:
     usage_keys: [moderated_images_per_month]
     skip_without_usage: true
     when: "attrs.kind in ['AIServices', 'CognitiveServices', 'ContentSafety'] && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -117,6 +126,7 @@ components:
     usage_keys: [predictions_per_month]
     skip_without_usage: true
     when: "attrs.kind == 'CustomVision.Prediction' && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:
@@ -128,6 +138,7 @@ components:
     usage_keys: [read_characters_per_month]
     skip_without_usage: true
     when: "attrs.kind == 'ImmersiveReader' && !attrs.sku_name.startsWith('F')"
+    filters_checked: 2027-01-01
     price:
       service: Foundry Tools
       filters:

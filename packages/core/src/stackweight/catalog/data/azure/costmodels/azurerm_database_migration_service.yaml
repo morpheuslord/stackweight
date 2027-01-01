@@ -10,6 +10,7 @@ components:
     quantity: "usage.hours_after_free_period_per_month"
     usage_keys: [hours_after_free_period_per_month]
     when: "attrs.sku_name.startsWith('Premium')"
+    filters_checked: 2027-01-01
     price:
       service: Azure Database Migration Service
       filters:

@@ -10,6 +10,7 @@ components:
     unit: host-hour
     quantity: "month_hours * attrs.cluster_node_count"
     when: "attrs.sku_name in ['av36', 'av36p', 'av48', 'av52', 'av64']"
+    filters_checked: 2027-01-01
     price:
       service: Specialized Compute
       filters:

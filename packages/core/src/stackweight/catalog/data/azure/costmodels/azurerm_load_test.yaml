@@ -8,6 +8,7 @@ components:
     unit: virtual user-hour
     quantity: "usage.virtual_user_hours_per_month"
     usage_keys: [virtual_user_hours_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Azure App Testing
       filters:

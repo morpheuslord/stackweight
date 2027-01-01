@@ -8,6 +8,7 @@ components:
     unit: 1K operations
     quantity: "usage.operations_per_month / 1000.0"
     usage_keys: [operations_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Digital Twins
       filters:
@@ -17,6 +18,7 @@ components:
     unit: 1K messages
     quantity: "usage.messages_per_month / 1000.0"
     usage_keys: [messages_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Digital Twins
       filters:
@@ -26,6 +28,7 @@ components:
     unit: 1K query units
     quantity: "usage.query_units_per_month / 1000.0"
     usage_keys: [query_units_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Digital Twins
       filters:

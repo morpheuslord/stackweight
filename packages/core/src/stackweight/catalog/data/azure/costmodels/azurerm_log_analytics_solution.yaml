@@ -13,6 +13,7 @@ components:
     quantity: "usage.log_bytes_ingested_per_month / unit_bytes"
     usage_keys: [log_bytes_ingested_per_month]
     when: "attrs.solution_name.endsWith('SecurityInsights') && !has(attrs.workspace_sku)"
+    filters_checked: 2027-01-01
     price:
       service: Sentinel
       filters:

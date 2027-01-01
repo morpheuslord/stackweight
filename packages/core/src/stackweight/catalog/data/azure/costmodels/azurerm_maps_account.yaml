@@ -13,6 +13,7 @@ components:
     quantity: "usage.map_tiles_per_month / 1000.0"
     usage_keys: [map_tiles_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Maps
       filters:
@@ -23,6 +24,7 @@ components:
     quantity: "usage.imagery_tiles_per_month / 1000.0"
     usage_keys: [imagery_tiles_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Maps
       filters:
@@ -33,6 +35,7 @@ components:
     quantity: "usage.static_map_images_per_month / 1000.0"
     usage_keys: [static_map_images_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Maps
       filters:
@@ -43,6 +46,7 @@ components:
     quantity: "usage.searches_per_month / 1000.0"
     usage_keys: [searches_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Maps
       filters:
@@ -53,6 +57,7 @@ components:
     quantity: "usage.route_requests_per_month / 1000.0"
     usage_keys: [route_requests_per_month]
     skip_without_usage: true
+    filters_checked: 2027-01-01
     price:
       service: Azure Maps
       filters:

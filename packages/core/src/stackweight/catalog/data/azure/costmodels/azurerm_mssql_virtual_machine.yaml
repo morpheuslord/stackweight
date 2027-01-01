@@ -13,6 +13,7 @@ components:
     unit: hour
     quantity: "month_hours"
     when: "!(has(attrs.sql_license_type) && attrs.sql_license_type in ['AHUB', 'DR']) && has(attrs.image_sku) && attrs.image_sku.matches('enterprise|standard|web') && !attrs.image_offer.matches('(?i)rhel|sles|suse')"
+    filters_checked: 2027-01-01
     price:
       service: Virtual Machines Licenses
       filters:

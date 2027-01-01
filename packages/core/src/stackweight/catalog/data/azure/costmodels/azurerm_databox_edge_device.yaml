@@ -23,6 +23,7 @@ components:
     unit: day
     quantity: "month_hours / 24.0"
     when: "attrs.sku_name.part('-', 0) in tables.fees"
+    filters_checked: 2027-01-01
     price:
       service: Azure Stack Edge
       filters:

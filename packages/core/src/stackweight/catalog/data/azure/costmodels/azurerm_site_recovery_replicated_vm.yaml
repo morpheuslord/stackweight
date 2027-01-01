@@ -9,6 +9,7 @@ components:
   - id: protected_machine
     unit: machine-month
     quantity: "1"
+    filters_checked: 2027-01-01
     price:
       service: Azure Site Recovery
       filters:

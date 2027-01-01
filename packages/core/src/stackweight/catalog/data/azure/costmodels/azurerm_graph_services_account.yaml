@@ -9,6 +9,7 @@ components:
     unit: call
     quantity: "usage.sensitivity_label_calls_per_month"
     usage_keys: [sensitivity_label_calls_per_month]
+    filters_checked: 2027-01-01
     price:
       service: Microsoft Graph Services
       filters:

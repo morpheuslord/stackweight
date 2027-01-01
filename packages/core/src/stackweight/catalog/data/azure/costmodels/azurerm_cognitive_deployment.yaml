@@ -1,13 +1,230 @@
-# azurerm_cognitive_deployment: a model deployment bills by token, or by the hour for
-# provisioned units.
+# azurerm_cognitive_deployment: a model bills the tokens that go in and come out, at the price of
+# its place: global, data zone or region. A provisioned deployment bills its units by the hour
+# instead, whatever the model. Cached input costs less and is counted here as input.
 type: azurerm_cognitive_deployment
 provider: azure
 references:
-  - https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/
-components: []
+  - https://azure.microsoft.com/en-us/pricing/details/azure-openai/
+tables:
+  products:
+    gpt-4o 2024-08-06 GlobalStandard: Azure OpenAI
+    gpt-4o 2024-08-06 DataZoneStandard: Azure OpenAI
+    gpt-4o 2024-08-06 Standard: Azure OpenAI
+    gpt-4o 2024-11-20 GlobalStandard: Azure OpenAI
+    gpt-4o 2024-11-20 DataZoneStandard: Azure OpenAI
+    gpt-4o 2024-11-20 Standard: Azure OpenAI
+    gpt-4o-mini GlobalStandard: Azure OpenAI
+    gpt-4o-mini DataZoneStandard: Azure OpenAI
+    gpt-4o-mini Standard: Azure OpenAI
+    gpt-4.1 GlobalStandard: Azure OpenAI
+    gpt-4.1 DataZoneStandard: Azure OpenAI
+    gpt-4.1 Standard: Azure OpenAI
+    gpt-4.1-mini GlobalStandard: Azure OpenAI
+    gpt-4.1-mini DataZoneStandard: Azure OpenAI
+    gpt-4.1-mini Standard: Azure OpenAI
+    gpt-4.1-nano GlobalStandard: Azure OpenAI
+    gpt-4.1-nano DataZoneStandard: Azure OpenAI
+    gpt-4.1-nano Standard: Azure OpenAI
+    o1 GlobalStandard: Azure OpenAI
+    o1 DataZoneStandard: Azure OpenAI
+    o1 Standard: Azure OpenAI
+    o3 GlobalStandard: Azure OpenAI
+    o3 DataZoneStandard: Azure OpenAI
+    o3 Standard: Azure OpenAI
+    o3-mini GlobalStandard: Azure OpenAI
+    o3-mini DataZoneStandard: Azure OpenAI
+    o3-mini Standard: Azure OpenAI
+    o4-mini GlobalStandard: Azure OpenAI Reasoning
+    o4-mini DataZoneStandard: Azure OpenAI Reasoning
+    o4-mini Standard: Azure OpenAI Reasoning
+    gpt-5 GlobalStandard: Azure OpenAI GPT5
+    gpt-5 DataZoneStandard: Azure OpenAI GPT5
+    gpt-5-mini GlobalStandard: Azure OpenAI GPT5
+    gpt-5-mini DataZoneStandard: Azure OpenAI GPT5
+    gpt-5-nano GlobalStandard: Azure OpenAI GPT5
+    gpt-5-nano DataZoneStandard: Azure OpenAI GPT5
+    gpt-5.1 GlobalStandard: Azure OpenAI GPT5
+    gpt-5.1 DataZoneStandard: Azure OpenAI GPT5
+    gpt-5.2 GlobalStandard: Azure OpenAI GPT5
+    gpt-5.2 DataZoneStandard: Azure OpenAI GPT5
+    gpt-5.4 GlobalStandard: Azure OpenAI GPT5
+    gpt-5.4 DataZoneStandard: Azure OpenAI GPT5
+    gpt-5.4-mini GlobalStandard: Azure OpenAI GPT5
+    gpt-5.4-mini DataZoneStandard: Azure OpenAI GPT5
+    gpt-5.4-nano GlobalStandard: Azure OpenAI GPT5
+    gpt-5.4-nano DataZoneStandard: Azure OpenAI GPT5
+    text-embedding-3-small GlobalStandard: Azure OpenAI
+    text-embedding-3-small DataZoneStandard: Azure OpenAI
+    text-embedding-3-small Standard: Azure OpenAI
+    text-embedding-3-large GlobalStandard: Azure OpenAI
+    text-embedding-3-large DataZoneStandard: Azure OpenAI
+    text-embedding-3-large Standard: Azure OpenAI
+    text-embedding-ada-002 GlobalStandard: Azure OpenAI
+    text-embedding-ada-002 DataZoneStandard: Azure OpenAI
+    text-embedding-ada-002 Standard: Azure OpenAI
+  input_per_1k:
+    gpt-4o 2024-08-06 GlobalStandard: gpt-4o-0806-Inp-glbl Tokens
+    gpt-4o 2024-08-06 DataZoneStandard: gpt 4o 0806 Inp Data Zone Tokens
+    gpt-4o 2024-08-06 Standard: gpt-4o-0806-Inp-regnl Tokens
+    gpt-4o 2024-11-20 GlobalStandard: gpt 4o 1120 Inp glbl Tokens
+    gpt-4o 2024-11-20 DataZoneStandard: gpt 4o 1120 Inp Data Zone Tokens
+    gpt-4o 2024-11-20 Standard: gpt 4o 1120 Inp regnl Tokens
+    gpt-4o-mini GlobalStandard: gpt-4o-mini-0718-Inp-glbl Tokens
+    gpt-4o-mini DataZoneStandard: gpt 4o mini 0718 Inp Data Zone Tokens
+    gpt-4o-mini Standard: gpt-4o-mini-0718-Inp-regnl Tokens
+    gpt-4.1 GlobalStandard: gpt 4.1 Inp glbl Tokens
+    gpt-4.1 DataZoneStandard: gpt 4.1 Inp Data Zone Tokens
+    gpt-4.1 Standard: gpt 4.1 Inp regnl Tokens
+    gpt-4.1-mini GlobalStandard: gpt 4.1 mini Inp glbl Tokens
+    gpt-4.1-mini DataZoneStandard: gpt 4.1 mini Inp Data Zone Tokens
+    gpt-4.1-mini Standard: gpt 4.1 mini Inp regnl Tokens
+    gpt-4.1-nano GlobalStandard: gpt 4.1 nano Inp glbl Tokens
+    gpt-4.1-nano DataZoneStandard: gpt 4.1 nano Inp Data Zone Tokens
+    gpt-4.1-nano Standard: gpt 4.1 nano Inp regnl Tokens
+    o1 GlobalStandard: o1 1217 Inp glbl Tokens
+    o1 DataZoneStandard: o1 1217 Inp Data Zone Tokens
+    o1 Standard: o1 1217 Inp regnl Tokens
+    o3 GlobalStandard: o3 0416 Inp glbl Tokens
+    o3 DataZoneStandard: o3 0416 Inp Data Zone Tokens
+    o3 Standard: o3 0416 Inp regnl Tokens
+    o3-mini GlobalStandard: o3 mini 0131 input glbl Tokens
+    o3-mini DataZoneStandard: o3 mini 0131 input Data Zone Tokens
+    o3-mini Standard: o3 mini 0131 input regnl Tokens
+    o4-mini GlobalStandard: o4-mini 0416 Inp glbl Tokens
+    o4-mini DataZoneStandard: o4-mini 0416 Inp Data Zone Tokens
+    o4-mini Standard: o4-mini 0416 Inp regnl Tokens
+    text-embedding-3-small GlobalStandard: text-embedding-3-small-glbl Tokens
+    text-embedding-3-small DataZoneStandard: text-embedding-3-small-datazone Tokens
+    text-embedding-3-small Standard: text-embedding-3-small-regional Tokens
+    text-embedding-3-large GlobalStandard: text-embedding-3-large-glbl Tokens
+    text-embedding-3-large DataZoneStandard: text-embedding-3-large-datazone Tokens
+    text-embedding-3-large Standard: text-embedding-3-large-regional Tokens
+    text-embedding-ada-002 GlobalStandard: embedding-ada-glbl Tokens
+    text-embedding-ada-002 DataZoneStandard: embedding-ada-datazone Tokens
+    text-embedding-ada-002 Standard: embedding-ada-regional Tokens
+  output_per_1k:
+    gpt-4o 2024-08-06 GlobalStandard: gpt-4o-0806-Outp-glbl Tokens
+    gpt-4o 2024-08-06 DataZoneStandard: gpt 4o 0806 Outp Data Zone Tokens
+    gpt-4o 2024-08-06 Standard: gpt-4o-0806-Outp-regnl Tokens
+    gpt-4o 2024-11-20 GlobalStandard: gpt 4o 1120 Outp glbl Tokens
+    gpt-4o 2024-11-20 DataZoneStandard: gpt 4o 1120 Outp Data Zone Tokens
+    gpt-4o 2024-11-20 Standard: gpt 4o 1120 Outp regnl Tokens
+    gpt-4o-mini GlobalStandard: gpt-4o-mini-0718-Outp-glbl Tokens
+    gpt-4o-mini DataZoneStandard: gpt 4o mini 0718 Outp Data Zone Tokens
+    gpt-4o-mini Standard: gpt-4o-mini-0718-Outp-regnl Tokens
+    gpt-4.1 GlobalStandard: gpt 4.1 Outp glbl Tokens
+    gpt-4.1 DataZoneStandard: gpt 4.1 Outp Data Zone Tokens
+    gpt-4.1 Standard: gpt 4.1 Outp regnl Tokens
+    gpt-4.1-mini GlobalStandard: gpt 4.1 mini Outp glbl Tokens
+    gpt-4.1-mini DataZoneStandard: gpt 4.1 mini Outp Data Zone Tokens
+    gpt-4.1-mini Standard: gpt 4.1 mini Outp regnl Tokens
+    gpt-4.1-nano GlobalStandard: gpt 4.1 nano Outp glbl Tokens
+    gpt-4.1-nano DataZoneStandard: gpt 4.1 nano Outp Data Zone Tokens
+    gpt-4.1-nano Standard: gpt 4.1 nano Outp regnl Tokens
+    o1 GlobalStandard: o1 1217 Outp glbl Tokens
+    o1 DataZoneStandard: o1 1217 Outp Data Zone Tokens
+    o1 Standard: o1 1217 Outp regnl Tokens
+    o3 GlobalStandard: o3 0416 Outp glbl Tokens
+    o3 DataZoneStandard: o3 0416 Outp Data Zone Tokens
+    o3 Standard: o3 0416 Outp regnl Tokens
+    o3-mini GlobalStandard: o3 mini 0131 output glbl Tokens
+    o3-mini DataZoneStandard: o3 mini 0131 output Data Zone Tokens
+    o3-mini Standard: o3 mini 0131 output regnl Tokens
+    o4-mini GlobalStandard: o4-mini 0416 Outp glbl Tokens
+    o4-mini DataZoneStandard: o4-mini 0416 Outp Data Zone Tokens
+    o4-mini Standard: o4-mini 0416 Outp regnl Tokens
+  input_per_1m:
+    gpt-5 GlobalStandard: GPT 5 Inpt Glbl 1M Tokens
+    gpt-5 DataZoneStandard: GPT 5 Inpt DZone 1M Tokens
+    gpt-5-mini GlobalStandard: GPT 5 Mini Inpt Glbl 1M Tokens
+    gpt-5-mini DataZoneStandard: GPT 5 Mini Inpt DZone 1M Tokens
+    gpt-5-nano GlobalStandard: GPT 5 Nano Inpt Glbl 1M Tokens
+    gpt-5-nano DataZoneStandard: GPT 5 Nano Inpt DZone 1M Tokens
+    gpt-5.1 GlobalStandard: GPT 5.1 inp Gl 1M Tokens
+    gpt-5.1 DataZoneStandard: GPT 5.1 inp Dz 1M Tokens
+    gpt-5.2 GlobalStandard: GPT 5.2 inp Gl 1M Tokens
+    gpt-5.2 DataZoneStandard: GPT 5.2 inp Dz 1M Tokens
+    gpt-5.4 GlobalStandard: 5.4 inp Gl 1M Tokens
+    gpt-5.4 DataZoneStandard: 5.4 inp Dz 1M Tokens
+    gpt-5.4-mini GlobalStandard: 5.4 mini Inp Gl 1M Tokens
+    gpt-5.4-mini DataZoneStandard: 5.4 mini Inp Dz 1M Tokens
+    gpt-5.4-nano GlobalStandard: 5.4 nano Inp Gl 1M Tokens
+    gpt-5.4-nano DataZoneStandard: 5.4 nano Inp Dz 1M Tokens
+  output_per_1m:
+    gpt-5 GlobalStandard: GPT 5 outpt Glbl 1M Tokens
+    gpt-5 DataZoneStandard: GPT 5 outpt DZone 1M Tokens
+    gpt-5-mini GlobalStandard: GPT 5 Mini outpt Glbl 1M Tokens
+    gpt-5-mini DataZoneStandard: GPT 5 Mini outpt DZone 1M Tokens
+    gpt-5-nano GlobalStandard: GPT 5 Nano outpt Glbl 1M Tokens
+    gpt-5-nano DataZoneStandard: GPT 5 Nano outpt DZone 1M Tokens
+    gpt-5.1 GlobalStandard: GPT 5.1 opt Gl 1M Tokens
+    gpt-5.1 DataZoneStandard: GPT 5.1 opt Dz 1M Tokens
+    gpt-5.2 GlobalStandard: GPT 5.2 opt Gl 1M Tokens
+    gpt-5.2 DataZoneStandard: GPT 5.2 opt Dz 1M Tokens
+    gpt-5.4 GlobalStandard: 5.4 opt Gl 1M Tokens
+    gpt-5.4 DataZoneStandard: 5.4 opt Dz 1M Tokens
+    gpt-5.4-mini GlobalStandard: 5.4 mini Opt Gl 1M Tokens
+    gpt-5.4-mini DataZoneStandard: 5.4 mini Opt Dz 1M Tokens
+    gpt-5.4-nano GlobalStandard: 5.4 nano Opt Gl 1M Tokens
+    gpt-5.4-nano DataZoneStandard: 5.4 nano Opt Dz 1M Tokens
+components:
+  - id: input_tokens
+    unit: 1K tokens
+    quantity: "usage.input_tokens_per_month / 1000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "(attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name) in tables.input_per_1k"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Models
+      filters:
+        productName: "${tables.products[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+        meterName: "${tables.input_per_1k[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+  - id: output_tokens
+    unit: 1K tokens
+    quantity: "usage.output_tokens_per_month / 1000.0"
+    usage_keys: [output_tokens_per_month]
+    when: "(attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name) in tables.output_per_1k"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Models
+      filters:
+        productName: "${tables.products[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+        meterName: "${tables.output_per_1k[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+  - id: input_tokens_1m
+    unit: 1M tokens
+    quantity: "usage.input_tokens_per_month / 1000000.0"
+    usage_keys: [input_tokens_per_month]
+    when: "(attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name) in tables.input_per_1m"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Models
+      filters:
+        productName: "${tables.products[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+        meterName: "${tables.input_per_1m[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+  - id: output_tokens_1m
+    unit: 1M tokens
+    quantity: "usage.output_tokens_per_month / 1000000.0"
+    usage_keys: [output_tokens_per_month]
+    when: "(attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name) in tables.output_per_1m"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Models
+      filters:
+        productName: "${tables.products[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+        meterName: "${tables.output_per_1m[attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name]}"
+  - id: provisioned_units
+    unit: unit-hour
+    quantity: "month_hours * attrs.sku[0].capacity"
+    when: "attrs.sku[0].name in ['GlobalProvisionedManaged', 'DataZoneProvisionedManaged', 'ProvisionedManaged']"
+    filters_checked: 2027-01-01
+    price:
+      service: Foundry Models
+      filters:
+        productName: Azure OpenAI
+        meterName: "${attrs.sku[0].name == 'GlobalProvisionedManaged' ? 'Provisioned Managed Global Unit' : attrs.sku[0].name == 'DataZoneProvisionedManaged' ? 'Provisioned Managed Data Zone Unit' : 'Provisioned Managed Regional Unit'}"
 gaps:
-  - id: price
-    when: "true"
+  - id: model
+    when: "!(attrs.sku[0].name in ['GlobalProvisionedManaged', 'DataZoneProvisionedManaged', 'ProvisionedManaged']) && !((attrs.model[0].name + (attrs.model[0].name == 'gpt-4o' ? ' ' + (has(attrs.model[0].version) ? attrs.model[0].version : '2024-11-20') : '') + ' ' + attrs.sku[0].name) in tables.products)"
     reason: >-
-      the price depends on the model and its tokens; add it as an outside service with your
-      price per request
+      this model, or this kind of deployment of it, is not priced here; add the tokens you
+      expect as an outside service with the prices from its page

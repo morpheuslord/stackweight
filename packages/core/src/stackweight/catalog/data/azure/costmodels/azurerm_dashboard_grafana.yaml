@@ -10,6 +10,7 @@ components:
     unit: unit-hour
     quantity: "month_hours * (has(attrs.sku_size) && attrs.sku_size == 'X2' ? 4.0 : 2.0)"
     when: "!(has(attrs.sku) && attrs.sku == 'Essential')"
+    filters_checked: 2027-01-01
     price:
       service: Azure Grafana Service
       filters:
@@ -19,6 +20,7 @@ components:
     unit: unit-hour
     quantity: "month_hours * (has(attrs.sku_size) && attrs.sku_size == 'X2' ? 2.0 : 1.0)"
     when: "!(has(attrs.sku) && attrs.sku == 'Essential') && has(attrs.zone_redundancy_enabled) && attrs.zone_redundancy_enabled"
+    filters_checked: 2027-01-01
     price:
       service: Azure Grafana Service
       filters:
@@ -28,6 +30,7 @@ components:
     unit: user
     quantity: "usage.active_users"
     usage_keys: [active_users]
+    filters_checked: 2027-01-01
     price:
       service: Azure Grafana Service
       filters:

@@ -12,6 +12,7 @@ components:
     quantity: "(has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours) * attrs.streaming_units"
     optional_usage_keys: [running_hours_per_month]
     when: "!(has(attrs.type) && attrs.type == 'Edge') && !has(attrs.stream_analytics_cluster_id) && !(has(attrs.sku_name) && attrs.sku_name == 'StandardV2')"
+    filters_checked: 2027-01-01
     price:
       service: Stream Analytics
       filters:
@@ -22,6 +23,7 @@ components:
     quantity: "(has(usage.running_hours_per_month) ? usage.running_hours_per_month : month_hours) * (attrs.streaming_units == 3 ? 1.0 / 3.0 : attrs.streaming_units == 7 ? 2.0 / 3.0 : attrs.streaming_units / 10.0)"
     optional_usage_keys: [running_hours_per_month]
     when: "!(has(attrs.type) && attrs.type == 'Edge') && !has(attrs.stream_analytics_cluster_id) && has(attrs.sku_name) && attrs.sku_name == 'StandardV2'"
+    filters_checked: 2027-01-01
     price:
       service: Stream Analytics
       filters:
@@ -32,6 +34,7 @@ components:
     quantity: "usage.edge_devices"
     usage_keys: [edge_devices]
     when: "has(attrs.type) && attrs.type == 'Edge'"
+    filters_checked: 2027-01-01
     price:
       service: Stream Analytics
       filters:
