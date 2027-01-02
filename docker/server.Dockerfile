@@ -14,7 +14,7 @@
 # Build stage: resolve the locked dependencies and install both workspace packages into a
 # virtual environment under /opt/venv. Nothing from this stage but that directory is kept.
 # ---------------------------------------------------------------------------------------------
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS build
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS build
 
 COPY --from=astral/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
 
@@ -46,7 +46,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Runtime stage: the Python interpreter, the virtual environment and two small scripts.
 # No compilers, no package manager, no source tree. Runs as user 10001.
 # ---------------------------------------------------------------------------------------------
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS runtime
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
 
 LABEL org.opencontainers.image.title="stackweight-server" \
       org.opencontainers.image.description="Stackweight server: HTTP API and background worker" \
